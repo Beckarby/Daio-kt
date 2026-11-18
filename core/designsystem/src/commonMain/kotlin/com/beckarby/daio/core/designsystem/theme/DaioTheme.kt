@@ -1,0 +1,45 @@
+package com.beckarby.daio.core.designsystem.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+
+/**
+ * Root theme wrapper for DAIO.
+ */
+@Composable
+fun DaioTheme(
+    themeId: DaioThemeId = DaioThemeId.Monochrome,
+    themeMode: DaioThemeMode = DaioThemeMode.Auto,
+    fontScale: Float = 1f,
+    content: @Composable () -> Unit,
+) {
+    val darkTheme = when (themeMode) {
+        DaioThemeMode.Light -> false
+        DaioThemeMode.Dark -> true
+        DaioThemeMode.Auto -> isSystemInDarkTheme()
+    }
+    val spec = DaioThemes.of(themeId = themeId, darkTheme = darkTheme)
+    val typography = if (fontScale == 1f) DaioTypography else daioTypography(fontScale)
+
+    CompositionLocalProvider(LocalDaioColors provides spec.extended) {
+        MaterialTheme(
+            colorScheme = spec.colorScheme,
+            typography = typography,
+            shapes = DaioShapes,
+            content = content,
+        )
+    }
+}
+
+object DaioTheme {
+    val colors: DaioExtendedColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalDaioColors.current
+
+    val spacing: DaioSpacing
+        get() = DaioSpacing
+}
