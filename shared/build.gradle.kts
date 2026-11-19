@@ -44,8 +44,11 @@ kotlin {
         }
         commonMain.dependencies {
             implementation(project(":core:common"))
+            implementation(project(":core:database"))
             implementation(project(":core:designsystem"))
+            implementation(project(":core:network"))
             implementation(project(":core:platform"))
+            implementation(project(":core:sync"))
             implementation(project(":feature:auth"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

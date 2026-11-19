@@ -1,0 +1,188 @@
+package com.beckarby.daio
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import com.beckarby.daio.core.designsystem.components.DaioBanner
+import com.beckarby.daio.core.designsystem.components.DaioBannerVariant
+import com.beckarby.daio.core.designsystem.components.DaioBottomBar
+import com.beckarby.daio.core.designsystem.components.DaioBottomBarItem
+import com.beckarby.daio.core.designsystem.components.DaioButton
+import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
+import com.beckarby.daio.core.designsystem.components.DaioIcons
+import com.beckarby.daio.core.designsystem.components.DaioTopBar
+import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.sync.SyncStatus
+
+enum class MainTab(val id: String, val label: String) {
+    Summary("summary", "Resumen"),
+    Subjects("subjects", "Materias"),
+    Tasks("tasks", "Tareas"),
+    Calendar("calendar", "Calendario"),
+    Settings("settings", "Ajustes"),
+}
+
+@Composable
+internal fun MainShell(
+    syncStatus: SyncStatus,
+    onSyncNowClick: () -> Unit,
+    onLogoutClick: () -> Unit,
+    onSimulate401Click: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var selectedTab by remember { mutableStateOf(MainTab.Summary) }
+
+    val bottomItems = remember {
+        listOf(
+            DaioBottomBarItem(MainTab.Summary.id, MainTab.Summary.label) {
+                Icon(DaioIcons.SummaryGrid, contentDescription = null)
+            },
+            DaioBottomBarItem(MainTab.Subjects.id, MainTab.Subjects.label) {
+                Icon(DaioIcons.BookOpen, contentDescription = null)
+            },
+            DaioBottomBarItem(MainTab.Tasks.id, MainTab.Tasks.label) {
+                Icon(DaioIcons.TaskCheck, contentDescription = null)
+            },
+            DaioBottomBarItem(MainTab.Calendar.id, MainTab.Calendar.label) {
+                Icon(DaioIcons.Calendar, contentDescription = null)
+            },
+            DaioBottomBarItem(MainTab.Settings.id, MainTab.Settings.label) {
+                Icon(DaioIcons.Settings, contentDescription = null)
+            },
+        )
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            DaioTopBar(
+                title = selectedTab.label,
+                centered = true,
+            )
+        },
+        bottomBar = {
+            DaioBottomBar(
+                items = bottomItems,
+                selectedId = selectedTab.id,
+                onItemSelected = { id ->
+                    selectedTab = MainTab.entries.firstOrNull { it.id == id } ?: MainTab.Summary
+                },
+            )
+        },
+    ) { innerPadding ->
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                SyncStatusBanner(
+                    status = syncStatus,
+                    onSyncNowClick = onSyncNowClick,
+                    modifier = Modifier.padding(horizontal = DaioSpacing.lg, vertical = DaioSpacing.sm),
+                )
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .padding(DaioSpacing.xl),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = selectedTab.label,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Spacer(Modifier.height(DaioSpacing.sm))
+                    Text(
+                        text = when (selectedTab) {
+                            MainTab.Summary -> "Sección de Resumen lista para conectar en Fase 6."
+                            MainTab.Subjects -> "Sección de Materias y Docentes lista para Fase 3."
+                            MainTab.Tasks -> "Sección de Tareas lista para Fase 4."
+                            MainTab.Calendar -> "Sección de Calendario y Eventos lista para Fase 5."
+                            MainTab.Settings -> "Ajustes, sincronización y sesión."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+
+                    if (selectedTab == MainTab.Settings) {
+                        Spacer(Modifier.height(DaioSpacing.xl))
+                        DaioButton(
+                            text = "Sincronizar ahora",
+                            onClick = onSyncNowClick,
+                            variant = DaioButtonVariant.Primary,
+                        )
+                        Spacer(Modifier.height(DaioSpacing.md))
+                        DaioButton(
+                            text = "Simular sesión expirada (401)",
+                            onClick = onSimulate401Click,
+                            variant = DaioButtonVariant.Secondary,
+                        )
+                        Spacer(Modifier.height(DaioSpacing.md))
+                        DaioButton(
+                            text = "Cerrar sesión",
+                            onClick = onLogoutClick,
+                            variant = DaioButtonVariant.Destructive,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncStatusBanner(
+    status: SyncStatus,
+    onSyncNowClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    when (status) {
+        SyncStatus.Synced -> Unit
+        SyncStatus.Syncing -> DaioBanner(
+            message = "Sincronizando cambios...",
+            variant = DaioBannerVariant.Info,
+            modifier = modifier,
+        )
+        is SyncStatus.Pending -> DaioBanner(
+            message = "Pendiente (${status.count} cambios)",
+            variant = DaioBannerVariant.Warning,
+            actionLabel = "Sincronizar",
+            onActionClick = onSyncNowClick,
+            modifier = modifier,
+        )
+        SyncStatus.Offline -> DaioBanner(
+            message = "Sin conexión. Los cambios se guardan localmente.",
+            variant = DaioBannerVariant.Warning,
+            modifier = modifier,
+        )
+        is SyncStatus.Error -> DaioBanner(
+            message = status.message,
+            variant = DaioBannerVariant.Error,
+            actionLabel = "Reintentar",
+            onActionClick = onSyncNowClick,
+            modifier = modifier,
+        )
+    }
+}

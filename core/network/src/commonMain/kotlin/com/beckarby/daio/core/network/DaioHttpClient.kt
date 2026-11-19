@@ -1,0 +1,71 @@
+package com.beckarby.daio.core.network
+
+import com.beckarby.daio.core.platform.SecureStorage
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.HttpResponseValidator
+import io.ktor.client.plugins.HttpSend
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.plugins.plugin
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.serialization.json.Json
+
+expect fun createPlatformHttpClientEngine(): HttpClientEngine
+
+data class DaioNetworkConfig(
+    val baseUrl: String = "http://localhost:8080/api/v1",
+)
+
+class SessionExpiryBus {
+    private val _events = Channel<Unit>(Channel.BUFFERED)
+    val events: Flow<Unit> = _events.receiveAsFlow()
+
+    internal fun notifyExpired() {
+        _events.trySend(Unit)
+    }
+}
+
+fun createDaioHttpClient(
+    secureStorage: SecureStorage,
+    sessionExpiryBus: SessionExpiryBus,
+    config: DaioNetworkConfig = DaioNetworkConfig(),
+    engine: HttpClientEngine = createPlatformHttpClientEngine(),
+): HttpClient {
+    val client = HttpClient(engine) {
+        install(ContentNegotiation) {
+            json(
+                Json {
+                    ignoreUnknownKeys = true
+                    encodeDefaults = true
+                },
+            )
+        }
+        defaultRequest {
+            url(config.baseUrl)
+        }
+        HttpResponseValidator {
+            validateResponse { response ->
+                if (response.status == HttpStatusCode.Unauthorized) {
+                    secureStorage.clearToken()
+                    sessionExpiryBus.notifyExpired()
+                }
+            }
+        }
+    }
+
+    client.plugin(HttpSend).intercept { request ->
+        val token = secureStorage.getToken()
+        if (!token.isNullOrBlank() && !request.headers.contains(HttpHeaders.Authorization)) {
+            request.headers.append(HttpHeaders.Authorization, "Bearer $token")
+        }
+        execute(request)
+    }
+
+    return client
+}
