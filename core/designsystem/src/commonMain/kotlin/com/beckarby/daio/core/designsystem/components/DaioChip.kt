@@ -59,11 +59,15 @@ fun DaioFilterChip(
         modifier = modifier.heightIn(min = DaioSpacing.minTouchTarget),
         enabled = enabled,
         leadingIcon = leadingIcon,
-        shape = MaterialTheme.shapes.small,
+        shape = MaterialTheme.shapes.medium,
+        border = null,
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
         ),
     )
 }

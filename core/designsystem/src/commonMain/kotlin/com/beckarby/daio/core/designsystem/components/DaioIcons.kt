@@ -29,6 +29,167 @@ object DaioIcons {
         }
     }
 
+    val SummaryGrid: ImageVector by lazy {
+        vector("DaioSummaryGrid") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Top-left square
+                moveTo(3f, 3f); horizontalLineTo(10f); verticalLineTo(10f); horizontalLineTo(3f); close()
+                // Top-right square
+                moveTo(14f, 3f); horizontalLineTo(21f); verticalLineTo(10f); horizontalLineTo(14f); close()
+                // Bottom-left square
+                moveTo(3f, 14f); horizontalLineTo(10f); verticalLineTo(21f); horizontalLineTo(3f); close()
+                // Bottom-right square
+                moveTo(14f, 14f); horizontalLineTo(21f); verticalLineTo(21f); horizontalLineTo(14f); close()
+            }
+        }
+    }
+
+    val BookOpen: ImageVector by lazy {
+        vector("DaioBookOpen") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(2f, 3f)
+                horizontalLineTo(8f)
+                arcTo(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = true, 12f, 7f)
+                verticalLineTo(21f)
+                arcTo(3f, 3f, 0f, isMoreThanHalf = false, isPositiveArc = false, 9f, 18f)
+                horizontalLineTo(2f)
+                close()
+                moveTo(22f, 3f)
+                horizontalLineTo(16f)
+                arcTo(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = false, 12f, 7f)
+                verticalLineTo(21f)
+                arcTo(3f, 3f, 0f, isMoreThanHalf = false, isPositiveArc = true, 15f, 18f)
+                horizontalLineTo(22f)
+                close()
+            }
+        }
+    }
+
+    val TaskCheck: ImageVector by lazy {
+        vector("DaioTaskCheck") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(9f, 11f)
+                lineTo(12f, 14f)
+                lineTo(20f, 6f)
+                moveTo(21f, 12f)
+                verticalLineTo(19f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 19f, 21f)
+                horizontalLineTo(5f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 3f, 19f)
+                verticalLineTo(5f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 5f, 3f)
+                horizontalLineTo(16f)
+            }
+        }
+    }
+
+    val Settings: ImageVector by lazy {
+        vector("DaioSettings") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Center circle
+                moveTo(15f, 12f)
+                arcTo(3f, 3f, 0f, isMoreThanHalf = true, isPositiveArc = true, 9f, 12f)
+                arcTo(3f, 3f, 0f, isMoreThanHalf = true, isPositiveArc = true, 15f, 12f)
+                close()
+                // Gear outer contour
+                moveTo(19.4f, 15f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 19.73f, 16.82f)
+                lineTo(19.79f, 16.88f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 16.96f, 19.71f)
+                lineTo(16.9f, 19.65f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 15.08f, 19.32f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 14.08f, 20.83f)
+                verticalLineTo(21f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 10.08f, 21f)
+                verticalLineTo(20.91f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 9f, 19.4f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 7.18f, 19.73f)
+                lineTo(7.12f, 19.79f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 4.29f, 16.96f)
+                lineTo(4.35f, 16.9f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 4.68f, 15.08f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 3.17f, 14.08f)
+                horizontalLineTo(3f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 3f, 10.08f)
+                horizontalLineTo(3.09f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 4.6f, 9f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 4.27f, 7.18f)
+                lineTo(4.21f, 7.12f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 7.04f, 4.29f)
+                lineTo(7.1f, 4.35f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 8.92f, 4.68f)
+                horizontalLineTo(9f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 10f, 3.17f)
+                verticalLineTo(3f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 14f, 3f)
+                verticalLineTo(3.09f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 15f, 4.6f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 16.82f, 4.27f)
+                lineTo(16.88f, 4.21f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 19.71f, 7.04f)
+                lineTo(19.65f, 7.1f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 19.32f, 8.92f)
+                verticalLineTo(9f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 20.83f, 10f)
+                horizontalLineTo(21f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 21f, 14f)
+                horizontalLineTo(20.91f)
+                arcTo(1.65f, 1.65f, 0f, isMoreThanHalf = false, isPositiveArc = false, 19.4f, 15f)
+                close()
+            }
+        }
+    }
+
+    val Calendar: ImageVector by lazy {
+        vector("DaioCalendar") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Outer rectangle (3,4) to (21,20) with 2px corner radius
+                moveTo(5f, 4f)
+                horizontalLineTo(19f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 21f, 6f)
+                verticalLineTo(19f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 19f, 21f)
+                horizontalLineTo(5f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 3f, 19f)
+                verticalLineTo(6f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 5f, 4f)
+                close()
+                // Top binding rings & header divider
+                moveTo(16f, 2f)
+                verticalLineTo(6f)
+                moveTo(8f, 2f)
+                verticalLineTo(6f)
+                moveTo(3f, 10f)
+                horizontalLineTo(21f)
+            }
+        }
+    }
+
     val Add: ImageVector by lazy {
         vector("DaioAdd") {
             path(

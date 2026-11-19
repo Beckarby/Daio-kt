@@ -54,9 +54,9 @@ fun DaioButton(
             modifier = sizedModifier,
             enabled = enabled,
             shape = MaterialTheme.shapes.medium,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
             colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.primary,
             ),
         ) {
             DaioButtonContent(text = text, leadingIcon = leadingIcon)

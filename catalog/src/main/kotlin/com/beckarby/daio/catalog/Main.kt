@@ -90,10 +90,11 @@ private fun CatalogApp() {
 
     val bottomItems = remember {
         listOf(
-            DaioBottomBarItem("summary", "Resumen") { Icon(DaioIcons.Info, contentDescription = null) },
-            DaioBottomBarItem("subjects", "Materias") { Icon(DaioIcons.Check, contentDescription = null) },
-            DaioBottomBarItem("tasks", "Tareas") { Icon(DaioIcons.Add, contentDescription = null) },
-            DaioBottomBarItem("calendar", "Calendario") { Icon(DaioIcons.Warning, contentDescription = null) },
+            DaioBottomBarItem("summary", "Resumen") { Icon(DaioIcons.SummaryGrid, contentDescription = null) },
+            DaioBottomBarItem("subjects", "Materias") { Icon(DaioIcons.BookOpen, contentDescription = null) },
+            DaioBottomBarItem("tasks", "Tareas") { Icon(DaioIcons.TaskCheck, contentDescription = null) },
+            DaioBottomBarItem("calendar", "Calendario") { Icon(DaioIcons.Calendar, contentDescription = null) },
+            DaioBottomBarItem("settings", "Ajustes") { Icon(DaioIcons.Settings, contentDescription = null) },
         )
     }
 
@@ -105,7 +106,7 @@ private fun CatalogApp() {
             topBar = {
                 DaioTopBar(
                     title = "DAIO Component Catalog",
-                    centered = false,
+                    centered = true,
                 )
             },
             bottomBar = {
