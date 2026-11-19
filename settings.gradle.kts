@@ -35,5 +35,8 @@ plugins {
 include(":androidApp")
 include(":desktopApp")
 include(":shared")
+include(":core:common")
 include(":core:designsystem")
+include(":core:platform")
+include(":feature:auth")
 include(":catalog")

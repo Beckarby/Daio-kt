@@ -12,6 +12,106 @@ import androidx.compose.ui.unit.dp
  * Lightweight built-in vector icons for core design system components.
  */
 object DaioIcons {
+    val Mail: ImageVector by lazy {
+        vector("DaioMail") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(4f, 4f)
+                horizontalLineTo(20f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 22f, 6f)
+                verticalLineTo(18f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 20f, 20f)
+                horizontalLineTo(4f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 2f, 18f)
+                verticalLineTo(6f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 4f, 4f)
+                close()
+                moveTo(22f, 6f)
+                lineTo(12f, 13f)
+                lineTo(2f, 6f)
+            }
+        }
+    }
+
+    val MailCheck: ImageVector by lazy {
+        vector("DaioMailCheck") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(22f, 13f)
+                verticalLineTo(6f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 20f, 4f)
+                horizontalLineTo(4f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 2f, 6f)
+                verticalLineTo(18f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 4f, 20f)
+                horizontalLineTo(12f)
+                moveTo(22f, 7f)
+                lineTo(13.03f, 12.7f)
+                arcTo(1.94f, 1.94f, 0f, isMoreThanHalf = false, isPositiveArc = true, 10.97f, 12.7f)
+                lineTo(2f, 7f)
+                moveTo(16f, 19f)
+                lineTo(18f, 21f)
+                lineTo(22f, 17f)
+            }
+        }
+    }
+
+    val Lock: ImageVector by lazy {
+        vector("DaioLock") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5f, 11f)
+                horizontalLineTo(19f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 21f, 13f)
+                verticalLineTo(20f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 19f, 22f)
+                horizontalLineTo(5f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 3f, 20f)
+                verticalLineTo(13f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 5f, 11f)
+                close()
+                moveTo(7f, 11f)
+                verticalLineTo(7f)
+                arcTo(5f, 5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 17f, 7f)
+                verticalLineTo(11f)
+            }
+        }
+    }
+
+    val Person: ImageVector by lazy {
+        vector("DaioPerson") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(20f, 21f)
+                verticalLineTo(19f)
+                arcTo(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = false, 16f, 15f)
+                horizontalLineTo(8f)
+                arcTo(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = false, 4f, 19f)
+                verticalLineTo(21f)
+                moveTo(16f, 7f)
+                arcTo(4f, 4f, 0f, isMoreThanHalf = true, isPositiveArc = true, 8f, 7f)
+                arcTo(4f, 4f, 0f, isMoreThanHalf = true, isPositiveArc = true, 16f, 7f)
+                close()
+            }
+        }
+    }
+
     val ArrowBack: ImageVector by lazy {
         vector("DaioArrowBack") {
             path(

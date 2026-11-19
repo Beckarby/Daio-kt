@@ -27,8 +27,8 @@ import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 fun DaioTextField(
     value: String,
     onValueChange: (String) -> Unit,
-    label: String,
     modifier: Modifier = Modifier,
+    label: String? = null,
     placeholder: String? = null,
     errorText: String? = null,
     supportingText: String? = null,
@@ -81,7 +81,7 @@ fun DaioTextField(
             readOnly = readOnly,
             singleLine = singleLine,
             isError = isError,
-            label = { Text(label) },
+            label = label?.let { { Text(it) } },
             placeholder = placeholder?.let { { Text(it) } },
             leadingIcon = leadingIcon,
             trailingIcon = resolvedTrailing,
