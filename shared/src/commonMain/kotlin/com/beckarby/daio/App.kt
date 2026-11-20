@@ -11,8 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.common.SystemDaioClock
+import com.beckarby.daio.core.common.UuidIdGenerator
 import com.beckarby.daio.core.database.DatabaseDriverFactory
+import com.beckarby.daio.core.database.OnboardingLocalStore
 import com.beckarby.daio.core.database.createDaioDatabase
 import com.beckarby.daio.core.designsystem.components.DaioSnackbarHost
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
@@ -32,24 +35,43 @@ import kotlinx.coroutines.launch
 @Composable
 @Preview
 fun App() {
+    val activeUserId = "local-user"
     val secureStorage = remember { createPersistentSecureStorage() }
     val sessionExpiryBus = remember { SessionExpiryBus() }
     val authRepository = remember { LocalAuthRepository(secureStorage) }
     val connectivityMonitor = remember { MutableConnectivityMonitor(initialOnline = true) }
+    val clock = remember { SystemDaioClock() }
+    val idGenerator = remember { UuidIdGenerator() }
+    val activePeriodStore = remember { ActivePeriodStore() }
     val database = remember { createDaioDatabase(DatabaseDriverFactory().createDriver()) }
+    val onboardingStore = remember {
+        OnboardingLocalStore(
+            database = database,
+            activePeriodStore = activePeriodStore,
+            idGenerator = idGenerator,
+            clock = clock,
+        )
+    }
     val syncEngine = remember {
         SyncEngine(
             database = database,
             teacherGateway = InMemoryTeacherSyncGateway(),
             connectivityMonitor = connectivityMonitor,
-            clock = SystemDaioClock(),
+            clock = clock,
         )
     }
 
     val isAuthenticated by authRepository.isAuthenticated.collectAsState(initial = false)
+    val activePeriod by activePeriodStore.activePeriod.collectAsState()
     val syncStatus by syncEngine.status.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(isAuthenticated) {
+        if (isAuthenticated) {
+            onboardingStore.loadActivePeriod(activeUserId)
+        }
+    }
 
     LaunchedEffect(authRepository, sessionExpiryBus) {
         merge(authRepository.sessionExpiredEvents, sessionExpiryBus.events).collect {
@@ -64,16 +86,32 @@ fun App() {
         Scaffold(
             snackbarHost = { DaioSnackbarHost(snackbarHostState) },
         ) { innerPadding ->
-            if (!isAuthenticated) {
-                AuthFlow(
+            val currentPeriod = activePeriod
+            when {
+                !isAuthenticated -> AuthFlow(
                     repository = authRepository,
                     onAuthenticated = {},
                     initialDestination = AuthDestination.Welcome,
                 )
-            } else {
-                MainShell(
+
+                currentPeriod == null -> FirstUseScreen(
+                    onComplete = { program, curriculum, period, totalWeeks, currentWeek ->
+                        onboardingStore.completeFirstUse(
+                            userId = activeUserId,
+                            programName = program,
+                            curriculumName = curriculum,
+                            periodName = period,
+                            totalWeeks = totalWeeks,
+                            currentWeek = currentWeek,
+                        )
+                    },
+                    modifier = Modifier.padding(innerPadding),
+                )
+
+                else -> MainShell(
+                    activePeriod = currentPeriod,
                     syncStatus = syncStatus,
-                    onSyncNowClick = { scope.launch { syncEngine.syncNow("local-user") } },
+                    onSyncNowClick = { scope.launch { syncEngine.syncNow(activeUserId) } },
                     onLogoutClick = { scope.launch { authRepository.logout() } },
                     onSimulate401Click = { scope.launch { authRepository.simulateSessionExpired() } },
                     modifier = Modifier.padding(innerPadding),

@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import com.beckarby.daio.core.common.ActivePeriod
 import com.beckarby.daio.core.designsystem.components.DaioBanner
 import com.beckarby.daio.core.designsystem.components.DaioBannerVariant
 import com.beckarby.daio.core.designsystem.components.DaioBottomBar
@@ -26,6 +27,8 @@ import com.beckarby.daio.core.designsystem.components.DaioBottomBarItem
 import com.beckarby.daio.core.designsystem.components.DaioButton
 import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.components.DaioIcons
+import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
+import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.sync.SyncStatus
@@ -40,6 +43,7 @@ enum class MainTab(val id: String, val label: String) {
 
 @Composable
 internal fun MainShell(
+    activePeriod: ActivePeriod,
     syncStatus: SyncStatus,
     onSyncNowClick: () -> Unit,
     onLogoutClick: () -> Unit,
@@ -107,6 +111,11 @@ internal fun MainShell(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    DaioStatusBadge(
+                        level = DaioStatusLevel.Info,
+                        label = "${activePeriod.name} · Semana ${activePeriod.currentWeek} de ${activePeriod.totalWeeks}",
+                    )
+                    Spacer(Modifier.height(DaioSpacing.md))
                     Text(
                         text = selectedTab.label,
                         style = MaterialTheme.typography.headlineMedium,
