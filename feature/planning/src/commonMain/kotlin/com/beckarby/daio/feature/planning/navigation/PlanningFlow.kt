@@ -1,0 +1,144 @@
+package com.beckarby.daio.feature.planning.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.beckarby.daio.core.common.ActivePeriodStore
+import com.beckarby.daio.core.platform.FilePicker
+import com.beckarby.daio.core.platform.createPlatformFilePicker
+import com.beckarby.daio.feature.planning.domain.repository.PlanningRepository
+import kotlinx.coroutines.launch
+import com.beckarby.daio.feature.planning.presentation.TaskDetailViewModel
+import com.beckarby.daio.feature.planning.presentation.TaskFormViewModel
+import com.beckarby.daio.feature.planning.presentation.TasksViewModel
+import com.beckarby.daio.feature.planning.ui.screens.TaskDetailScreen
+import com.beckarby.daio.feature.planning.ui.screens.TaskFormScreen
+import com.beckarby.daio.feature.planning.ui.screens.TasksScreen
+
+sealed interface PlanningDestination {
+    data object List : PlanningDestination
+    data class Detail(val taskId: String) : PlanningDestination
+    data class Form(val taskId: String? = null) : PlanningDestination
+}
+
+/**
+ * Self-contained planning flow exposed by `:feature:planning`.
+ */
+@Composable
+fun PlanningFlow(
+    userId: String,
+    repository: PlanningRepository,
+    activePeriodStore: ActivePeriodStore,
+    filePicker: FilePicker = remember { createPlatformFilePicker() },
+    onSubScreenChanged: (Boolean) -> Unit = {},
+) {
+    val backStack = remember { mutableStateListOf<PlanningDestination>(PlanningDestination.List) }
+    val current = backStack.lastOrNull() ?: PlanningDestination.List
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(current) {
+        onSubScreenChanged(current != PlanningDestination.List)
+    }
+
+    fun popBack() {
+        if (backStack.size > 1) {
+            backStack.removeAt(backStack.lastIndex)
+        }
+    }
+
+    when (current) {
+        PlanningDestination.List -> {
+            val viewModel: TasksViewModel = viewModel(key = "tasks-$userId") {
+                TasksViewModel(userId, repository, activePeriodStore)
+            }
+            val state by viewModel.uiState.collectAsState()
+            TasksScreen(
+                state = state,
+                onFilterSelected = viewModel::onFilterSelected,
+                onAddTaskClick = { backStack.add(PlanningDestination.Form()) },
+                onTaskClick = { taskId -> backStack.add(PlanningDestination.Detail(taskId)) },
+                onToggleTaskDone = viewModel::toggleTaskCompletion,
+                onEditTaskClick = { taskId -> backStack.add(PlanningDestination.Form(taskId)) },
+                onDeleteTaskConfirm = viewModel::deleteTask,
+            )
+        }
+
+        is PlanningDestination.Detail -> {
+            val viewModel: TaskDetailViewModel = viewModel(key = "task-detail-${current.taskId}") {
+                TaskDetailViewModel(userId, current.taskId, repository)
+            }
+            val detail by viewModel.detailState.collectAsState()
+            val gradeDialog by viewModel.gradeDialog.collectAsState()
+
+            LaunchedEffect(viewModel) {
+                viewModel.deletedEvents.collect {
+                    popBack()
+                }
+            }
+
+            TaskDetailScreen(
+                detail = detail,
+                gradeDialog = gradeDialog,
+                onBackClick = ::popBack,
+                onMarkDeliveredClick = viewModel::markDelivered,
+                onOpenGradeDialogClick = viewModel::openGradeDialog,
+                onReopenPendingClick = viewModel::reopenPending,
+                onEditClick = { backStack.add(PlanningDestination.Form(current.taskId)) },
+                onDeleteConfirm = viewModel::deleteTask,
+                onGradeTextChange = viewModel::onGradeTextChange,
+                onGradeDismiss = viewModel::dismissGradeDialog,
+                onGradeConfirm = viewModel::submitGrade,
+            )
+        }
+
+        is PlanningDestination.Form -> {
+            val viewModel: TaskFormViewModel = viewModel(key = "task-form-${current.taskId ?: "new"}") {
+                TaskFormViewModel(userId, current.taskId, repository, activePeriodStore)
+            }
+            val state by viewModel.state.collectAsState()
+
+            LaunchedEffect(viewModel) {
+                viewModel.savedEvents.collect {
+                    popBack()
+                }
+            }
+
+            TaskFormScreen(
+                state = state,
+                onBackClick = ::popBack,
+                onTitleChange = viewModel::onTitleChange,
+                onSubjectSelected = viewModel::onSubjectSelected,
+                onDescriptionChange = viewModel::onDescriptionChange,
+                onModalitySelected = viewModel::onModalitySelected,
+                onTeamSizeChange = viewModel::onTeamSizeChange,
+                onDueDateChange = viewModel::onDueDateChange,
+                onDueTimeChange = viewModel::onDueTimeChange,
+                onWeightChange = viewModel::onWeightTextChange,
+                onPrioritySelected = viewModel::onPrioritySelected,
+                onAddCriterion = viewModel::addCriterion,
+                onUpdateCriterion = viewModel::updateCriterion,
+                onRemoveCriterion = viewModel::removeCriterion,
+                onAddAttachment = {
+                    scope.launch {
+                        val picked = filePicker.pickFile()
+                        if (picked != null) {
+                            viewModel.addSampleAttachment(
+                                fileName = picked.name,
+                                metaLabel = picked.formattedSize(),
+                            )
+                        }
+                    }
+                },
+                onRemoveAttachment = viewModel::removeAttachment,
+                onRemind1dChange = viewModel::onRemind1dChange,
+                onRemind2hChange = viewModel::onRemind2hChange,
+                onSaveClick = viewModel::save,
+            )
+        }
+    }
+}

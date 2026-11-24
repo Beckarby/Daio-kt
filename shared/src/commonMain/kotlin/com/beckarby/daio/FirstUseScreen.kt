@@ -43,7 +43,7 @@ internal fun FirstUseScreen(
     var programName by remember { mutableStateOf("") }
     var curriculumName by remember { mutableStateOf("") }
     var periodName by remember { mutableStateOf("") }
-    var totalWeeksText by remember { mutableStateOf("18") }
+    var totalWeeksText by remember { mutableStateOf("13") }
     var currentWeekText by remember { mutableStateOf("1") }
 
     var programError by remember { mutableStateOf<String?>(null) }

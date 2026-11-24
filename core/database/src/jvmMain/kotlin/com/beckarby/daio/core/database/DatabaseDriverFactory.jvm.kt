@@ -21,7 +21,7 @@ actual class DatabaseDriverFactory actual constructor() {
 
         val currentVersion = readUserVersion(driver)
         val targetVersion = DaioDatabase.Schema.version
-        if (currentVersion == 0L || !hasTable(driver, "subject")) {
+        if (currentVersion == 0L || !hasTable(driver, "subject") || !hasTable(driver, "task") || !hasTable(driver, "event")) {
             // Recreate dev database if unversioned or missing newly added tables.
             driver.close()
             dbFile.delete()

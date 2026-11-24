@@ -1,0 +1,347 @@
+package com.beckarby.daio.feature.planning.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.beckarby.daio.core.designsystem.components.DaioButton
+import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
+import com.beckarby.daio.core.designsystem.components.DaioCard
+import com.beckarby.daio.core.designsystem.components.DaioCardVariant
+import com.beckarby.daio.core.designsystem.components.DaioDialog
+import com.beckarby.daio.core.designsystem.components.DaioIcons
+import com.beckarby.daio.core.designsystem.components.DaioPriorityIndicator
+import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
+import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
+import com.beckarby.daio.core.designsystem.components.DaioTextField
+import com.beckarby.daio.core.designsystem.components.DaioTopBar
+import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.feature.planning.domain.model.TaskStatus
+import com.beckarby.daio.feature.planning.presentation.GradeDialogState
+import com.beckarby.daio.feature.planning.presentation.TaskDetailUi
+
+/**
+ * 14_Detalle_de_tarea
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TaskDetailScreen(
+    detail: TaskDetailUi?,
+    gradeDialog: GradeDialogState?,
+    onBackClick: () -> Unit,
+    onMarkDeliveredClick: () -> Unit,
+    onOpenGradeDialogClick: () -> Unit,
+    onReopenPendingClick: () -> Unit,
+    onEditClick: () -> Unit,
+    onDeleteConfirm: () -> Unit,
+    onGradeTextChange: (String) -> Unit,
+    onGradeDismiss: () -> Unit,
+    onGradeConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            DaioTopBar(
+                title = "Detalle de Tarea",
+                onBackClick = onBackClick,
+                backContentDescription = "Volver",
+                centered = true,
+            )
+        },
+    ) { innerPadding ->
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            if (detail == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Tarea no encontrada", style = MaterialTheme.typography.bodyLarge)
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(DaioSpacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(DaioSpacing.lg),
+                ) {
+                    // Header Card
+                    DaioCard(variant = DaioCardVariant.Filled) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
+                        ) {
+                            DaioStatusBadge(DaioStatusLevel.Neutral, detail.subjectBadgeLabel)
+                            DaioPriorityIndicator(detail.priority, detail.priorityLabel)
+                        }
+                        Spacer(Modifier.height(DaioSpacing.md))
+                        Text(
+                            text = detail.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                        )
+                        Spacer(Modifier.height(DaioSpacing.sm))
+                        Text(
+                            text = "Estado: ${detail.statusLabel}" +
+                                (detail.gradeLabel?.let { " · Nota: $it" } ?: ""),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "Valor: ${detail.weightLabel}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    // Dates & Modality
+                    DaioCard(variant = DaioCardVariant.Filled) {
+                        Text("FECHAS Y MODALIDAD", style = MaterialTheme.typography.labelLarge)
+                        Spacer(Modifier.height(DaioSpacing.md))
+                        DetailInfoTile(
+                            icon = { Icon(DaioIcons.Calendar, null, Modifier.size(18.dp)) },
+                            label = "Fecha de Vencimiento",
+                            value = detail.dueDateTimeLabel,
+                        )
+                        Spacer(Modifier.height(DaioSpacing.sm))
+                        DetailInfoTile(
+                            icon = { Icon(DaioIcons.Person, null, Modifier.size(18.dp)) },
+                            label = "Modalidad de Entrega",
+                            value = detail.modalityLabel,
+                        )
+                    }
+
+                    // Description & Rubric
+                    DaioCard(variant = DaioCardVariant.Filled) {
+                        Text("DESCRIPCIÓN Y RÚBRICA", style = MaterialTheme.typography.labelLarge)
+                        Spacer(Modifier.height(DaioSpacing.sm))
+                        Text(
+                            text = detail.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (detail.criteria.isNotEmpty()) {
+                            Spacer(Modifier.height(DaioSpacing.md))
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(DaioSpacing.md),
+                                    verticalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
+                                ) {
+                                    Text(
+                                        text = "CRITERIOS DE EVALUACIÓN",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    )
+                                    detail.criteria.forEach { criterion ->
+                                        Text(
+                                            text = "• ${criterion.description} (${criterion.weightPercent.toInt()}%)",
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Attachments
+                    if (detail.attachments.isNotEmpty()) {
+                        DaioCard(variant = DaioCardVariant.Filled) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text("ARCHIVOS Y GUÍAS ADJUNTAS", style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    text = "${detail.attachments.size} archivos",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.height(DaioSpacing.md))
+                            Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
+                                detail.attachments.forEach { file ->
+                                    Surface(
+                                        shape = MaterialTheme.shapes.medium,
+                                        color = MaterialTheme.colorScheme.surfaceContainer,
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(DaioSpacing.md),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Icon(DaioIcons.Folder, null, Modifier.size(18.dp))
+                                            Spacer(Modifier.width(DaioSpacing.sm))
+                                            Column {
+                                                Text(file.fileName, style = MaterialTheme.typography.bodyMedium)
+                                                if (file.metaLabel.isNotBlank()) {
+                                                    Text(
+                                                        text = file.metaLabel,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Actions
+                    when (detail.status) {
+                        TaskStatus.Draft, TaskStatus.Pending, TaskStatus.InProgress -> {
+                            DaioButton(
+                                text = "Marcar Tarea como Entregada",
+                                onClick = onMarkDeliveredClick,
+                                variant = DaioButtonVariant.Primary,
+                            )
+                        }
+                        TaskStatus.Delivered -> {
+                            DaioButton(
+                                text = "Registrar Calificación",
+                                onClick = onOpenGradeDialogClick,
+                                variant = DaioButtonVariant.Primary,
+                            )
+                            DaioButton(
+                                text = "Volver a Pendiente",
+                                onClick = onReopenPendingClick,
+                                variant = DaioButtonVariant.Secondary,
+                            )
+                        }
+                        TaskStatus.Graded -> {
+                            DaioButton(
+                                text = "Reabrir como Pendiente",
+                                onClick = onReopenPendingClick,
+                                variant = DaioButtonVariant.Secondary,
+                            )
+                        }
+                    }
+
+                    DaioButton(
+                        text = "Editar Tarea",
+                        onClick = onEditClick,
+                        variant = DaioButtonVariant.Secondary,
+                    )
+
+                    DaioButton(
+                        text = "Eliminar Tarea",
+                        onClick = { showDeleteConfirm = true },
+                        variant = DaioButtonVariant.Destructive,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showDeleteConfirm) {
+        DaioDialog(
+            title = "Eliminar tarea",
+            message = "¿Seguro que deseas eliminar esta tarea?",
+            confirmLabel = "Eliminar",
+            dismissLabel = "Cancelar",
+            isDestructive = true,
+            onConfirm = {
+                showDeleteConfirm = false
+                onDeleteConfirm()
+            },
+            onDismiss = { showDeleteConfirm = false },
+        )
+    }
+
+    if (gradeDialog != null) {
+        AlertDialog(
+            onDismissRequest = onGradeDismiss,
+            title = { Text("Registrar calificación") },
+            text = {
+                Column {
+                    DaioTextField(
+                        value = gradeDialog.gradeText,
+                        onValueChange = onGradeTextChange,
+                        label = "Calificación obtenida",
+                        placeholder = "Ej. 18.5",
+                        errorText = gradeDialog.error,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onGradeConfirm) { Text("Guardar") }
+            },
+            dismissButton = {
+                TextButton(onClick = onGradeDismiss) { Text("Cancelar") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun DetailInfoTile(
+    icon: @Composable () -> Unit,
+    label: String,
+    value: String,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(DaioSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            icon()
+            Spacer(Modifier.width(DaioSpacing.md))
+            Column {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                )
+            }
+        }
+    }
+}

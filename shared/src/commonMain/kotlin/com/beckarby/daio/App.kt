@@ -25,10 +25,12 @@ import com.beckarby.daio.core.network.SessionExpiryBus
 import com.beckarby.daio.core.platform.MutableConnectivityMonitor
 import com.beckarby.daio.core.platform.createPersistentSecureStorage
 import com.beckarby.daio.core.sync.InMemoryAcademicSyncGateway
+import com.beckarby.daio.core.sync.InMemoryPlanningSyncGateway
 import com.beckarby.daio.core.sync.InMemoryTeacherSyncGateway
 import com.beckarby.daio.core.sync.SyncEngine
 import com.beckarby.daio.feature.academic.data.SqlAcademicRepository
 import com.beckarby.daio.feature.auth.data.LocalAuthRepository
+import com.beckarby.daio.feature.planning.data.SqlPlanningRepository
 import com.beckarby.daio.feature.auth.navigation.AuthDestination
 import com.beckarby.daio.feature.auth.navigation.AuthFlow
 import kotlinx.coroutines.flow.merge
@@ -61,10 +63,19 @@ fun App() {
             connectivityMonitor = connectivityMonitor,
             clock = clock,
             academicGateway = InMemoryAcademicSyncGateway(),
+            planningGateway = InMemoryPlanningSyncGateway(),
         )
     }
     val academicRepository = remember {
         SqlAcademicRepository(
+            database = database,
+            idGenerator = idGenerator,
+            clock = clock,
+            syncEngine = syncEngine,
+        )
+    }
+    val planningRepository = remember {
+        SqlPlanningRepository(
             database = database,
             idGenerator = idGenerator,
             clock = clock,
@@ -124,6 +135,7 @@ fun App() {
                     activePeriod = currentPeriod,
                     activePeriodStore = activePeriodStore,
                     academicRepository = academicRepository,
+                    planningRepository = planningRepository,
                     syncStatus = syncStatus,
                     onSyncNowClick = { scope.launch { syncEngine.syncNow(activeUserId) } },
                     onLogoutClick = { scope.launch { authRepository.logout() } },

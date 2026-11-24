@@ -1,0 +1,255 @@
+CREATE TABLE task (
+    id                TEXT NOT NULL PRIMARY KEY,
+    user_id           TEXT NOT NULL,
+    period_id         TEXT NOT NULL,
+    subject_id        TEXT,
+    title             TEXT NOT NULL,
+    description       TEXT NOT NULL,
+    modality          TEXT NOT NULL,
+    team_size         INTEGER NOT NULL DEFAULT 1,
+    due_date          TEXT NOT NULL,
+    due_time          TEXT NOT NULL,
+    weight_percent    REAL NOT NULL DEFAULT 0.0,
+    priority          TEXT NOT NULL,
+    status            TEXT NOT NULL,
+    grade             REAL,
+    is_draft          INTEGER NOT NULL DEFAULT 0,
+    remind_1d_before  INTEGER NOT NULL DEFAULT 1,
+    remind_2h_before  INTEGER NOT NULL DEFAULT 1,
+    updated_at        INTEGER NOT NULL,
+    deleted_at        INTEGER,
+    sync_state        INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX idx_task_active ON task(user_id, period_id, updated_at) WHERE deleted_at IS NULL;
+
+CREATE TABLE task_criterion (
+    id             TEXT NOT NULL PRIMARY KEY,
+    user_id        TEXT NOT NULL,
+    task_id        TEXT NOT NULL,
+    description    TEXT NOT NULL,
+    weight_percent REAL NOT NULL,
+    position       INTEGER NOT NULL DEFAULT 0,
+    updated_at     INTEGER NOT NULL,
+    deleted_at     INTEGER,
+    sync_state     INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX idx_task_criterion_task ON task_criterion(task_id, position) WHERE deleted_at IS NULL;
+
+CREATE TABLE task_attachment (
+    id         TEXT NOT NULL PRIMARY KEY,
+    user_id    TEXT NOT NULL,
+    task_id    TEXT NOT NULL,
+    file_name  TEXT NOT NULL,
+    meta_label TEXT NOT NULL,
+    position   INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER,
+    sync_state INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX idx_task_attachment_task ON task_attachment(task_id, position) WHERE deleted_at IS NULL;
+
+-- Task queries
+
+selectActiveTasksByPeriod:
+SELECT *
+FROM task
+WHERE user_id = ? AND period_id = ? AND deleted_at IS NULL
+ORDER BY due_date ASC, due_time ASC, updated_at DESC;
+
+selectTaskById:
+SELECT *
+FROM task
+WHERE id = ? AND deleted_at IS NULL;
+
+selectPendingTasks:
+SELECT *
+FROM task
+WHERE user_id = ? AND sync_state = 1
+ORDER BY updated_at ASC;
+
+upsertTaskLocal:
+INSERT INTO task(
+    id, user_id, period_id, subject_id, title, description, modality, team_size,
+    due_date, due_time, weight_percent, priority, status, grade, is_draft,
+    remind_1d_before, remind_2h_before, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1)
+ON CONFLICT(id) DO UPDATE SET
+    period_id = excluded.period_id,
+    subject_id = excluded.subject_id,
+    title = excluded.title,
+    description = excluded.description,
+    modality = excluded.modality,
+    team_size = excluded.team_size,
+    due_date = excluded.due_date,
+    due_time = excluded.due_time,
+    weight_percent = excluded.weight_percent,
+    priority = excluded.priority,
+    status = excluded.status,
+    grade = excluded.grade,
+    is_draft = excluded.is_draft,
+    remind_1d_before = excluded.remind_1d_before,
+    remind_2h_before = excluded.remind_2h_before,
+    updated_at = excluded.updated_at,
+    deleted_at = NULL,
+    sync_state = 1;
+
+updateTaskStatusLocal:
+UPDATE task
+SET status = ?, grade = ?, is_draft = 0, updated_at = ?, sync_state = 1
+WHERE id = ?;
+
+softDeleteTask:
+UPDATE task
+SET deleted_at = ?, updated_at = ?, sync_state = 1
+WHERE id = ?;
+
+markTaskSynced:
+UPDATE task
+SET sync_state = 0
+WHERE id = ? AND updated_at <= ?;
+
+upsertTaskFromServer:
+INSERT INTO task(
+    id, user_id, period_id, subject_id, title, description, modality, team_size,
+    due_date, due_time, weight_percent, priority, status, grade, is_draft,
+    remind_1d_before, remind_2h_before, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+ON CONFLICT(id) DO UPDATE SET
+    period_id = excluded.period_id,
+    subject_id = excluded.subject_id,
+    title = excluded.title,
+    description = excluded.description,
+    modality = excluded.modality,
+    team_size = excluded.team_size,
+    due_date = excluded.due_date,
+    due_time = excluded.due_time,
+    weight_percent = excluded.weight_percent,
+    priority = excluded.priority,
+    status = excluded.status,
+    grade = excluded.grade,
+    is_draft = excluded.is_draft,
+    remind_1d_before = excluded.remind_1d_before,
+    remind_2h_before = excluded.remind_2h_before,
+    updated_at = excluded.updated_at,
+    deleted_at = excluded.deleted_at,
+    sync_state = 0
+WHERE excluded.updated_at > task.updated_at;
+
+-- Criteria queries
+
+selectActiveCriteriaByTask:
+SELECT *
+FROM task_criterion
+WHERE task_id = ? AND deleted_at IS NULL
+ORDER BY position ASC;
+
+selectAllActiveCriteriaByUser:
+SELECT *
+FROM task_criterion
+WHERE user_id = ? AND deleted_at IS NULL
+ORDER BY position ASC;
+
+selectPendingTaskCriteria:
+SELECT *
+FROM task_criterion
+WHERE user_id = ? AND sync_state = 1
+ORDER BY updated_at ASC;
+
+upsertTaskCriterionLocal:
+INSERT INTO task_criterion(
+    id, user_id, task_id, description, weight_percent, position, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 1)
+ON CONFLICT(id) DO UPDATE SET
+    description = excluded.description,
+    weight_percent = excluded.weight_percent,
+    position = excluded.position,
+    updated_at = excluded.updated_at,
+    deleted_at = NULL,
+    sync_state = 1;
+
+softDeleteCriteriaByTask:
+UPDATE task_criterion
+SET deleted_at = ?, updated_at = ?, sync_state = 1
+WHERE task_id = ? AND deleted_at IS NULL;
+
+markTaskCriterionSynced:
+UPDATE task_criterion
+SET sync_state = 0
+WHERE id = ? AND updated_at <= ?;
+
+upsertTaskCriterionFromServer:
+INSERT INTO task_criterion(
+    id, user_id, task_id, description, weight_percent, position, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+ON CONFLICT(id) DO UPDATE SET
+    description = excluded.description,
+    weight_percent = excluded.weight_percent,
+    position = excluded.position,
+    updated_at = excluded.updated_at,
+    deleted_at = excluded.deleted_at,
+    sync_state = 0
+WHERE excluded.updated_at > task_criterion.updated_at;
+
+-- Attachment queries
+
+selectActiveAttachmentsByTask:
+SELECT *
+FROM task_attachment
+WHERE task_id = ? AND deleted_at IS NULL
+ORDER BY position ASC;
+
+selectAllActiveAttachmentsByUser:
+SELECT *
+FROM task_attachment
+WHERE user_id = ? AND deleted_at IS NULL
+ORDER BY position ASC;
+
+selectPendingTaskAttachments:
+SELECT *
+FROM task_attachment
+WHERE user_id = ? AND sync_state = 1
+ORDER BY updated_at ASC;
+
+upsertTaskAttachmentLocal:
+INSERT INTO task_attachment(
+    id, user_id, task_id, file_name, meta_label, position, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 1)
+ON CONFLICT(id) DO UPDATE SET
+    file_name = excluded.file_name,
+    meta_label = excluded.meta_label,
+    position = excluded.position,
+    updated_at = excluded.updated_at,
+    deleted_at = NULL,
+    sync_state = 1;
+
+softDeleteAttachmentsByTask:
+UPDATE task_attachment
+SET deleted_at = ?, updated_at = ?, sync_state = 1
+WHERE task_id = ? AND deleted_at IS NULL;
+
+markTaskAttachmentSynced:
+UPDATE task_attachment
+SET sync_state = 0
+WHERE id = ? AND updated_at <= ?;
+
+upsertTaskAttachmentFromServer:
+INSERT INTO task_attachment(
+    id, user_id, task_id, file_name, meta_label, position, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+ON CONFLICT(id) DO UPDATE SET
+    file_name = excluded.file_name,
+    meta_label = excluded.meta_label,
+    position = excluded.position,
+    updated_at = excluded.updated_at,
+    deleted_at = excluded.deleted_at,
+    sync_state = 0
+WHERE excluded.updated_at > task_attachment.updated_at;

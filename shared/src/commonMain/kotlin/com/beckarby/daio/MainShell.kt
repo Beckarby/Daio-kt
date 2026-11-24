@@ -35,6 +35,8 @@ import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.sync.SyncStatus
 import com.beckarby.daio.feature.academic.domain.repository.AcademicRepository
 import com.beckarby.daio.feature.academic.navigation.AcademicFlow
+import com.beckarby.daio.feature.planning.domain.repository.PlanningRepository
+import com.beckarby.daio.feature.planning.navigation.PlanningFlow
 
 enum class MainTab(val id: String, val label: String) {
     Summary("summary", "Resumen"),
@@ -50,6 +52,7 @@ internal fun MainShell(
     activePeriod: ActivePeriod,
     activePeriodStore: ActivePeriodStore,
     academicRepository: AcademicRepository,
+    planningRepository: PlanningRepository,
     syncStatus: SyncStatus,
     onSyncNowClick: () -> Unit,
     onLogoutClick: () -> Unit,
@@ -79,10 +82,12 @@ internal fun MainShell(
         )
     }
 
+    val isFlowTab = selectedTab == MainTab.Subjects || selectedTab == MainTab.Tasks
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            if (!hideMainChrome || selectedTab != MainTab.Subjects) {
+            if (!hideMainChrome || !isFlowTab) {
                 DaioTopBar(
                     title = selectedTab.label,
                     centered = true,
@@ -90,13 +95,15 @@ internal fun MainShell(
             }
         },
         bottomBar = {
-            if (!hideMainChrome || selectedTab != MainTab.Subjects) {
+            if (!hideMainChrome || !isFlowTab) {
                 DaioBottomBar(
                     items = bottomItems,
                     selectedId = selectedTab.id,
                     onItemSelected = { id ->
                         selectedTab = MainTab.entries.firstOrNull { it.id == id } ?: MainTab.Summary
-                        if (selectedTab != MainTab.Subjects) hideMainChrome = false
+                        if (selectedTab != MainTab.Subjects && selectedTab != MainTab.Tasks) {
+                            hideMainChrome = false
+                        }
                     },
                 )
             }
@@ -119,6 +126,13 @@ internal fun MainShell(
                     AcademicFlow(
                         userId = userId,
                         repository = academicRepository,
+                        activePeriodStore = activePeriodStore,
+                        onSubScreenChanged = { hideMainChrome = it },
+                    )
+                } else if (selectedTab == MainTab.Tasks) {
+                    PlanningFlow(
+                        userId = userId,
+                        repository = planningRepository,
                         activePeriodStore = activePeriodStore,
                         onSubScreenChanged = { hideMainChrome = it },
                     )

@@ -13,14 +13,22 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -241,6 +249,165 @@ fun <T> DaioSelect(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DaioDateField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String = "YYYY-MM-DD",
+    errorText: String? = null,
+) {
+    var showPicker by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier) {
+        DaioTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = label,
+            placeholder = placeholder,
+            errorText = errorText,
+            readOnly = true,
+            trailingIcon = {
+                IconButton(onClick = { showPicker = true }) {
+                    Icon(
+                        imageVector = DaioIcons.Calendar,
+                        contentDescription = "Elegir fecha",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            },
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable { showPicker = true },
+        )
+    }
+
+    if (showPicker) {
+        val datePickerState = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showPicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            onValueChange(formatUtcMillisAsIsoDate(millis))
+                        }
+                        showPicker = false
+                    },
+                ) {
+                    Text("Aceptar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPicker = false }) {
+                    Text("Cancelar")
+                }
+            },
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DaioTimeField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String = "23:59",
+    errorText: String? = null,
+) {
+    var showPicker by remember { mutableStateOf(false) }
+    val initialParts = remember(value) {
+        val parts = value.split(":")
+        val h = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 23
+        val m = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 59
+        h to m
+    }
+
+    Box(modifier = modifier) {
+        DaioTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = label,
+            placeholder = placeholder,
+            errorText = errorText,
+            readOnly = true,
+            trailingIcon = {
+                IconButton(onClick = { showPicker = true }) {
+                    Icon(
+                        imageVector = DaioIcons.Clock,
+                        contentDescription = "Elegir hora",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            },
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable { showPicker = true },
+        )
+    }
+
+    if (showPicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = initialParts.first,
+            initialMinute = initialParts.second,
+            is24Hour = true,
+        )
+        AlertDialog(
+            onDismissRequest = { showPicker = false },
+            title = { Text("Seleccionar hora") },
+            text = {
+                TimePicker(state = timePickerState)
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val hh = timePickerState.hour.toString().padStart(2, '0')
+                        val mm = timePickerState.minute.toString().padStart(2, '0')
+                        onValueChange("$hh:$mm")
+                        showPicker = false
+                    },
+                ) {
+                    Text("Aceptar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPicker = false }) {
+                    Text("Cancelar")
+                }
+            },
+        )
+    }
+}
+
+private fun formatUtcMillisAsIsoDate(utcMillis: Long): String {
+    // Howard Hinnant's civil-from-days algorithm in pure Kotlin (UTC)
+    val days = utcMillis.floorDiv(86_400_000L) + 719_468L
+    val era = (if (days >= 0) days else days - 146_096L) / 146_097L
+    val doe = days - era * 146_097L
+    val yoe = (doe - doe / 1_460L + doe / 36_524L - doe / 146_096L) / 365L
+    val y = yoe + era * 400L
+    val doy = doe - (365L * yoe + yoe / 4L - yoe / 100L)
+    val mp = (5L * doy + 2L) / 153L
+    val d = doy - (153L * mp + 2L) / 5L + 1L
+    val m = mp + (if (mp < 10L) 3L else -9L)
+    val year = y + (if (m <= 2L) 1L else 0L)
+    return "${year.toString().padStart(4, '0')}-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}"
 }
 
 @Immutable

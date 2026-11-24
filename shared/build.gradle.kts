@@ -51,6 +51,7 @@ kotlin {
             implementation(project(":core:sync"))
             implementation(project(":feature:academic"))
             implementation(project(":feature:auth"))
+            implementation(project(":feature:planning"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
