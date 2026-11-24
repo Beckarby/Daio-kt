@@ -49,6 +49,7 @@ kotlin {
             implementation(project(":core:network"))
             implementation(project(":core:platform"))
             implementation(project(":core:sync"))
+            implementation(project(":feature:academic"))
             implementation(project(":feature:auth"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

@@ -21,8 +21,8 @@ actual class DatabaseDriverFactory actual constructor() {
 
         val currentVersion = readUserVersion(driver)
         val targetVersion = DaioDatabase.Schema.version
-        if (currentVersion == 0L) {
-            // Recreate unversioned dev database created before schema versioning.
+        if (currentVersion == 0L || !hasTable(driver, "subject")) {
+            // Recreate dev database if unversioned or missing newly added tables.
             driver.close()
             dbFile.delete()
             driver = JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
@@ -34,6 +34,18 @@ actual class DatabaseDriverFactory actual constructor() {
         }
         return driver
     }
+
+    private fun hasTable(driver: SqlDriver, tableName: String): Boolean =
+        driver.executeQuery(
+            identifier = null,
+            sql = "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?",
+            mapper = { cursor ->
+                val exists = cursor.next().value && (cursor.getLong(0) ?: 0L) > 0L
+                QueryResult.Value(exists)
+            },
+            parameters = 1,
+            binders = { bindString(0, tableName) },
+        ).value
 
     private fun readUserVersion(driver: SqlDriver): Long =
         driver.executeQuery(

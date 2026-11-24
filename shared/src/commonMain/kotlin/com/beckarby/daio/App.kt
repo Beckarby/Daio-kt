@@ -24,8 +24,10 @@ import com.beckarby.daio.core.designsystem.theme.DaioThemeMode
 import com.beckarby.daio.core.network.SessionExpiryBus
 import com.beckarby.daio.core.platform.MutableConnectivityMonitor
 import com.beckarby.daio.core.platform.createPersistentSecureStorage
+import com.beckarby.daio.core.sync.InMemoryAcademicSyncGateway
 import com.beckarby.daio.core.sync.InMemoryTeacherSyncGateway
 import com.beckarby.daio.core.sync.SyncEngine
+import com.beckarby.daio.feature.academic.data.SqlAcademicRepository
 import com.beckarby.daio.feature.auth.data.LocalAuthRepository
 import com.beckarby.daio.feature.auth.navigation.AuthDestination
 import com.beckarby.daio.feature.auth.navigation.AuthFlow
@@ -58,6 +60,15 @@ fun App() {
             teacherGateway = InMemoryTeacherSyncGateway(),
             connectivityMonitor = connectivityMonitor,
             clock = clock,
+            academicGateway = InMemoryAcademicSyncGateway(),
+        )
+    }
+    val academicRepository = remember {
+        SqlAcademicRepository(
+            database = database,
+            idGenerator = idGenerator,
+            clock = clock,
+            syncEngine = syncEngine,
         )
     }
 
@@ -109,7 +120,10 @@ fun App() {
                 )
 
                 else -> MainShell(
+                    userId = activeUserId,
                     activePeriod = currentPeriod,
+                    activePeriodStore = activePeriodStore,
+                    academicRepository = academicRepository,
                     syncStatus = syncStatus,
                     onSyncNowClick = { scope.launch { syncEngine.syncNow(activeUserId) } },
                     onLogoutClick = { scope.launch { authRepository.logout() } },

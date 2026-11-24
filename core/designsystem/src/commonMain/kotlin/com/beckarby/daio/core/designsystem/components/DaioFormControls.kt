@@ -1,0 +1,385 @@
+package com.beckarby.daio.core.designsystem.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+
+@Composable
+fun DaioStepper(
+    value: Int,
+    onValueChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    minValue: Int = 1,
+    maxValue: Int = 20,
+    decrementContentDescription: String = "Disminuir",
+    incrementContentDescription: String = "Aumentar",
+) {
+    Surface(
+        modifier = modifier.heightIn(min = DaioSpacing.minTouchTarget),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            IconButton(
+                onClick = { if (value > minValue) onValueChange(value - 1) },
+                enabled = value > minValue,
+                modifier = Modifier
+                    .size(DaioSpacing.minTouchTarget)
+                    .semantics { contentDescription = decrementContentDescription },
+            ) {
+                Text(
+                    text = "−",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+            Text(
+                text = value.toString(),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = DaioSpacing.sm),
+            )
+            IconButton(
+                onClick = { if (value < maxValue) onValueChange(value + 1) },
+                enabled = value < maxValue,
+                modifier = Modifier
+                    .size(DaioSpacing.minTouchTarget)
+                    .semantics { contentDescription = incrementContentDescription },
+            ) {
+                Text(
+                    text = "+",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun DaioDayPicker(
+    days: List<String>,
+    selectedDays: Set<String>,
+    onToggleDay: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
+    ) {
+        days.forEach { day ->
+            val selected = day in selectedDays
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = DaioSpacing.minTouchTarget)
+                    .clip(MaterialTheme.shapes.medium)
+                    .clickable { onToggleDay(day) },
+                shape = MaterialTheme.shapes.medium,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = day,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DaioSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onOptionSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Row(
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            options.forEachIndexed { index, label ->
+                val selected = index == selectedIndex
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = DaioSpacing.minTouchTarget)
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable { onOptionSelected(index) },
+                    shape = MaterialTheme.shapes.small,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.surfaceContainerLowest
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    },
+                    shadowElevation = if (selected) 1.dp else 0.dp,
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = DaioSpacing.sm, vertical = DaioSpacing.xs),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun <T> DaioSelect(
+    selectedLabel: String,
+    options: List<Pair<T, String>>,
+    onOptionSelected: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier) {
+        DaioTextField(
+            value = selectedLabel,
+            onValueChange = {},
+            label = label,
+            readOnly = true,
+            trailingIcon = {
+                Text(
+                    text = "▾",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = DaioSpacing.sm),
+                )
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = true },
+        )
+        // Transparent overlay to ensure full-field tap opens dropdown reliably
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable { expanded = true },
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            options.forEach { (value, optionLabel) ->
+                DropdownMenuItem(
+                    text = { Text(optionLabel) },
+                    onClick = {
+                        expanded = false
+                        onOptionSelected(value)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Immutable
+data class DaioAutocompleteSuggestion(
+    val id: String,
+    val title: String,
+    val subtitle: String? = null,
+)
+
+@Composable
+fun DaioAutocomplete(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    suggestions: List<DaioAutocompleteSuggestion>,
+    selectedId: String?,
+    onSuggestionSelected: (DaioAutocompleteSuggestion) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String? = null,
+    suggestionsHeader: String? = null,
+    emptyActionLabel: String? = null,
+    onEmptyActionClick: (() -> Unit)? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        DaioTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            label = label,
+            placeholder = placeholder,
+            leadingIcon = leadingIcon,
+        )
+        if (suggestions.isNotEmpty() || (query.isNotBlank() && emptyActionLabel != null && onEmptyActionClick != null)) {
+            Spacer(Modifier.heightIn(min = DaioSpacing.sm))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Column(modifier = Modifier.padding(vertical = DaioSpacing.xs)) {
+                    if (suggestionsHeader != null) {
+                        Text(
+                            text = suggestionsHeader,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = DaioSpacing.md, vertical = DaioSpacing.xs),
+                        )
+                    }
+                    suggestions.forEachIndexed { index, item ->
+                        val isSelected = item.id == selectedId
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = DaioSpacing.minTouchTarget)
+                                .clickable { onSuggestionSelected(item) }
+                                .padding(horizontal = DaioSpacing.md, vertical = DaioSpacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(32.dp),
+                                shape = MaterialTheme.shapes.small,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainer
+                                },
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = DaioIcons.Person,
+                                        contentDescription = null,
+                                        tint = if (isSelected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(DaioSpacing.sm))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                if (!item.subtitle.isNullOrBlank()) {
+                                    Text(
+                                        text = item.subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = if (isSelected) DaioIcons.Check else DaioIcons.Add,
+                                contentDescription = null,
+                                tint = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        if (index < suggestions.lastIndex) {
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                            )
+                        }
+                    }
+                    if (suggestions.isEmpty() && emptyActionLabel != null && onEmptyActionClick != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = DaioSpacing.minTouchTarget)
+                                .clickable(onClick = onEmptyActionClick)
+                                .padding(horizontal = DaioSpacing.md, vertical = DaioSpacing.sm),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = DaioIcons.Add,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(DaioSpacing.sm))
+                            Text(
+                                text = emptyActionLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,265 @@
+CREATE TABLE subject (
+    id                 TEXT NOT NULL PRIMARY KEY,
+    user_id            TEXT NOT NULL,
+    period_id          TEXT NOT NULL,
+    teacher_id         TEXT,
+    name               TEXT NOT NULL,
+    code               TEXT NOT NULL,
+    credits            INTEGER NOT NULL,
+    classroom          TEXT NOT NULL,
+    grading_scale      TEXT NOT NULL,
+    passing_grade      REAL NOT NULL,
+    link_to_curriculum INTEGER NOT NULL DEFAULT 1,
+    updated_at         INTEGER NOT NULL,
+    deleted_at         INTEGER,
+    sync_state         INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX idx_subject_active ON subject(user_id, period_id, updated_at) WHERE deleted_at IS NULL;
+
+CREATE TABLE schedule_block (
+    id         TEXT NOT NULL PRIMARY KEY,
+    user_id    TEXT NOT NULL,
+    subject_id TEXT NOT NULL,
+    days_csv   TEXT NOT NULL,
+    start_time TEXT NOT NULL,
+    end_time   TEXT NOT NULL,
+    block_type TEXT NOT NULL,
+    classroom  TEXT NOT NULL,
+    position   INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER,
+    sync_state INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX idx_schedule_block_subject ON schedule_block(subject_id, position) WHERE deleted_at IS NULL;
+
+CREATE TABLE evaluation (
+    id             TEXT NOT NULL PRIMARY KEY,
+    user_id        TEXT NOT NULL,
+    subject_id     TEXT NOT NULL,
+    name           TEXT NOT NULL,
+    weight_percent REAL NOT NULL,
+    grade          REAL,
+    date_label     TEXT,
+    position       INTEGER NOT NULL DEFAULT 0,
+    updated_at     INTEGER NOT NULL,
+    deleted_at     INTEGER,
+    sync_state     INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX idx_evaluation_subject ON evaluation(subject_id, position) WHERE deleted_at IS NULL;
+
+-- Subject queries
+
+selectActiveSubjectsByPeriod:
+SELECT *
+FROM subject
+WHERE user_id = ? AND period_id = ? AND deleted_at IS NULL
+ORDER BY name COLLATE NOCASE ASC;
+
+selectAllActiveSubjectsByUser:
+SELECT *
+FROM subject
+WHERE user_id = ? AND deleted_at IS NULL
+ORDER BY name COLLATE NOCASE ASC;
+
+selectSubjectById:
+SELECT *
+FROM subject
+WHERE id = ? AND deleted_at IS NULL;
+
+selectPendingSubjects:
+SELECT *
+FROM subject
+WHERE user_id = ? AND sync_state = 1
+ORDER BY updated_at ASC;
+
+upsertSubjectLocal:
+INSERT INTO subject(
+    id, user_id, period_id, teacher_id, name, code, credits, classroom,
+    grading_scale, passing_grade, link_to_curriculum, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1)
+ON CONFLICT(id) DO UPDATE SET
+    period_id = excluded.period_id,
+    teacher_id = excluded.teacher_id,
+    name = excluded.name,
+    code = excluded.code,
+    credits = excluded.credits,
+    classroom = excluded.classroom,
+    grading_scale = excluded.grading_scale,
+    passing_grade = excluded.passing_grade,
+    link_to_curriculum = excluded.link_to_curriculum,
+    updated_at = excluded.updated_at,
+    deleted_at = NULL,
+    sync_state = 1;
+
+softDeleteSubject:
+UPDATE subject
+SET deleted_at = ?, updated_at = ?, sync_state = 1
+WHERE id = ?;
+
+markSubjectSynced:
+UPDATE subject
+SET sync_state = 0
+WHERE id = ? AND updated_at <= ?;
+
+upsertSubjectFromServer:
+INSERT INTO subject(
+    id, user_id, period_id, teacher_id, name, code, credits, classroom,
+    grading_scale, passing_grade, link_to_curriculum, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+ON CONFLICT(id) DO UPDATE SET
+    period_id = excluded.period_id,
+    teacher_id = excluded.teacher_id,
+    name = excluded.name,
+    code = excluded.code,
+    credits = excluded.credits,
+    classroom = excluded.classroom,
+    grading_scale = excluded.grading_scale,
+    passing_grade = excluded.passing_grade,
+    link_to_curriculum = excluded.link_to_curriculum,
+    updated_at = excluded.updated_at,
+    deleted_at = excluded.deleted_at,
+    sync_state = 0
+WHERE excluded.updated_at > subject.updated_at;
+
+-- ScheduleBlock queries
+
+selectActiveBlocksBySubject:
+SELECT *
+FROM schedule_block
+WHERE subject_id = ? AND deleted_at IS NULL
+ORDER BY position ASC;
+
+selectAllActiveBlocksByUser:
+SELECT *
+FROM schedule_block
+WHERE user_id = ? AND deleted_at IS NULL
+ORDER BY position ASC;
+
+selectPendingScheduleBlocks:
+SELECT *
+FROM schedule_block
+WHERE user_id = ? AND sync_state = 1
+ORDER BY updated_at ASC;
+
+upsertScheduleBlockLocal:
+INSERT INTO schedule_block(
+    id, user_id, subject_id, days_csv, start_time, end_time, block_type,
+    classroom, position, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1)
+ON CONFLICT(id) DO UPDATE SET
+    days_csv = excluded.days_csv,
+    start_time = excluded.start_time,
+    end_time = excluded.end_time,
+    block_type = excluded.block_type,
+    classroom = excluded.classroom,
+    position = excluded.position,
+    updated_at = excluded.updated_at,
+    deleted_at = NULL,
+    sync_state = 1;
+
+softDeleteBlocksBySubject:
+UPDATE schedule_block
+SET deleted_at = ?, updated_at = ?, sync_state = 1
+WHERE subject_id = ? AND deleted_at IS NULL;
+
+softDeleteBlockById:
+UPDATE schedule_block
+SET deleted_at = ?, updated_at = ?, sync_state = 1
+WHERE id = ?;
+
+markScheduleBlockSynced:
+UPDATE schedule_block
+SET sync_state = 0
+WHERE id = ? AND updated_at <= ?;
+
+upsertScheduleBlockFromServer:
+INSERT INTO schedule_block(
+    id, user_id, subject_id, days_csv, start_time, end_time, block_type,
+    classroom, position, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+ON CONFLICT(id) DO UPDATE SET
+    days_csv = excluded.days_csv,
+    start_time = excluded.start_time,
+    end_time = excluded.end_time,
+    block_type = excluded.block_type,
+    classroom = excluded.classroom,
+    position = excluded.position,
+    updated_at = excluded.updated_at,
+    deleted_at = excluded.deleted_at,
+    sync_state = 0
+WHERE excluded.updated_at > schedule_block.updated_at;
+
+-- Evaluation queries
+
+selectActiveEvaluationsBySubject:
+SELECT *
+FROM evaluation
+WHERE subject_id = ? AND deleted_at IS NULL
+ORDER BY position ASC;
+
+selectAllActiveEvaluationsByUser:
+SELECT *
+FROM evaluation
+WHERE user_id = ? AND deleted_at IS NULL
+ORDER BY position ASC;
+
+selectPendingEvaluations:
+SELECT *
+FROM evaluation
+WHERE user_id = ? AND sync_state = 1
+ORDER BY updated_at ASC;
+
+upsertEvaluationLocal:
+INSERT INTO evaluation(
+    id, user_id, subject_id, name, weight_percent, grade, date_label,
+    position, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1)
+ON CONFLICT(id) DO UPDATE SET
+    name = excluded.name,
+    weight_percent = excluded.weight_percent,
+    grade = excluded.grade,
+    date_label = excluded.date_label,
+    position = excluded.position,
+    updated_at = excluded.updated_at,
+    deleted_at = NULL,
+    sync_state = 1;
+
+softDeleteEvaluationsBySubject:
+UPDATE evaluation
+SET deleted_at = ?, updated_at = ?, sync_state = 1
+WHERE subject_id = ? AND deleted_at IS NULL;
+
+softDeleteEvaluationById:
+UPDATE evaluation
+SET deleted_at = ?, updated_at = ?, sync_state = 1
+WHERE id = ?;
+
+markEvaluationSynced:
+UPDATE evaluation
+SET sync_state = 0
+WHERE id = ? AND updated_at <= ?;
+
+upsertEvaluationFromServer:
+INSERT INTO evaluation(
+    id, user_id, subject_id, name, weight_percent, grade, date_label,
+    position, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+ON CONFLICT(id) DO UPDATE SET
+    name = excluded.name,
+    weight_percent = excluded.weight_percent,
+    grade = excluded.grade,
+    date_label = excluded.date_label,
+    position = excluded.position,
+    updated_at = excluded.updated_at,
+    deleted_at = excluded.deleted_at,
+    sync_state = 0
+WHERE excluded.updated_at > evaluation.updated_at;

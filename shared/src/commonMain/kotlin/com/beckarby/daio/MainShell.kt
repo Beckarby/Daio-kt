@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import com.beckarby.daio.core.common.ActivePeriod
+import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.designsystem.components.DaioBanner
 import com.beckarby.daio.core.designsystem.components.DaioBannerVariant
 import com.beckarby.daio.core.designsystem.components.DaioBottomBar
@@ -32,6 +33,8 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.sync.SyncStatus
+import com.beckarby.daio.feature.academic.domain.repository.AcademicRepository
+import com.beckarby.daio.feature.academic.navigation.AcademicFlow
 
 enum class MainTab(val id: String, val label: String) {
     Summary("summary", "Resumen"),
@@ -43,7 +46,10 @@ enum class MainTab(val id: String, val label: String) {
 
 @Composable
 internal fun MainShell(
+    userId: String,
     activePeriod: ActivePeriod,
+    activePeriodStore: ActivePeriodStore,
+    academicRepository: AcademicRepository,
     syncStatus: SyncStatus,
     onSyncNowClick: () -> Unit,
     onLogoutClick: () -> Unit,
@@ -51,6 +57,7 @@ internal fun MainShell(
     modifier: Modifier = Modifier,
 ) {
     var selectedTab by remember { mutableStateOf(MainTab.Summary) }
+    var hideMainChrome by remember { mutableStateOf(false) }
 
     val bottomItems = remember {
         listOf(
@@ -75,19 +82,24 @@ internal fun MainShell(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            DaioTopBar(
-                title = selectedTab.label,
-                centered = true,
-            )
+            if (!hideMainChrome || selectedTab != MainTab.Subjects) {
+                DaioTopBar(
+                    title = selectedTab.label,
+                    centered = true,
+                )
+            }
         },
         bottomBar = {
-            DaioBottomBar(
-                items = bottomItems,
-                selectedId = selectedTab.id,
-                onItemSelected = { id ->
-                    selectedTab = MainTab.entries.firstOrNull { it.id == id } ?: MainTab.Summary
-                },
-            )
+            if (!hideMainChrome || selectedTab != MainTab.Subjects) {
+                DaioBottomBar(
+                    items = bottomItems,
+                    selectedId = selectedTab.id,
+                    onItemSelected = { id ->
+                        selectedTab = MainTab.entries.firstOrNull { it.id == id } ?: MainTab.Summary
+                        if (selectedTab != MainTab.Subjects) hideMainChrome = false
+                    },
+                )
+            }
         },
     ) { innerPadding ->
         Surface(
@@ -103,57 +115,66 @@ internal fun MainShell(
                     modifier = Modifier.padding(horizontal = DaioSpacing.lg, vertical = DaioSpacing.sm),
                 )
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .padding(DaioSpacing.xl),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    DaioStatusBadge(
-                        level = DaioStatusLevel.Info,
-                        label = "${activePeriod.name} · Semana ${activePeriod.currentWeek} de ${activePeriod.totalWeeks}",
+                if (selectedTab == MainTab.Subjects) {
+                    AcademicFlow(
+                        userId = userId,
+                        repository = academicRepository,
+                        activePeriodStore = activePeriodStore,
+                        onSubScreenChanged = { hideMainChrome = it },
                     )
-                    Spacer(Modifier.height(DaioSpacing.md))
-                    Text(
-                        text = selectedTab.label,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Spacer(Modifier.height(DaioSpacing.sm))
-                    Text(
-                        text = when (selectedTab) {
-                            MainTab.Summary -> "Sección de Resumen lista para conectar en Fase 6."
-                            MainTab.Subjects -> "Sección de Materias y Docentes lista para Fase 3."
-                            MainTab.Tasks -> "Sección de Tareas lista para Fase 4."
-                            MainTab.Calendar -> "Sección de Calendario y Eventos lista para Fase 5."
-                            MainTab.Settings -> "Ajustes, sincronización y sesión."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .padding(DaioSpacing.xl),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        DaioStatusBadge(
+                            level = DaioStatusLevel.Info,
+                            label = "${activePeriod.name} · Semana ${activePeriod.currentWeek} de ${activePeriod.totalWeeks}",
+                        )
+                        Spacer(Modifier.height(DaioSpacing.md))
+                        Text(
+                            text = selectedTab.label,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Spacer(Modifier.height(DaioSpacing.sm))
+                        Text(
+                            text = when (selectedTab) {
+                                MainTab.Summary -> "Sección de Resumen lista para conectar en Fase 6."
+                                MainTab.Subjects -> ""
+                                MainTab.Tasks -> "Sección de Tareas lista para Fase 4."
+                                MainTab.Calendar -> "Sección de Calendario y Eventos lista para Fase 5."
+                                MainTab.Settings -> "Ajustes, sincronización y sesión."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
 
-                    if (selectedTab == MainTab.Settings) {
-                        Spacer(Modifier.height(DaioSpacing.xl))
-                        DaioButton(
-                            text = "Sincronizar ahora",
-                            onClick = onSyncNowClick,
-                            variant = DaioButtonVariant.Primary,
-                        )
-                        Spacer(Modifier.height(DaioSpacing.md))
-                        DaioButton(
-                            text = "Simular sesión expirada (401)",
-                            onClick = onSimulate401Click,
-                            variant = DaioButtonVariant.Secondary,
-                        )
-                        Spacer(Modifier.height(DaioSpacing.md))
-                        DaioButton(
-                            text = "Cerrar sesión",
-                            onClick = onLogoutClick,
-                            variant = DaioButtonVariant.Destructive,
-                        )
+                        if (selectedTab == MainTab.Settings) {
+                            Spacer(Modifier.height(DaioSpacing.xl))
+                            DaioButton(
+                                text = "Sincronizar ahora",
+                                onClick = onSyncNowClick,
+                                variant = DaioButtonVariant.Primary,
+                            )
+                            Spacer(Modifier.height(DaioSpacing.md))
+                            DaioButton(
+                                text = "Simular sesión expirada (401)",
+                                onClick = onSimulate401Click,
+                                variant = DaioButtonVariant.Secondary,
+                            )
+                            Spacer(Modifier.height(DaioSpacing.md))
+                            DaioButton(
+                                text = "Cerrar sesión",
+                                onClick = onLogoutClick,
+                                variant = DaioButtonVariant.Destructive,
+                            )
+                        }
                     }
                 }
             }
