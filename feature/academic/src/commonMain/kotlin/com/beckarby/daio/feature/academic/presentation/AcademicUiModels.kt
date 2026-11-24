@@ -75,8 +75,8 @@ data class SubjectsUiState(
 data class ScheduleBlockDraft(
     val id: String? = null,
     val selectedDays: Set<String> = setOf("LUN", "MIÉ"),
-    val startTime: String = "08:00",
-    val endTime: String = "10:00",
+    val startTime: String = "08:00 AM",
+    val endTime: String = "10:00 AM",
     val type: ScheduleBlockType = ScheduleBlockType.Theory,
     val classroom: String = "",
 )

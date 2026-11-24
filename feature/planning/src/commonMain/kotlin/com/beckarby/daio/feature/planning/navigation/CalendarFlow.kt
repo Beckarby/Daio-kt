@@ -1,0 +1,147 @@
+package com.beckarby.daio.feature.planning.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.beckarby.daio.core.common.ActivePeriodStore
+import com.beckarby.daio.core.common.DaioClock
+import com.beckarby.daio.feature.planning.domain.repository.CalendarRepository
+import com.beckarby.daio.feature.planning.domain.repository.PlanningRepository
+import com.beckarby.daio.feature.planning.presentation.CalendarViewModel
+import com.beckarby.daio.feature.planning.presentation.EventDetailViewModel
+import com.beckarby.daio.feature.planning.presentation.EventFormViewModel
+import com.beckarby.daio.feature.planning.presentation.ScheduleViewModel
+import com.beckarby.daio.feature.planning.ui.screens.CalendarScreen
+import com.beckarby.daio.feature.planning.ui.screens.EventDetailScreen
+import com.beckarby.daio.feature.planning.ui.screens.EventFormScreen
+import com.beckarby.daio.feature.planning.ui.screens.ScheduleScreen
+
+sealed interface CalendarDestination {
+    data object Calendar : CalendarDestination
+    data object Schedule : CalendarDestination
+    data class Detail(val eventId: String) : CalendarDestination
+    data class Form(val eventId: String? = null, val initialDateIso: String = "2026-11-23") : CalendarDestination
+}
+
+@Composable
+fun CalendarFlow(
+    userId: String,
+    calendarRepository: CalendarRepository,
+    planningRepository: PlanningRepository,
+    activePeriodStore: ActivePeriodStore,
+    clock: DaioClock,
+    onSubScreenChanged: (Boolean) -> Unit = {},
+) {
+    val backStack = remember { mutableStateListOf<CalendarDestination>(CalendarDestination.Calendar) }
+    val current = backStack.lastOrNull() ?: CalendarDestination.Calendar
+
+    LaunchedEffect(current) {
+        onSubScreenChanged(current != CalendarDestination.Calendar)
+    }
+
+    fun popBack() {
+        if (backStack.size > 1) {
+            backStack.removeAt(backStack.lastIndex)
+        }
+    }
+
+    when (current) {
+        CalendarDestination.Calendar -> {
+            val viewModel: CalendarViewModel = viewModel(key = "calendar-$userId") {
+                CalendarViewModel(userId, calendarRepository, planningRepository, activePeriodStore, clock)
+            }
+            val state by viewModel.uiState.collectAsState()
+            CalendarScreen(
+                state = state,
+                onPreviousMonth = viewModel::previousMonth,
+                onNextMonth = viewModel::nextMonth,
+                onViewModeSelected = viewModel::onViewModeSelected,
+                onDateSelected = viewModel::onDateSelected,
+                onCreateEventClick = {
+                    backStack.add(CalendarDestination.Form(initialDateIso = state.selectedDateIso))
+                },
+                onOpenScheduleClick = { backStack.add(CalendarDestination.Schedule) },
+                onEventClick = { eventId -> backStack.add(CalendarDestination.Detail(eventId)) },
+            )
+        }
+
+        CalendarDestination.Schedule -> {
+            val viewModel: ScheduleViewModel = viewModel(key = "schedule-$userId") {
+                ScheduleViewModel(userId, calendarRepository, activePeriodStore)
+            }
+            val groups by viewModel.scheduleGroups.collectAsState()
+            ScheduleScreen(
+                groups = groups,
+                onBackClick = ::popBack,
+            )
+        }
+
+        is CalendarDestination.Detail -> {
+            val viewModel: EventDetailViewModel = viewModel(key = "event-detail-${current.eventId}") {
+                EventDetailViewModel(userId, current.eventId, calendarRepository)
+            }
+            val detail by viewModel.detailState.collectAsState()
+            LaunchedEffect(viewModel) {
+                viewModel.deletedEvents.collect {
+                    popBack()
+                }
+            }
+            EventDetailScreen(
+                detail = detail,
+                onBackClick = ::popBack,
+                onToggleTopic = viewModel::toggleTopic,
+                onToggleReminder = viewModel::toggleReminder,
+                onEditClick = { backStack.add(CalendarDestination.Form(eventId = current.eventId)) },
+                onDeleteConfirm = viewModel::deleteEvent,
+            )
+        }
+
+        is CalendarDestination.Form -> {
+            val viewModel: EventFormViewModel = viewModel(key = "event-form-${current.eventId ?: "new"}") {
+                EventFormViewModel(
+                    userId = userId,
+                    editingEventId = current.eventId,
+                    initialDateIso = current.initialDateIso,
+                    calendarRepository = calendarRepository,
+                    planningRepository = planningRepository,
+                    activePeriodStore = activePeriodStore,
+                )
+            }
+            val state by viewModel.state.collectAsState()
+            LaunchedEffect(viewModel) {
+                viewModel.savedEvents.collect {
+                    popBack()
+                }
+            }
+            EventFormScreen(
+                state = state,
+                onBackClick = ::popBack,
+                onEventTypeSelected = viewModel::onEventTypeSelected,
+                onTitleChange = viewModel::onTitleChange,
+                onSubjectSelected = viewModel::onSubjectSelected,
+                onEvaluationSelected = viewModel::onEvaluationSelected,
+                onDescriptionChange = viewModel::onDescriptionChange,
+                onDateChange = viewModel::onDateChange,
+                onStartTimeChange = viewModel::onStartTimeChange,
+                onEndTimeChange = viewModel::onEndTimeChange,
+                onAllDayChange = viewModel::onAllDayChange,
+                onRepeatWeeklyChange = viewModel::onRepeatWeeklyChange,
+                onModalitySelected = viewModel::onModalitySelected,
+                onLocationChange = viewModel::onLocationChange,
+                onSyncGoogleCalendarChange = viewModel::onSyncGoogleCalendarChange,
+                onReminderMinutesSelected = viewModel::onReminderMinutesSelected,
+                onNewTopicDraftChange = viewModel::onNewTopicDraftChange,
+                onAddTopic = viewModel::addTopic,
+                onRemoveTopic = viewModel::removeTopic,
+                onNewRequirementDraftChange = viewModel::onNewRequirementDraftChange,
+                onAddRequirement = viewModel::addRequirement,
+                onRemoveRequirement = viewModel::removeRequirement,
+                onSaveClick = viewModel::save,
+            )
+        }
+    }
+}

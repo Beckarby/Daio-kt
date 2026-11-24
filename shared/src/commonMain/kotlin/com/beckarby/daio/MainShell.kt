@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import com.beckarby.daio.core.common.ActivePeriod
 import com.beckarby.daio.core.common.ActivePeriodStore
+import com.beckarby.daio.core.common.DaioClock
 import com.beckarby.daio.core.designsystem.components.DaioBanner
 import com.beckarby.daio.core.designsystem.components.DaioBannerVariant
 import com.beckarby.daio.core.designsystem.components.DaioBottomBar
@@ -35,7 +36,9 @@ import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.sync.SyncStatus
 import com.beckarby.daio.feature.academic.domain.repository.AcademicRepository
 import com.beckarby.daio.feature.academic.navigation.AcademicFlow
+import com.beckarby.daio.feature.planning.domain.repository.CalendarRepository
 import com.beckarby.daio.feature.planning.domain.repository.PlanningRepository
+import com.beckarby.daio.feature.planning.navigation.CalendarFlow
 import com.beckarby.daio.feature.planning.navigation.PlanningFlow
 
 enum class MainTab(val id: String, val label: String) {
@@ -53,6 +56,8 @@ internal fun MainShell(
     activePeriodStore: ActivePeriodStore,
     academicRepository: AcademicRepository,
     planningRepository: PlanningRepository,
+    calendarRepository: CalendarRepository,
+    clock: DaioClock,
     syncStatus: SyncStatus,
     onSyncNowClick: () -> Unit,
     onLogoutClick: () -> Unit,
@@ -82,7 +87,9 @@ internal fun MainShell(
         )
     }
 
-    val isFlowTab = selectedTab == MainTab.Subjects || selectedTab == MainTab.Tasks
+    val isFlowTab = selectedTab == MainTab.Subjects ||
+        selectedTab == MainTab.Tasks ||
+        selectedTab == MainTab.Calendar
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -101,7 +108,10 @@ internal fun MainShell(
                     selectedId = selectedTab.id,
                     onItemSelected = { id ->
                         selectedTab = MainTab.entries.firstOrNull { it.id == id } ?: MainTab.Summary
-                        if (selectedTab != MainTab.Subjects && selectedTab != MainTab.Tasks) {
+                        if (selectedTab != MainTab.Subjects &&
+                            selectedTab != MainTab.Tasks &&
+                            selectedTab != MainTab.Calendar
+                        ) {
                             hideMainChrome = false
                         }
                     },
@@ -134,6 +144,15 @@ internal fun MainShell(
                         userId = userId,
                         repository = planningRepository,
                         activePeriodStore = activePeriodStore,
+                        onSubScreenChanged = { hideMainChrome = it },
+                    )
+                } else if (selectedTab == MainTab.Calendar) {
+                    CalendarFlow(
+                        userId = userId,
+                        calendarRepository = calendarRepository,
+                        planningRepository = planningRepository,
+                        activePeriodStore = activePeriodStore,
+                        clock = clock,
                         onSubScreenChanged = { hideMainChrome = it },
                     )
                 } else {

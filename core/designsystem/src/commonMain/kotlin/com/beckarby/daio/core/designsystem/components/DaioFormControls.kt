@@ -324,16 +324,11 @@ fun DaioTimeField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     label: String? = null,
-    placeholder: String = "23:59",
+    placeholder: String = "11:59 PM",
     errorText: String? = null,
 ) {
     var showPicker by remember { mutableStateOf(false) }
-    val initialParts = remember(value) {
-        val parts = value.split(":")
-        val h = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 23
-        val m = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 59
-        h to m
-    }
+    val initialParts = remember(value) { parseTime12Or24(value) }
 
     Box(modifier = modifier) {
         DaioTextField(
@@ -366,7 +361,7 @@ fun DaioTimeField(
         val timePickerState = rememberTimePickerState(
             initialHour = initialParts.first,
             initialMinute = initialParts.second,
-            is24Hour = true,
+            is24Hour = false,
         )
         AlertDialog(
             onDismissRequest = { showPicker = false },
@@ -377,9 +372,7 @@ fun DaioTimeField(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val hh = timePickerState.hour.toString().padStart(2, '0')
-                        val mm = timePickerState.minute.toString().padStart(2, '0')
-                        onValueChange("$hh:$mm")
+                        onValueChange(formatTime12Hour(timePickerState.hour, timePickerState.minute))
                         showPicker = false
                     },
                 ) {
@@ -393,6 +386,28 @@ fun DaioTimeField(
             },
         )
     }
+}
+
+private fun parseTime12Or24(raw: String): Pair<Int, Int> {
+    val trimmed = raw.trim().uppercase()
+    val isPm = trimmed.endsWith("PM")
+    val isAm = trimmed.endsWith("AM")
+    val numeric = trimmed.removeSuffix("AM").removeSuffix("PM").trim()
+    val parts = numeric.split(":")
+    var hour = parts.getOrNull(0)?.toIntOrNull() ?: 12
+    val minute = (parts.getOrNull(1)?.toIntOrNull() ?: 0).coerceIn(0, 59)
+    if (isPm && hour in 1..11) hour += 12
+    if (isAm && hour == 12) hour = 0
+    return hour.coerceIn(0, 23) to minute
+}
+
+private fun formatTime12Hour(hour24: Int, minute: Int): String {
+    val period = if (hour24 < 12) "AM" else "PM"
+    val hour12 = when (val h = hour24 % 12) {
+        0 -> 12
+        else -> h
+    }
+    return "${hour12.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} $period"
 }
 
 private fun formatUtcMillisAsIsoDate(utcMillis: Long): String {
