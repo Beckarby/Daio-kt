@@ -42,7 +42,7 @@ fun AcademicFlow(
     val activePeriod by activePeriodStore.activePeriod.collectAsState()
 
     val pensumViewModel: PensumViewModel = viewModel(key = "pensum-$userId") {
-        PensumViewModel(userId, pensumRepository)
+        PensumViewModel(userId, pensumRepository, activePeriodStore)
     }
 
     LaunchedEffect(current) {

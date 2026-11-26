@@ -18,6 +18,7 @@ data class SavePensumCourseInput(
     val finalGrade: Double?,
     val teacherId: String?,
     val prerequisiteCodes: List<String>,
+    val activePeriodId: String? = null,
 )
 
 interface PensumRepository {
@@ -45,6 +46,7 @@ interface PensumRepository {
         courseId: String,
         status: CurriculumCourseStatus,
         finalGrade: Double?,
+        activePeriodId: String? = null,
     ): AppResult<Unit>
 
     suspend fun deleteCourse(userId: String, courseId: String): AppResult<Unit>

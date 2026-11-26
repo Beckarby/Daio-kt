@@ -3,6 +3,7 @@ package com.beckarby.daio.feature.academic.presentation
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.common.AppResult
 import com.beckarby.daio.feature.academic.domain.model.CurriculumCourse
 import com.beckarby.daio.feature.academic.domain.model.CurriculumCourseStatus
@@ -57,6 +58,7 @@ data class ImportPensumDialogState(
 class PensumViewModel(
     private val userId: String,
     private val repository: PensumRepository,
+    private val activePeriodStore: ActivePeriodStore,
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(PensumFilter.All)
@@ -154,6 +156,7 @@ class PensumViewModel(
                     finalGrade = finalGrade,
                     teacherId = null,
                     prerequisiteCodes = prerequisiteCodes,
+                    activePeriodId = activePeriodStore.activePeriod.value?.id,
                 ),
             )
         }
@@ -161,7 +164,13 @@ class PensumViewModel(
 
     fun updateCourseStatus(courseId: String, status: CurriculumCourseStatus, finalGrade: Double?) {
         viewModelScope.launch {
-            repository.updateCourseStatus(userId, courseId, status, finalGrade)
+            repository.updateCourseStatus(
+                userId = userId,
+                courseId = courseId,
+                status = status,
+                finalGrade = finalGrade,
+                activePeriodId = activePeriodStore.activePeriod.value?.id,
+            )
         }
     }
 

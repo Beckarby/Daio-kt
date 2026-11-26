@@ -193,6 +193,17 @@ class SqlPensumRepository(
                         updated_at = now,
                     )
                 }
+            if (input.status == CurriculumCourseStatus.InProgress) {
+                ensureEnrolledInCurrentPeriod(
+                    userId = userId,
+                    activePeriodId = input.activePeriodId,
+                    code = trimmedCode,
+                    name = trimmedName,
+                    credits = input.credits.coerceIn(1, 20),
+                    teacherId = input.teacherId,
+                    now = now,
+                )
+            }
         }
         syncEngine?.refreshPendingStatus(userId)
         return AppResult.Success(courseId)
@@ -203,15 +214,65 @@ class SqlPensumRepository(
         courseId: String,
         status: CurriculumCourseStatus,
         finalGrade: Double?,
+        activePeriodId: String?,
     ): AppResult<Unit> {
-        database.pensumQueries.updateCourseStatus(
-            status = status.name,
-            final_grade = finalGrade,
-            updated_at = clock.nowMillis(),
-            id = courseId,
-        )
+        val now = clock.nowMillis()
+        database.transaction {
+            database.pensumQueries.updateCourseStatus(
+                status = status.name,
+                final_grade = finalGrade,
+                updated_at = now,
+                id = courseId,
+            )
+            if (status == CurriculumCourseStatus.InProgress) {
+                val course = database.pensumQueries.selectCourseById(courseId).executeAsOneOrNull()
+                if (course != null) {
+                    ensureEnrolledInCurrentPeriod(
+                        userId = userId,
+                        activePeriodId = activePeriodId,
+                        code = course.code,
+                        name = course.name,
+                        credits = course.credits.toInt().coerceIn(1, 20),
+                        teacherId = course.teacher_id,
+                        now = now,
+                    )
+                }
+            }
+        }
         syncEngine?.refreshPendingStatus(userId)
         return AppResult.Success(Unit)
+    }
+
+    private fun ensureEnrolledInCurrentPeriod(
+        userId: String,
+        activePeriodId: String?,
+        code: String,
+        name: String,
+        credits: Int,
+        teacherId: String?,
+        now: Long,
+    ) {
+        if (activePeriodId.isNullOrBlank()) return
+        val existingSubjects = database.subjectQueries
+            .selectActiveSubjectsByPeriod(userId, activePeriodId)
+            .executeAsList()
+        val alreadyExists = existingSubjects.any { it.code.equals(code, ignoreCase = true) }
+        if (alreadyExists) return
+
+        database.subjectQueries.upsertSubjectLocal(
+            id = idGenerator.nextId(),
+            user_id = userId,
+            period_id = activePeriodId,
+            teacher_id = teacherId,
+            name = name,
+            code = code,
+            credits = credits.toLong(),
+            classroom = "",
+            grading_scale = "Scale20",
+            passing_grade = 10.0,
+            link_to_curriculum = 1L,
+            updated_at = now,
+        )
     }
 
     override suspend fun deleteCourse(userId: String, courseId: String): AppResult<Unit> {

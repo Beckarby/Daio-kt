@@ -84,6 +84,11 @@ FROM curriculum_course
 WHERE curriculum_id = ? AND deleted_at IS NULL
 ORDER BY code COLLATE NOCASE ASC;
 
+selectCourseById:
+SELECT *
+FROM curriculum_course
+WHERE id = ? AND deleted_at IS NULL;
+
 upsertCourseLocal:
 INSERT INTO curriculum_course(
     id, user_id, curriculum_id, semester_id, code, name, credits, is_elective,
