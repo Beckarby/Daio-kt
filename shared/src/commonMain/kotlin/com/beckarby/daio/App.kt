@@ -30,6 +30,8 @@ import com.beckarby.daio.core.sync.InMemoryPlanningSyncGateway
 import com.beckarby.daio.core.sync.InMemoryTeacherSyncGateway
 import com.beckarby.daio.core.sync.SyncEngine
 import com.beckarby.daio.feature.academic.data.SqlAcademicRepository
+import com.beckarby.daio.feature.academic.data.SqlAcademicSummaryRepository
+import com.beckarby.daio.feature.academic.data.SqlPensumRepository
 import com.beckarby.daio.feature.auth.data.LocalAuthRepository
 import com.beckarby.daio.feature.planning.data.SqlCalendarRepository
 import com.beckarby.daio.feature.planning.data.SqlPlanningRepository
@@ -71,6 +73,22 @@ fun App() {
     }
     val academicRepository = remember {
         SqlAcademicRepository(
+            database = database,
+            idGenerator = idGenerator,
+            clock = clock,
+            syncEngine = syncEngine,
+        )
+    }
+    val summaryRepository = remember {
+        SqlAcademicSummaryRepository(
+            database = database,
+            academicRepository = academicRepository,
+            clock = clock,
+            syncEngine = syncEngine,
+        )
+    }
+    val pensumRepository = remember {
+        SqlPensumRepository(
             database = database,
             idGenerator = idGenerator,
             clock = clock,
@@ -146,6 +164,8 @@ fun App() {
                     activePeriod = currentPeriod,
                     activePeriodStore = activePeriodStore,
                     academicRepository = academicRepository,
+                    summaryRepository = summaryRepository,
+                    pensumRepository = pensumRepository,
                     planningRepository = planningRepository,
                     calendarRepository = calendarRepository,
                     clock = clock,

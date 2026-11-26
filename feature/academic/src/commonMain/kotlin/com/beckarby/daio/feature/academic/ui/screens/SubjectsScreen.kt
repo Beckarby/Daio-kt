@@ -35,16 +35,23 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.feature.academic.presentation.ImportPensumDialogState
+import com.beckarby.daio.feature.academic.presentation.PensumFilter
+import com.beckarby.daio.feature.academic.presentation.PensumUiState
+import com.beckarby.daio.feature.academic.presentation.SharePensumDialogState
 import com.beckarby.daio.feature.academic.presentation.SubjectItemUi
 import com.beckarby.daio.feature.academic.presentation.SubjectsUiState
 import com.beckarby.daio.feature.academic.ui.components.SubjectCard
 
 /**
- * 08_Materias
+ * 08_Materias (with Historial and Pensum tabs)
  */
 @Composable
 internal fun SubjectsScreen(
     state: SubjectsUiState,
+    pensumState: PensumUiState,
+    shareDialog: SharePensumDialogState?,
+    importDialog: ImportPensumDialogState?,
     periodName: String,
     onSearchQueryChange: (String) -> Unit,
     onTabSelected: (Int) -> Unit,
@@ -52,6 +59,16 @@ internal fun SubjectsScreen(
     onSubjectClick: (String) -> Unit,
     onEditSubjectClick: (String) -> Unit,
     onDeleteSubjectConfirm: (String) -> Unit,
+    onPensumFilterSelected: (PensumFilter) -> Unit,
+    onToggleSemesterCollapsed: (String) -> Unit,
+    onManagePensumClick: () -> Unit,
+    onSharePensumClick: () -> Unit,
+    onImportPensumClick: () -> Unit,
+    onToggleShareEmails: (Boolean) -> Unit,
+    onDismissShare: () -> Unit,
+    onImportJsonChange: (String) -> Unit,
+    onConfirmImport: () -> Unit,
+    onDismissImport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var pendingDelete by remember { mutableStateOf<SubjectItemUi?>(null) }
@@ -59,10 +76,12 @@ internal fun SubjectsScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         floatingActionButton = {
-            DaioFab(
-                onClick = onAddSubjectClick,
-                contentDescription = "Nueva materia",
-            )
+            if (state.selectedTabIndex == 0) {
+                DaioFab(
+                    onClick = onAddSubjectClick,
+                    contentDescription = "Nueva materia",
+                )
+            }
         },
     ) { innerPadding ->
         Surface(
@@ -71,85 +90,11 @@ internal fun SubjectsScreen(
                 .padding(innerPadding),
             color = MaterialTheme.colorScheme.background,
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = DaioSpacing.lg,
-                    end = DaioSpacing.lg,
-                    top = DaioSpacing.md,
-                    bottom = DaioSpacing.xxl * 2,
-                ),
-                verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
-            ) {
-                item {
-                    DaioCard(variant = DaioCardVariant.Filled) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "Avance Académico",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            DaioStatusBadge(
-                                level = DaioStatusLevel.Info,
-                                label = periodName.ifBlank { "Período activo" },
-                            )
-                        }
-                        Spacer(Modifier.height(DaioSpacing.md))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(DaioSpacing.md),
-                        ) {
-                            DaioCard(
-                                modifier = Modifier.weight(1f),
-                                variant = DaioCardVariant.Outlined,
-                            ) {
-                                Text(
-                                    text = "Créditos inscritos",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = "${state.totalCredits}",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                )
-                            }
-                            DaioCard(
-                                modifier = Modifier.weight(1f),
-                                variant = DaioCardVariant.Outlined,
-                            ) {
-                                Text(
-                                    text = "Materias activas",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = "${state.subjects.size}",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(DaioSpacing.md))
-                        DaioProgressBar(
-                            progress = if (state.subjects.isEmpty()) 0f else 1f,
-                            label = "Carga del período",
-                            valueText = "${state.subjects.size} asignaturas",
-                        )
-                    }
-                }
-
-                item {
-                    DaioTextField(
-                        value = state.searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        placeholder = "Buscar materia, código o docente...",
-                        leadingIcon = { Icon(DaioIcons.Search, contentDescription = null) },
-                    )
-                }
-
-                item {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier.padding(horizontal = DaioSpacing.lg, vertical = DaioSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
+                ) {
                     DaioSegmentedControl(
                         options = listOf("Semestre actual", "Historial", "Pensum"),
                         selectedIndex = state.selectedTabIndex,
@@ -157,43 +102,138 @@ internal fun SubjectsScreen(
                     )
                 }
 
-                if (state.selectedTabIndex != 0) {
-                    item {
-                        DaioEmptyState(
-                            title = if (state.selectedTabIndex == 1) "Historial académico" else "Pensum académico",
-                            description = "Esta pestaña se implementará en la Fase 7.",
-                            icon = { Icon(DaioIcons.BookOpen, contentDescription = null) },
-                        )
-                    }
-                } else if (state.subjects.isEmpty()) {
-                    item {
-                        DaioEmptyState(
-                            title = if (state.searchQuery.isBlank()) "Aún no tienes materias" else "Sin resultados",
-                            description = if (state.searchQuery.isBlank()) {
-                                "Agrega tu primera materia con docente y horario."
-                            } else {
-                                "Prueba con otro nombre, código o docente."
-                            },
-                            icon = { Icon(DaioIcons.BookOpen, contentDescription = null) },
-                            actionLabel = if (state.searchQuery.isBlank()) "Agregar materia" else null,
-                            onActionClick = if (state.searchQuery.isBlank()) onAddSubjectClick else null,
-                        )
-                    }
-                } else {
-                    item {
-                        Text(
-                            text = "Tus materias activas (${state.subjects.size})",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    items(state.subjects, key = { it.id }) { subject ->
-                        SubjectCard(
-                            item = subject,
-                            onClick = { onSubjectClick(subject.id) },
-                            onEditClick = { onEditSubjectClick(subject.id) },
-                            onDeleteClick = { pendingDelete = subject },
-                        )
+                when (state.selectedTabIndex) {
+                    1 -> AcademicHistoryScreen(
+                        state = pensumState,
+                        modifier = Modifier.weight(1f),
+                    )
+                    2 -> PensumScreen(
+                        state = pensumState,
+                        shareDialog = shareDialog,
+                        importDialog = importDialog,
+                        onFilterSelected = onPensumFilterSelected,
+                        onToggleSemesterCollapsed = onToggleSemesterCollapsed,
+                        onManagePensumClick = onManagePensumClick,
+                        onShareClick = onSharePensumClick,
+                        onImportClick = onImportPensumClick,
+                        onToggleShareEmails = onToggleShareEmails,
+                        onDismissShare = onDismissShare,
+                        onImportJsonChange = onImportJsonChange,
+                        onConfirmImport = onConfirmImport,
+                        onDismissImport = onDismissImport,
+                        modifier = Modifier.weight(1f),
+                    )
+                    else -> LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(
+                            start = DaioSpacing.lg,
+                            end = DaioSpacing.lg,
+                            top = DaioSpacing.sm,
+                            bottom = DaioSpacing.xxl * 2,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
+                    ) {
+                        item {
+                            DaioCard(variant = DaioCardVariant.Filled) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Avance Académico",
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    DaioStatusBadge(
+                                        level = DaioStatusLevel.Info,
+                                        label = periodName.ifBlank { "Período activo" },
+                                    )
+                                }
+                                Spacer(Modifier.height(DaioSpacing.md))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(DaioSpacing.md),
+                                ) {
+                                    DaioCard(
+                                        modifier = Modifier.weight(1f),
+                                        variant = DaioCardVariant.Outlined,
+                                    ) {
+                                        Text(
+                                            text = "Créditos inscritos",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Text(
+                                            text = "${state.totalCredits}",
+                                            style = MaterialTheme.typography.headlineMedium,
+                                        )
+                                    }
+                                    DaioCard(
+                                        modifier = Modifier.weight(1f),
+                                        variant = DaioCardVariant.Outlined,
+                                    ) {
+                                        Text(
+                                            text = "Materias activas",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Text(
+                                            text = "${state.subjects.size}",
+                                            style = MaterialTheme.typography.headlineMedium,
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(DaioSpacing.md))
+                                DaioProgressBar(
+                                    progress = if (state.subjects.isEmpty()) 0f else 1f,
+                                    label = "Carga del período",
+                                    valueText = "${state.subjects.size} asignaturas",
+                                )
+                            }
+                        }
+
+                        item {
+                            DaioTextField(
+                                value = state.searchQuery,
+                                onValueChange = onSearchQueryChange,
+                                placeholder = "Buscar materia, código o docente...",
+                                leadingIcon = { Icon(DaioIcons.Search, contentDescription = null) },
+                            )
+                        }
+
+                        if (state.subjects.isEmpty()) {
+                            item {
+                                DaioEmptyState(
+                                    title = if (state.searchQuery.isBlank()) "Aún no tienes materias" else "Sin resultados",
+                                    description = if (state.searchQuery.isBlank()) {
+                                        "Agrega tu primera materia con docente y horario."
+                                    } else {
+                                        "Prueba con otro nombre, código o docente."
+                                    },
+                                    icon = { Icon(DaioIcons.BookOpen, contentDescription = null) },
+                                    actionLabel = if (state.searchQuery.isBlank()) "Agregar materia" else null,
+                                    onActionClick = if (state.searchQuery.isBlank()) onAddSubjectClick else null,
+                                )
+                            }
+                        } else {
+                            item {
+                                Text(
+                                    text = "Tus materias activas (${state.subjects.size})",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                            }
+                            items(state.subjects, key = { it.id }) { subject ->
+                                SubjectCard(
+                                    item = subject,
+                                    onClick = { onSubjectClick(subject.id) },
+                                    onEditClick = { onEditSubjectClick(subject.id) },
+                                    onDeleteClick = { pendingDelete = subject },
+                                )
+                            }
+                        }
                     }
                 }
             }

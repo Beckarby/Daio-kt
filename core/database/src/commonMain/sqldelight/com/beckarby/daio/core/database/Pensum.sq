@@ -1,0 +1,135 @@
+CREATE TABLE curriculum_semester (
+    id              TEXT NOT NULL PRIMARY KEY,
+    user_id         TEXT NOT NULL,
+    curriculum_id   TEXT NOT NULL,
+    name            TEXT NOT NULL,
+    semester_number INTEGER NOT NULL,
+    is_projected    INTEGER NOT NULL DEFAULT 0,
+    position        INTEGER NOT NULL DEFAULT 0,
+    updated_at      INTEGER NOT NULL,
+    deleted_at      INTEGER,
+    sync_state      INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX idx_curr_sem_active ON curriculum_semester(curriculum_id, position) WHERE deleted_at IS NULL;
+
+CREATE TABLE curriculum_course (
+    id            TEXT NOT NULL PRIMARY KEY,
+    user_id       TEXT NOT NULL,
+    curriculum_id TEXT NOT NULL,
+    semester_id   TEXT NOT NULL,
+    code          TEXT NOT NULL,
+    name          TEXT NOT NULL,
+    credits       INTEGER NOT NULL,
+    is_elective   INTEGER NOT NULL DEFAULT 0,
+    status        TEXT NOT NULL,
+    final_grade   REAL,
+    teacher_id    TEXT,
+    updated_at    INTEGER NOT NULL,
+    deleted_at    INTEGER,
+    sync_state    INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX idx_curr_course_sem ON curriculum_course(semester_id, code) WHERE deleted_at IS NULL;
+
+CREATE TABLE prelation (
+    id                TEXT NOT NULL PRIMARY KEY,
+    user_id           TEXT NOT NULL,
+    course_id         TEXT NOT NULL,
+    prerequisite_code TEXT NOT NULL,
+    updated_at        INTEGER NOT NULL,
+    deleted_at        INTEGER,
+    sync_state        INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX idx_prelation_course ON prelation(course_id) WHERE deleted_at IS NULL;
+
+-- Semesters
+
+selectSemestersByCurriculum:
+SELECT *
+FROM curriculum_semester
+WHERE curriculum_id = ? AND deleted_at IS NULL
+ORDER BY position ASC, semester_number ASC;
+
+upsertSemesterLocal:
+INSERT INTO curriculum_semester(
+    id, user_id, curriculum_id, name, semester_number, is_projected, position, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 1)
+ON CONFLICT(id) DO UPDATE SET
+    name = excluded.name,
+    semester_number = excluded.semester_number,
+    is_projected = excluded.is_projected,
+    position = excluded.position,
+    updated_at = excluded.updated_at,
+    deleted_at = NULL,
+    sync_state = 1;
+
+updateSemesterPosition:
+UPDATE curriculum_semester
+SET position = ?, updated_at = ?, sync_state = 1
+WHERE id = ?;
+
+softDeleteSemester:
+UPDATE curriculum_semester
+SET deleted_at = ?, updated_at = ?, sync_state = 1
+WHERE id = ?;
+
+-- Courses
+
+selectCoursesByCurriculum:
+SELECT *
+FROM curriculum_course
+WHERE curriculum_id = ? AND deleted_at IS NULL
+ORDER BY code COLLATE NOCASE ASC;
+
+upsertCourseLocal:
+INSERT INTO curriculum_course(
+    id, user_id, curriculum_id, semester_id, code, name, credits, is_elective,
+    status, final_grade, teacher_id, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1)
+ON CONFLICT(id) DO UPDATE SET
+    semester_id = excluded.semester_id,
+    code = excluded.code,
+    name = excluded.name,
+    credits = excluded.credits,
+    is_elective = excluded.is_elective,
+    status = excluded.status,
+    final_grade = excluded.final_grade,
+    teacher_id = excluded.teacher_id,
+    updated_at = excluded.updated_at,
+    deleted_at = NULL,
+    sync_state = 1;
+
+updateCourseStatus:
+UPDATE curriculum_course
+SET status = ?, final_grade = ?, updated_at = ?, sync_state = 1
+WHERE id = ?;
+
+softDeleteCourse:
+UPDATE curriculum_course
+SET deleted_at = ?, updated_at = ?, sync_state = 1
+WHERE id = ?;
+
+-- Prelations
+
+selectPrelationsByUser:
+SELECT *
+FROM prelation
+WHERE user_id = ? AND deleted_at IS NULL;
+
+upsertPrelationLocal:
+INSERT INTO prelation(id, user_id, course_id, prerequisite_code, updated_at, deleted_at, sync_state)
+VALUES (?, ?, ?, ?, ?, NULL, 1)
+ON CONFLICT(id) DO UPDATE SET
+    prerequisite_code = excluded.prerequisite_code,
+    updated_at = excluded.updated_at,
+    deleted_at = NULL,
+    sync_state = 1;
+
+softDeletePrelationsByCourse:
+UPDATE prelation
+SET deleted_at = ?, updated_at = ?, sync_state = 1
+WHERE course_id = ? AND deleted_at IS NULL;

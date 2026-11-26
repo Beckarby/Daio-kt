@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.daio.kmp.library)
     alias(libs.plugins.daio.kmp.compose)
+    alias(libs.plugins.kotlinSerialization)
 }
 
 kotlin {
@@ -11,6 +12,7 @@ kotlin {
             implementation(project(":core:designsystem"))
             implementation(project(":core:sync"))
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.json)
             implementation(libs.sqldelight.coroutines)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)

@@ -9,15 +9,19 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.feature.academic.domain.repository.AcademicRepository
+import com.beckarby.daio.feature.academic.domain.repository.PensumRepository
+import com.beckarby.daio.feature.academic.presentation.PensumViewModel
 import com.beckarby.daio.feature.academic.presentation.SubjectDetailViewModel
 import com.beckarby.daio.feature.academic.presentation.SubjectFormViewModel
 import com.beckarby.daio.feature.academic.presentation.SubjectsViewModel
+import com.beckarby.daio.feature.academic.ui.screens.ManagePensumScreen
 import com.beckarby.daio.feature.academic.ui.screens.SubjectDetailScreen
 import com.beckarby.daio.feature.academic.ui.screens.SubjectFormScreen
 import com.beckarby.daio.feature.academic.ui.screens.SubjectsScreen
 
 sealed interface AcademicDestination {
     data object List : AcademicDestination
+    data object ManagePensum : AcademicDestination
     data class Detail(val subjectId: String) : AcademicDestination
     data class Form(val subjectId: String? = null) : AcademicDestination
 }
@@ -29,12 +33,17 @@ sealed interface AcademicDestination {
 fun AcademicFlow(
     userId: String,
     repository: AcademicRepository,
+    pensumRepository: PensumRepository,
     activePeriodStore: ActivePeriodStore,
     onSubScreenChanged: (Boolean) -> Unit = {},
 ) {
     val backStack = remember { mutableStateListOf<AcademicDestination>(AcademicDestination.List) }
     val current = backStack.lastOrNull() ?: AcademicDestination.List
     val activePeriod by activePeriodStore.activePeriod.collectAsState()
+
+    val pensumViewModel: PensumViewModel = viewModel(key = "pensum-$userId") {
+        PensumViewModel(userId, pensumRepository)
+    }
 
     LaunchedEffect(current) {
         onSubScreenChanged(current != AcademicDestination.List)
@@ -52,8 +61,15 @@ fun AcademicFlow(
                 SubjectsViewModel(userId, repository, activePeriodStore)
             }
             val state by viewModel.uiState.collectAsState()
+            val pensumState by pensumViewModel.uiState.collectAsState()
+            val shareDialog by pensumViewModel.shareDialog.collectAsState()
+            val importDialog by pensumViewModel.importDialog.collectAsState()
+
             SubjectsScreen(
                 state = state,
+                pensumState = pensumState,
+                shareDialog = shareDialog,
+                importDialog = importDialog,
                 periodName = activePeriod?.name ?: "",
                 onSearchQueryChange = viewModel::onSearchQueryChange,
                 onTabSelected = viewModel::onTabSelected,
@@ -61,6 +77,29 @@ fun AcademicFlow(
                 onSubjectClick = { subjectId -> backStack.add(AcademicDestination.Detail(subjectId)) },
                 onEditSubjectClick = { subjectId -> backStack.add(AcademicDestination.Form(subjectId)) },
                 onDeleteSubjectConfirm = viewModel::deleteSubject,
+                onPensumFilterSelected = pensumViewModel::onFilterSelected,
+                onToggleSemesterCollapsed = pensumViewModel::toggleSemesterCollapsed,
+                onManagePensumClick = { backStack.add(AcademicDestination.ManagePensum) },
+                onSharePensumClick = pensumViewModel::openShareDialog,
+                onImportPensumClick = pensumViewModel::openImportDialog,
+                onToggleShareEmails = pensumViewModel::toggleShareTeacherEmails,
+                onDismissShare = pensumViewModel::dismissShareDialog,
+                onImportJsonChange = pensumViewModel::onImportJsonChange,
+                onConfirmImport = pensumViewModel::confirmImport,
+                onDismissImport = pensumViewModel::dismissImportDialog,
+            )
+        }
+
+        AcademicDestination.ManagePensum -> {
+            val pensumState by pensumViewModel.uiState.collectAsState()
+            ManagePensumScreen(
+                state = pensumState,
+                onBackClick = ::popBack,
+                onAddSemester = pensumViewModel::addSemester,
+                onMoveProjectedSemester = pensumViewModel::moveProjectedSemester,
+                onSaveCourse = pensumViewModel::saveCourse,
+                onCycleCourseStatus = { id, status -> pensumViewModel.updateCourseStatus(id, status, null) },
+                onDeleteCourse = pensumViewModel::deleteCourse,
             )
         }
 
