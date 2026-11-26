@@ -25,7 +25,8 @@ actual class DatabaseDriverFactory actual constructor() {
             !hasTable(driver, "subject") ||
             !hasTable(driver, "task") ||
             !hasTable(driver, "event") ||
-            !hasTable(driver, "curriculum_course")
+            !hasTable(driver, "curriculum_course") ||
+            !hasTable(driver, "document")
         ) {
             // Recreate dev database if unversioned or missing newly added tables.
             driver.close()

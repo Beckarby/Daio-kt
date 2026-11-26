@@ -33,9 +33,11 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.platform.ConnectivityMonitor
 import com.beckarby.daio.core.sync.SyncStatus
 import com.beckarby.daio.feature.academic.domain.repository.AcademicRepository
 import com.beckarby.daio.feature.academic.domain.repository.AcademicSummaryRepository
+import com.beckarby.daio.feature.academic.domain.repository.DocumentRepository
 import com.beckarby.daio.feature.academic.domain.repository.PensumRepository
 import com.beckarby.daio.feature.academic.navigation.AcademicFlow
 import com.beckarby.daio.feature.academic.navigation.SummaryFlow
@@ -60,6 +62,8 @@ internal fun MainShell(
     academicRepository: AcademicRepository,
     summaryRepository: AcademicSummaryRepository,
     pensumRepository: PensumRepository,
+    documentRepository: DocumentRepository,
+    connectivityMonitor: ConnectivityMonitor,
     planningRepository: PlanningRepository,
     calendarRepository: CalendarRepository,
     clock: DaioClock,
@@ -147,6 +151,8 @@ internal fun MainShell(
                         userId = userId,
                         repository = academicRepository,
                         pensumRepository = pensumRepository,
+                        documentRepository = documentRepository,
+                        connectivityMonitor = connectivityMonitor,
                         activePeriodStore = activePeriodStore,
                         onSubScreenChanged = { hideMainChrome = it },
                     )

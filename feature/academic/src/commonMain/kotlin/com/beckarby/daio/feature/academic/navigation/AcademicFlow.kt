@@ -8,12 +8,17 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.beckarby.daio.core.common.ActivePeriodStore
+import com.beckarby.daio.core.platform.ConnectivityMonitor
 import com.beckarby.daio.feature.academic.domain.repository.AcademicRepository
+import com.beckarby.daio.feature.academic.domain.repository.DocumentRepository
 import com.beckarby.daio.feature.academic.domain.repository.PensumRepository
+import com.beckarby.daio.feature.academic.presentation.DocumentsViewModel
 import com.beckarby.daio.feature.academic.presentation.PensumViewModel
 import com.beckarby.daio.feature.academic.presentation.SubjectDetailViewModel
 import com.beckarby.daio.feature.academic.presentation.SubjectFormViewModel
 import com.beckarby.daio.feature.academic.presentation.SubjectsViewModel
+import com.beckarby.daio.feature.academic.ui.screens.DocumentViewerScreen
+import com.beckarby.daio.feature.academic.ui.screens.DocumentsScreen
 import com.beckarby.daio.feature.academic.ui.screens.ManagePensumScreen
 import com.beckarby.daio.feature.academic.ui.screens.SubjectDetailScreen
 import com.beckarby.daio.feature.academic.ui.screens.SubjectFormScreen
@@ -22,6 +27,8 @@ import com.beckarby.daio.feature.academic.ui.screens.SubjectsScreen
 sealed interface AcademicDestination {
     data object List : AcademicDestination
     data object ManagePensum : AcademicDestination
+    data class Documents(val initialSubjectId: String? = null) : AcademicDestination
+    data class DocumentViewer(val documentId: String) : AcademicDestination
     data class Detail(val subjectId: String) : AcademicDestination
     data class Form(val subjectId: String? = null) : AcademicDestination
 }
@@ -34,6 +41,8 @@ fun AcademicFlow(
     userId: String,
     repository: AcademicRepository,
     pensumRepository: PensumRepository,
+    documentRepository: DocumentRepository,
+    connectivityMonitor: ConnectivityMonitor,
     activePeriodStore: ActivePeriodStore,
     onSubScreenChanged: (Boolean) -> Unit = {},
 ) {
@@ -80,6 +89,7 @@ fun AcademicFlow(
                 onPensumFilterSelected = pensumViewModel::onFilterSelected,
                 onToggleSemesterCollapsed = pensumViewModel::toggleSemesterCollapsed,
                 onManagePensumClick = { backStack.add(AcademicDestination.ManagePensum) },
+                onOpenDocumentsClick = { backStack.add(AcademicDestination.Documents(null)) },
                 onSharePensumClick = pensumViewModel::openShareDialog,
                 onImportPensumClick = pensumViewModel::openImportDialog,
                 onToggleShareEmails = pensumViewModel::toggleShareTeacherEmails,
@@ -103,6 +113,74 @@ fun AcademicFlow(
             )
         }
 
+        is AcademicDestination.Documents -> {
+            val viewModel: DocumentsViewModel = viewModel(key = "docs-$userId-${current.initialSubjectId ?: "all"}") {
+                DocumentsViewModel(
+                    userId = userId,
+                    documentRepository = documentRepository,
+                    academicRepository = repository,
+                    activePeriodStore = activePeriodStore,
+                    connectivityMonitor = connectivityMonitor,
+                    initialSubjectId = current.initialSubjectId,
+                )
+            }
+            val state by viewModel.uiState.collectAsState()
+            val uploadDialog by viewModel.uploadDialog.collectAsState()
+            DocumentsScreen(
+                state = state,
+                uploadDialog = uploadDialog,
+                onBackClick = ::popBack,
+                onSubjectSelected = viewModel::selectSubject,
+                onSearchQueryChange = viewModel::onSearchQueryChange,
+                onCategorySelected = viewModel::selectCategory,
+                onSortOrderSelected = viewModel::selectSortOrder,
+                onOpenUploadDialog = { source -> viewModel.openUploadDialog(source) },
+                onOpenViewer = { docId -> backStack.add(AcademicDestination.DocumentViewer(docId)) },
+                onShareDocument = viewModel::shareDocument,
+                onDownloadDocument = viewModel::downloadDocument,
+                onRetrySingleUpload = viewModel::retrySingleUpload,
+                onRetryQueue = viewModel::retryQueue,
+                onDeleteDocument = viewModel::deleteDocument,
+                onDismissStatusMessage = viewModel::dismissStatusMessage,
+                onUploadDialogUpdate = viewModel::updateUploadDialog,
+                onUploadDialogConfirm = viewModel::confirmUpload,
+                onUploadDialogDismiss = viewModel::dismissUploadDialog,
+                onLocalFilePicked = viewModel::applyPickedFile,
+            )
+        }
+
+        is AcademicDestination.DocumentViewer -> {
+            val viewModel: DocumentsViewModel = viewModel(key = "docs-$userId-viewer") {
+                DocumentsViewModel(
+                    userId = userId,
+                    documentRepository = documentRepository,
+                    academicRepository = repository,
+                    activePeriodStore = activePeriodStore,
+                    connectivityMonitor = connectivityMonitor,
+                    initialSubjectId = null,
+                )
+            }
+            val state by viewModel.uiState.collectAsState()
+            val document = state.documents.firstOrNull { it.id == current.documentId }
+            val subjectName = document?.subjectId?.let { sid ->
+                state.subjectOptions.firstOrNull { it.id == sid }?.label
+            }
+            DocumentViewerScreen(
+                document = document,
+                subjectName = subjectName,
+                onBackClick = ::popBack,
+                onDownloadClick = { document?.let { viewModel.downloadDocument(it.id) } },
+                onShareClick = { document?.let { viewModel.shareDocument(it) } },
+                onRetryUploadClick = { document?.let { viewModel.retrySingleUpload(it.id) } },
+                onDeleteClick = {
+                    document?.let {
+                        viewModel.deleteDocument(it.id)
+                        popBack()
+                    }
+                },
+            )
+        }
+
         is AcademicDestination.Detail -> {
             val viewModel: SubjectDetailViewModel = viewModel(key = "detail-${current.subjectId}") {
                 SubjectDetailViewModel(userId, current.subjectId, repository, activePeriodStore)
@@ -114,6 +192,7 @@ fun AcademicFlow(
                 evaluationDialog = dialog,
                 onBackClick = ::popBack,
                 onEditClick = { backStack.add(AcademicDestination.Form(current.subjectId)) },
+                onOpenDocumentsClick = { backStack.add(AcademicDestination.Documents(current.subjectId)) },
                 onAddEvaluationClick = viewModel::openAddEvaluationDialog,
                 onEditEvaluationClick = viewModel::openEditEvaluationDialog,
                 onDeleteEvaluationClick = viewModel::deleteEvaluation,

@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ internal fun SubjectsScreen(
     onPensumFilterSelected: (PensumFilter) -> Unit,
     onToggleSemesterCollapsed: (String) -> Unit,
     onManagePensumClick: () -> Unit,
+    onOpenDocumentsClick: () -> Unit,
     onSharePensumClick: () -> Unit,
     onImportPensumClick: () -> Unit,
     onToggleShareEmails: (Boolean) -> Unit,
@@ -191,6 +193,12 @@ internal fun SubjectsScreen(
                                     label = "Carga del período",
                                     valueText = "${state.subjects.size} asignaturas",
                                 )
+                                Spacer(Modifier.height(DaioSpacing.sm))
+                                TextButton(onClick = onOpenDocumentsClick) {
+                                    Icon(DaioIcons.Folder, contentDescription = null)
+                                    Spacer(Modifier.padding(horizontal = DaioSpacing.xs))
+                                    Text("Documentos y apuntes")
+                                }
                             }
                         }
 

@@ -574,6 +574,133 @@ object DaioIcons {
         }
     }
 
+    val Download: ImageVector by lazy {
+        vector("DaioDownload") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(21f, 15f)
+                verticalLineTo(19f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 19f, 21f)
+                horizontalLineTo(5f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 3f, 19f)
+                verticalLineTo(15f)
+                moveTo(7f, 10f)
+                lineTo(12f, 15f)
+                lineTo(17f, 10f)
+                moveTo(12f, 15f)
+                verticalLineTo(3f)
+            }
+        }
+    }
+
+    val Upload: ImageVector by lazy {
+        vector("DaioUpload") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(21f, 15f)
+                verticalLineTo(19f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 19f, 21f)
+                horizontalLineTo(5f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 3f, 19f)
+                verticalLineTo(15f)
+                moveTo(17f, 8f)
+                lineTo(12f, 3f)
+                lineTo(7f, 8f)
+                moveTo(12f, 3f)
+                verticalLineTo(15f)
+            }
+        }
+    }
+
+    val Document: ImageVector by lazy {
+        vector("DaioDocument") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(14f, 2f)
+                horizontalLineTo(6f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 4f, 4f)
+                verticalLineTo(20f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 6f, 22f)
+                horizontalLineTo(18f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 20f, 20f)
+                verticalLineTo(8f)
+                close()
+                moveTo(14f, 2f)
+                verticalLineTo(8f)
+                horizontalLineTo(20f)
+                moveTo(16f, 13f)
+                horizontalLineTo(8f)
+                moveTo(16f, 17f)
+                horizontalLineTo(8f)
+            }
+        }
+    }
+
+    val Camera: ImageVector by lazy {
+        vector("DaioCamera") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(23f, 19f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 21f, 21f)
+                horizontalLineTo(3f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 1f, 19f)
+                verticalLineTo(8f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 3f, 6f)
+                horizontalLineTo(7f)
+                lineTo(9f, 3f)
+                horizontalLineTo(15f)
+                lineTo(17f, 6f)
+                horizontalLineTo(21f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 23f, 8f)
+                close()
+                moveTo(15f, 13f)
+                arcTo(3f, 3f, 0f, isMoreThanHalf = true, isPositiveArc = true, 9f, 13f)
+                arcTo(3f, 3f, 0f, isMoreThanHalf = true, isPositiveArc = true, 15f, 13f)
+                close()
+            }
+        }
+    }
+
+    val Refresh: ImageVector by lazy {
+        vector("DaioRefresh") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(23f, 4f)
+                verticalLineTo(10f)
+                horizontalLineTo(17f)
+                moveTo(1f, 20f)
+                verticalLineTo(14f)
+                horizontalLineTo(7f)
+                moveTo(3.51f, 9f)
+                arcTo(9f, 9f, 0f, isMoreThanHalf = false, isPositiveArc = true, 18.36f, 5.64f)
+                lineTo(23f, 10f)
+                moveTo(20.49f, 15f)
+                arcTo(9f, 9f, 0f, isMoreThanHalf = false, isPositiveArc = true, 5.64f, 18.36f)
+                lineTo(1f, 14f)
+            }
+        }
+    }
+
     private inline fun vector(
         name: String,
         block: ImageVector.Builder.() -> Unit,

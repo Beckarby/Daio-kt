@@ -56,6 +56,7 @@ internal fun SubjectDetailScreen(
     evaluationDialog: EvaluationDialogState?,
     onBackClick: () -> Unit,
     onEditClick: () -> Unit,
+    onOpenDocumentsClick: () -> Unit,
     onAddEvaluationClick: () -> Unit,
     onEditEvaluationClick: (EvaluationItemUi) -> Unit,
     onDeleteEvaluationClick: (String) -> Unit,
@@ -281,6 +282,12 @@ internal fun SubjectDetailScreen(
                             variant = DaioButtonVariant.Secondary,
                         )
                     }
+
+                    DaioButton(
+                        text = "Documentos y guías de la materia",
+                        onClick = onOpenDocumentsClick,
+                        variant = DaioButtonVariant.Primary,
+                    )
                 }
             }
         }
