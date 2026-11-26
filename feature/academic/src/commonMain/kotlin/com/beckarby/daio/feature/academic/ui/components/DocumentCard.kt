@@ -132,7 +132,7 @@ internal fun DocumentCard(
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant,
                 ) {
-                    IconButton(onClick = onShareClick, modifier = Modifier.size(38.dp)) {
+                    IconButton(onClick = onShareClick, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = DaioIcons.Share,
                             contentDescription = "Compartir documento",
@@ -146,14 +146,14 @@ internal fun DocumentCard(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                 ) {
                     if (isDownloading) {
-                        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
                             )
                         }
                     } else {
-                        IconButton(onClick = onDownloadClick, modifier = Modifier.size(38.dp)) {
+                        IconButton(onClick = onDownloadClick, modifier = Modifier.size(48.dp)) {
                             Icon(
                                 imageVector = DaioIcons.Download,
                                 contentDescription = "Descargar",
@@ -170,7 +170,7 @@ internal fun DocumentCard(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer,
                     ) {
-                        IconButton(onClick = onRetryUploadClick, modifier = Modifier.size(38.dp)) {
+                        IconButton(onClick = onRetryUploadClick, modifier = Modifier.size(48.dp)) {
                             Icon(
                                 imageVector = DaioIcons.Refresh,
                                 contentDescription = "Reintentar subida",
@@ -185,7 +185,7 @@ internal fun DocumentCard(
                 shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
             ) {
-                IconButton(onClick = onDeleteClick, modifier = Modifier.size(38.dp)) {
+                IconButton(onClick = onDeleteClick, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = DaioIcons.Delete,
                         contentDescription = "Eliminar documento",

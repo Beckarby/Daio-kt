@@ -22,6 +22,7 @@ import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.core.designsystem.theme.DaioThemeId
 import com.beckarby.daio.core.designsystem.theme.DaioThemeMode
 import com.beckarby.daio.core.network.SessionExpiryBus
+import com.beckarby.daio.core.platform.InMemoryNotifier
 import com.beckarby.daio.core.platform.MutableConnectivityMonitor
 import com.beckarby.daio.core.platform.createPersistentSecureStorage
 import com.beckarby.daio.core.sync.InMemoryAcademicSyncGateway
@@ -35,7 +36,10 @@ import com.beckarby.daio.feature.academic.data.SqlDocumentRepository
 import com.beckarby.daio.feature.academic.data.SqlPensumRepository
 import com.beckarby.daio.feature.auth.data.LocalAuthRepository
 import com.beckarby.daio.feature.planning.data.SqlCalendarRepository
+import com.beckarby.daio.feature.planning.data.SqlIntegrationsRepository
 import com.beckarby.daio.feature.planning.data.SqlPlanningRepository
+import com.beckarby.daio.feature.settings.data.SqlSettingsRepository
+import com.beckarby.daio.feature.settings.domain.model.UserPreferences
 import com.beckarby.daio.feature.auth.navigation.AuthDestination
 import com.beckarby.daio.feature.auth.navigation.AuthFlow
 import kotlinx.coroutines.flow.merge
@@ -49,6 +53,7 @@ fun App() {
     val sessionExpiryBus = remember { SessionExpiryBus() }
     val authRepository = remember { LocalAuthRepository(secureStorage) }
     val connectivityMonitor = remember { MutableConnectivityMonitor(initialOnline = true) }
+    val notifier = remember { InMemoryNotifier() }
     val clock = remember { SystemDaioClock() }
     val idGenerator = remember { UuidIdGenerator() }
     val activePeriodStore = remember { ActivePeriodStore() }
@@ -120,10 +125,27 @@ fun App() {
             syncEngine = syncEngine,
         )
     }
+    val integrationsRepository = remember {
+        SqlIntegrationsRepository(
+            database = database,
+            idGenerator = idGenerator,
+            clock = clock,
+            notifier = notifier,
+            syncEngine = syncEngine,
+        )
+    }
+    val settingsRepository = remember {
+        SqlSettingsRepository(
+            database = database,
+            clock = clock,
+        )
+    }
 
     val isAuthenticated by authRepository.isAuthenticated.collectAsState(initial = false)
     val activePeriod by activePeriodStore.activePeriod.collectAsState()
     val syncStatus by syncEngine.status.collectAsState()
+    val userPreferences by settingsRepository.observePreferences(activeUserId)
+        .collectAsState(initial = UserPreferences())
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -140,8 +162,9 @@ fun App() {
     }
 
     DaioTheme(
-        themeId = DaioThemeId.Monochrome,
-        themeMode = DaioThemeMode.Light,
+        themeId = userPreferences.themeId,
+        themeMode = userPreferences.themeMode,
+        fontScale = userPreferences.fontScalePreset.scale,
     ) {
         Scaffold(
             snackbarHost = { DaioSnackbarHost(snackbarHostState) },
@@ -179,10 +202,19 @@ fun App() {
                     connectivityMonitor = connectivityMonitor,
                     planningRepository = planningRepository,
                     calendarRepository = calendarRepository,
+                    integrationsRepository = integrationsRepository,
+                    settingsRepository = settingsRepository,
+                    notifier = notifier,
                     clock = clock,
                     syncStatus = syncStatus,
                     onSyncNowClick = { scope.launch { syncEngine.syncNow(activeUserId) } },
                     onLogoutClick = { scope.launch { authRepository.logout() } },
+                    onAccountDeleted = {
+                        scope.launch {
+                            activePeriodStore.set(null)
+                            authRepository.logout()
+                        }
+                    },
                     onSimulate401Click = { scope.launch { authRepository.simulateSessionExpired() } },
                     modifier = Modifier.padding(innerPadding),
                 )

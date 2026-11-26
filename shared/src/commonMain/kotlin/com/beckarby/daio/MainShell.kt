@@ -7,15 +7,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.beckarby.daio.core.platform.Notifier
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -42,9 +48,23 @@ import com.beckarby.daio.feature.academic.domain.repository.PensumRepository
 import com.beckarby.daio.feature.academic.navigation.AcademicFlow
 import com.beckarby.daio.feature.academic.navigation.SummaryFlow
 import com.beckarby.daio.feature.planning.domain.repository.CalendarRepository
+import com.beckarby.daio.feature.planning.domain.repository.IntegrationsRepository
 import com.beckarby.daio.feature.planning.domain.repository.PlanningRepository
 import com.beckarby.daio.feature.planning.navigation.CalendarFlow
 import com.beckarby.daio.feature.planning.navigation.PlanningFlow
+import com.beckarby.daio.feature.planning.presentation.NotificationsViewModel
+import com.beckarby.daio.feature.planning.presentation.SearchLabelsViewModel
+import com.beckarby.daio.feature.planning.ui.screens.NotificationsScreen
+import com.beckarby.daio.feature.planning.ui.screens.UnifiedSearchScreen
+import com.beckarby.daio.feature.settings.domain.repository.SettingsRepository
+import com.beckarby.daio.feature.settings.navigation.SettingsDestination
+import com.beckarby.daio.feature.settings.navigation.SettingsFlow
+
+enum class MainOverlay {
+    None,
+    Search,
+    Notifications,
+}
 
 enum class MainTab(val id: String, val label: String) {
     Summary("summary", "Resumen"),
@@ -66,15 +86,65 @@ internal fun MainShell(
     connectivityMonitor: ConnectivityMonitor,
     planningRepository: PlanningRepository,
     calendarRepository: CalendarRepository,
+    integrationsRepository: IntegrationsRepository,
+    settingsRepository: SettingsRepository,
+    notifier: Notifier,
     clock: DaioClock,
     syncStatus: SyncStatus,
     onSyncNowClick: () -> Unit,
     onLogoutClick: () -> Unit,
+    onAccountDeleted: () -> Unit,
     onSimulate401Click: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var selectedTab by remember { mutableStateOf(MainTab.Summary) }
     var hideMainChrome by remember { mutableStateOf(false) }
+    var overlay by remember { mutableStateOf(MainOverlay.None) }
+    var settingsStartDestination by remember { mutableStateOf<SettingsDestination>(SettingsDestination.Home) }
+    val scope = rememberCoroutineScope()
+    val googleState by integrationsRepository.observeGoogleIntegration(userId).collectAsState(
+        initial = com.beckarby.daio.feature.planning.domain.model.GoogleIntegrationState(),
+    )
+
+    if (overlay == MainOverlay.Search) {
+        val searchVm: SearchLabelsViewModel = viewModel(key = "search-$userId") {
+            SearchLabelsViewModel(userId, integrationsRepository)
+        }
+        val searchState by searchVm.uiState.collectAsState()
+        UnifiedSearchScreen(
+            state = searchState,
+            onBackClick = { overlay = MainOverlay.None },
+            onQueryChange = searchVm::onQueryChange,
+            onKindSelected = searchVm::selectKind,
+            onCreateLabel = searchVm::createLabel,
+            onDeleteLabel = searchVm::deleteLabel,
+            modifier = modifier,
+        )
+        return
+    }
+
+    if (overlay == MainOverlay.Notifications) {
+        val notifVm: NotificationsViewModel = viewModel(key = "notif-$userId") {
+            NotificationsViewModel(userId, integrationsRepository, notifier, clock)
+        }
+        val notifState by notifVm.uiState.collectAsState()
+        NotificationsScreen(
+            state = notifState,
+            onBackClick = { overlay = MainOverlay.None },
+            onRequestPermission = notifVm::requestNotificationPermission,
+            onScheduleTestReminder = {
+                notifVm.scheduleQuickOfflineReminder(
+                    title = "Recordatorio de estudio",
+                    body = "Repasar apuntes y entregas pendientes (modo sin conexión).",
+                )
+            },
+            onRegisterPushToken = { notifVm.registerPushToken("fcm-demo-$userId") },
+            onMarkRead = notifVm::markRead,
+            onMarkAllRead = notifVm::markAllRead,
+            modifier = modifier,
+        )
+        return
+    }
 
     val bottomItems = remember {
         listOf(
@@ -99,7 +169,8 @@ internal fun MainShell(
     val isFlowTab = selectedTab == MainTab.Summary ||
         selectedTab == MainTab.Subjects ||
         selectedTab == MainTab.Tasks ||
-        selectedTab == MainTab.Calendar
+        selectedTab == MainTab.Calendar ||
+        selectedTab == MainTab.Settings
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -108,6 +179,22 @@ internal fun MainShell(
                 DaioTopBar(
                     title = selectedTab.label,
                     centered = true,
+                    actions = {
+                        IconButton(onClick = { overlay = MainOverlay.Search }) {
+                            Icon(DaioIcons.Search, contentDescription = "Búsqueda unificada")
+                        }
+                        IconButton(onClick = { overlay = MainOverlay.Notifications }) {
+                            Icon(DaioIcons.Bell, contentDescription = "Notificaciones")
+                        }
+                        IconButton(
+                            onClick = {
+                                settingsStartDestination = SettingsDestination.Profile
+                                selectedTab = MainTab.Settings
+                            },
+                        ) {
+                            Icon(DaioIcons.Person, contentDescription = "Perfil de usuario")
+                        }
+                    },
                 )
             }
         },
@@ -119,6 +206,7 @@ internal fun MainShell(
                     onItemSelected = { id ->
                         selectedTab = MainTab.entries.firstOrNull { it.id == id } ?: MainTab.Summary
                         if (selectedTab == MainTab.Settings) {
+                            settingsStartDestination = SettingsDestination.Home
                             hideMainChrome = false
                         }
                     },
@@ -173,59 +261,28 @@ internal fun MainShell(
                         onSubScreenChanged = { hideMainChrome = it },
                     )
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxSize()
-                            .padding(DaioSpacing.xl),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        DaioStatusBadge(
-                            level = DaioStatusLevel.Info,
-                            label = "${activePeriod.name} · Semana ${activePeriod.currentWeek} de ${activePeriod.totalWeeks}",
-                        )
-                        Spacer(Modifier.height(DaioSpacing.md))
-                        Text(
-                            text = selectedTab.label,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Spacer(Modifier.height(DaioSpacing.sm))
-                        Text(
-                            text = when (selectedTab) {
-                                MainTab.Summary -> "Sección de Resumen lista para conectar en Fase 6."
-                                MainTab.Subjects -> ""
-                                MainTab.Tasks -> "Sección de Tareas lista para Fase 4."
-                                MainTab.Calendar -> "Sección de Calendario y Eventos lista para Fase 5."
-                                MainTab.Settings -> "Ajustes, sincronización y sesión."
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-
-                        if (selectedTab == MainTab.Settings) {
-                            Spacer(Modifier.height(DaioSpacing.xl))
-                            DaioButton(
-                                text = "Sincronizar ahora",
-                                onClick = onSyncNowClick,
-                                variant = DaioButtonVariant.Primary,
-                            )
-                            Spacer(Modifier.height(DaioSpacing.md))
-                            DaioButton(
-                                text = "Simular sesión expirada (401)",
-                                onClick = onSimulate401Click,
-                                variant = DaioButtonVariant.Secondary,
-                            )
-                            Spacer(Modifier.height(DaioSpacing.md))
-                            DaioButton(
-                                text = "Cerrar sesión",
-                                onClick = onLogoutClick,
-                                variant = DaioButtonVariant.Destructive,
-                            )
-                        }
-                    }
+                    SettingsFlow(
+                        userId = userId,
+                        repository = settingsRepository,
+                        activePeriodStore = activePeriodStore,
+                        syncStatus = syncStatus,
+                        googleConnected = googleState.connected,
+                        onToggleGoogleCalendar = { connect ->
+                            scope.launch {
+                                if (connect) {
+                                    integrationsRepository.connectGoogleCalendar(userId, "oauth-local-demo")
+                                } else {
+                                    integrationsRepository.disconnectGoogleCalendar(userId)
+                                }
+                            }
+                        },
+                        onSyncNowClick = onSyncNowClick,
+                        onSimulate401Click = onSimulate401Click,
+                        onLogoutClick = onLogoutClick,
+                        onAccountDeleted = onAccountDeleted,
+                        initialDestination = settingsStartDestination,
+                        onSubScreenChanged = { hideMainChrome = it },
+                    )
                 }
             }
         }

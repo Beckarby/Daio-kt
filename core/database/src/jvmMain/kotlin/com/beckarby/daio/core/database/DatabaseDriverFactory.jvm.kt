@@ -26,7 +26,12 @@ actual class DatabaseDriverFactory actual constructor() {
             !hasTable(driver, "task") ||
             !hasTable(driver, "event") ||
             !hasTable(driver, "curriculum_course") ||
-            !hasTable(driver, "document")
+            !hasTable(driver, "document") ||
+            !hasTable(driver, "user_profile") ||
+            !hasTable(driver, "user_preferences") ||
+            !hasTable(driver, "label") ||
+            !hasTable(driver, "notification_item") ||
+            !hasTable(driver, "google_integration")
         ) {
             // Recreate dev database if unversioned or missing newly added tables.
             driver.close()

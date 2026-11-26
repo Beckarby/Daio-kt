@@ -701,6 +701,25 @@ object DaioIcons {
         }
     }
 
+    val Bell: ImageVector by lazy {
+        vector("DaioBell") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(18f, 8f)
+                arcTo(6f, 6f, 0f, isMoreThanHalf = false, isPositiveArc = false, 6f, 8f)
+                curveTo(6f, 15f, 3f, 17f, 3f, 17f)
+                horizontalLineTo(21f)
+                reflectiveCurveTo(18f, 15f, 18f, 8f)
+                moveTo(13.73f, 21f)
+                arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 10.27f, 21f)
+            }
+        }
+    }
+
     private inline fun vector(
         name: String,
         block: ImageVector.Builder.() -> Unit,

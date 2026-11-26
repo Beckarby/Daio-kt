@@ -1,0 +1,118 @@
+CREATE TABLE label (
+    id          TEXT NOT NULL PRIMARY KEY,
+    user_id     TEXT NOT NULL,
+    label_name  TEXT NOT NULL,
+    label_color TEXT NOT NULL,
+    updated_at  INTEGER NOT NULL,
+    deleted_at  INTEGER,
+    sync_state  INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX idx_label_user ON label(user_id) WHERE deleted_at IS NULL;
+
+CREATE TABLE notification_item (
+    id           TEXT NOT NULL PRIMARY KEY,
+    user_id      TEXT NOT NULL,
+    title        TEXT NOT NULL,
+    body         TEXT NOT NULL,
+    kind         TEXT NOT NULL,
+    related_id   TEXT,
+    is_read      INTEGER NOT NULL DEFAULT 0,
+    scheduled_at INTEGER NOT NULL,
+    created_at   INTEGER NOT NULL
+);
+
+CREATE INDEX idx_notification_user ON notification_item(user_id, created_at DESC);
+
+CREATE TABLE google_integration (
+    user_id    TEXT NOT NULL PRIMARY KEY,
+    connected  INTEGER NOT NULL DEFAULT 0,
+    provider   TEXT NOT NULL DEFAULT 'google_calendar',
+    scope      TEXT,
+    push_token TEXT,
+    updated_at INTEGER NOT NULL
+);
+
+-- Labels
+selectActiveLabelsByUser:
+SELECT *
+FROM label
+WHERE user_id = ? AND deleted_at IS NULL
+ORDER BY label_name COLLATE NOCASE ASC;
+
+upsertLabelLocal:
+INSERT INTO label(id, user_id, label_name, label_color, updated_at, deleted_at, sync_state)
+VALUES (?, ?, ?, ?, ?, NULL, 1)
+ON CONFLICT(id) DO UPDATE SET
+    label_name = excluded.label_name,
+    label_color = excluded.label_color,
+    updated_at = excluded.updated_at,
+    deleted_at = NULL,
+    sync_state = 1;
+
+softDeleteLabel:
+UPDATE label
+SET deleted_at = ?, updated_at = ?, sync_state = 1
+WHERE id = ?;
+
+-- Notifications Inbox
+selectNotificationsByUser:
+SELECT *
+FROM notification_item
+WHERE user_id = ?
+ORDER BY created_at DESC;
+
+upsertNotification:
+INSERT INTO notification_item(id, user_id, title, body, kind, related_id, is_read, scheduled_at, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(id) DO UPDATE SET
+    title = excluded.title,
+    body = excluded.body,
+    kind = excluded.kind,
+    related_id = excluded.related_id,
+    scheduled_at = excluded.scheduled_at;
+
+markNotificationRead:
+UPDATE notification_item
+SET is_read = 1
+WHERE id = ?;
+
+markAllNotificationsRead:
+UPDATE notification_item
+SET is_read = 1
+WHERE user_id = ?;
+
+-- Google Calendar & Push Token
+selectGoogleIntegration:
+SELECT *
+FROM google_integration
+WHERE user_id = ?;
+
+upsertGoogleIntegration:
+INSERT INTO google_integration(user_id, connected, provider, scope, push_token, updated_at)
+VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT(user_id) DO UPDATE SET
+    connected = excluded.connected,
+    provider = excluded.provider,
+    scope = excluded.scope,
+    push_token = excluded.push_token,
+    updated_at = excluded.updated_at;
+
+-- RF-12 Unified Offline Search across tasks, events, subjects, and documents
+searchUnifiedOffline:
+SELECT 'task' AS kind, id, title
+FROM task
+WHERE user_id = ? AND deleted_at IS NULL AND title LIKE ?
+UNION ALL
+SELECT 'event' AS kind, id, title
+FROM event
+WHERE user_id = ? AND deleted_at IS NULL AND title LIKE ?
+UNION ALL
+SELECT 'subject' AS kind, id, name AS title
+FROM subject
+WHERE user_id = ? AND deleted_at IS NULL AND (name LIKE ? OR code LIKE ?)
+UNION ALL
+SELECT 'document' AS kind, id, title
+FROM document
+WHERE user_id = ? AND deleted_at IS NULL AND (title LIKE ? OR file_name LIKE ?)
+LIMIT 50;

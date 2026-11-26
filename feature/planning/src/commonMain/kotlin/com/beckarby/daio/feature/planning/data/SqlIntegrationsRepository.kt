@@ -1,0 +1,247 @@
+package com.beckarby.daio.feature.planning.data
+
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
+import com.beckarby.daio.core.common.AppError
+import com.beckarby.daio.core.common.AppResult
+import com.beckarby.daio.core.common.DaioClock
+import com.beckarby.daio.core.common.IdGenerator
+import com.beckarby.daio.core.database.DaioDatabase
+import com.beckarby.daio.core.platform.LocalReminderNotification
+import com.beckarby.daio.core.platform.NotificationPermissionStatus
+import com.beckarby.daio.core.platform.Notifier
+import com.beckarby.daio.core.sync.SyncEngine
+import com.beckarby.daio.feature.planning.domain.model.GoogleIntegrationState
+import com.beckarby.daio.feature.planning.domain.model.NotificationItem
+import com.beckarby.daio.feature.planning.domain.model.NotificationKind
+import com.beckarby.daio.feature.planning.domain.model.PlanningLabel
+import com.beckarby.daio.feature.planning.domain.model.SearchHit
+import com.beckarby.daio.feature.planning.domain.model.SearchHitKind
+import com.beckarby.daio.feature.planning.domain.repository.IntegrationsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+class SqlIntegrationsRepository(
+    private val database: DaioDatabase,
+    private val idGenerator: IdGenerator,
+    private val clock: DaioClock,
+    private val notifier: Notifier,
+    private val syncEngine: SyncEngine? = null,
+) : IntegrationsRepository {
+
+    override fun observeLabels(userId: String): Flow<List<PlanningLabel>> =
+        database.integrationsQueries.selectActiveLabelsByUser(userId)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { rows ->
+                rows.map { PlanningLabel(it.id, it.label_name, it.label_color) }
+            }
+
+    override fun observeNotifications(userId: String): Flow<List<NotificationItem>> =
+        database.integrationsQueries.selectNotificationsByUser(userId)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { rows ->
+                rows.map {
+                    NotificationItem(
+                        id = it.id,
+                        title = it.title,
+                        body = it.body,
+                        kind = NotificationKind.fromStorage(it.kind),
+                        relatedId = it.related_id,
+                        isRead = it.is_read != 0L,
+                        scheduledAtMillis = it.scheduled_at,
+                        createdAtMillis = it.created_at,
+                    )
+                }
+            }
+
+    override fun observeGoogleIntegration(userId: String): Flow<GoogleIntegrationState> =
+        database.integrationsQueries.selectGoogleIntegration(userId)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { rows ->
+                val row = rows.firstOrNull()
+                if (row == null) {
+                    GoogleIntegrationState()
+                } else {
+                    GoogleIntegrationState(
+                        connected = row.connected != 0L,
+                        provider = row.provider,
+                        scope = row.scope,
+                        pushToken = row.push_token,
+                        updatedAtMillis = row.updated_at,
+                    )
+                }
+            }
+
+    override suspend fun searchUnified(userId: String, query: String): List<SearchHit> {
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) return emptyList()
+        val pattern = "%$trimmed%"
+        return database.integrationsQueries.searchUnifiedOffline(
+            user_id = userId,
+            title = pattern,
+            user_id_ = userId,
+            title_ = pattern,
+            user_id__ = userId,
+            name = pattern,
+            code = pattern,
+            user_id___ = userId,
+            title__ = pattern,
+            file_name = pattern,
+        ).executeAsList().map { row ->
+            SearchHit(
+                kind = SearchHitKind.fromStorage(row.kind),
+                id = row.id,
+                title = row.title,
+            )
+        }
+    }
+
+    override suspend fun createLabel(userId: String, name: String, colorHex: String): AppResult<String> {
+        val trimmedName = name.trim()
+        val trimmedColor = colorHex.trim().ifBlank { "#059669" }
+        if (trimmedName.isBlank()) {
+            return AppResult.Failure(AppError.Validation(message = "Ingresa un nombre de etiqueta"))
+        }
+        val id = idGenerator.nextId()
+        database.integrationsQueries.upsertLabelLocal(
+            id = id,
+            user_id = userId,
+            label_name = trimmedName,
+            label_color = trimmedColor,
+            updated_at = clock.nowMillis(),
+        )
+        syncEngine?.refreshPendingStatus(userId)
+        return AppResult.Success(id)
+    }
+
+    override suspend fun deleteLabel(userId: String, labelId: String): AppResult<Unit> {
+        val now = clock.nowMillis()
+        database.integrationsQueries.softDeleteLabel(now, now, labelId)
+        syncEngine?.refreshPendingStatus(userId)
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun scheduleLocalReminder(
+        userId: String,
+        reminderId: String?,
+        title: String,
+        body: String,
+        triggerAtMillis: Long,
+        relatedId: String?,
+    ): AppResult<String> {
+        val trimmedTitle = title.trim()
+        if (trimmedTitle.isBlank()) {
+            return AppResult.Failure(AppError.Validation(message = "Ingresa el título del recordatorio"))
+        }
+
+        val permission = notifier.requestPermission()
+        if (permission != NotificationPermissionStatus.Granted) {
+            return AppResult.Failure(AppError.Validation(message = "Permiso de notificaciones denegado"))
+        }
+
+        val id = reminderId ?: idGenerator.nextId()
+        val now = clock.nowMillis()
+        notifier.scheduleReminder(
+            LocalReminderNotification(
+                id = id,
+                title = trimmedTitle,
+                body = body.trim(),
+                triggerAtMillis = triggerAtMillis,
+            ),
+        )
+        database.integrationsQueries.upsertNotification(
+            id = id,
+            user_id = userId,
+            title = trimmedTitle,
+            body = body.trim(),
+            kind = NotificationKind.Reminder.name,
+            related_id = relatedId,
+            is_read = 0L,
+            scheduled_at = triggerAtMillis,
+            created_at = now,
+        )
+        return AppResult.Success(id)
+    }
+
+    override suspend fun markNotificationRead(notificationId: String): AppResult<Unit> {
+        database.integrationsQueries.markNotificationRead(notificationId)
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun markAllNotificationsRead(userId: String): AppResult<Unit> {
+        database.integrationsQueries.markAllNotificationsRead(userId)
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun connectGoogleCalendar(
+        userId: String,
+        authCode: String,
+    ): AppResult<GoogleIntegrationState> {
+        val current = observeGoogleIntegration(userId).first()
+        val now = clock.nowMillis()
+        val scope = "https://www.googleapis.com/auth/calendar.events"
+        database.integrationsQueries.upsertGoogleIntegration(
+            user_id = userId,
+            connected = 1L,
+            provider = "google_calendar",
+            scope = scope,
+            push_token = current.pushToken,
+            updated_at = now,
+        )
+        database.integrationsQueries.upsertNotification(
+            id = idGenerator.nextId(),
+            user_id = userId,
+            title = "Google Calendar conectado",
+            body = "Tus eventos podrán sincronizarse con Google Calendar.",
+            kind = NotificationKind.GoogleSync.name,
+            related_id = null,
+            is_read = 0L,
+            scheduled_at = now,
+            created_at = now,
+        )
+        return AppResult.Success(
+            GoogleIntegrationState(
+                connected = true,
+                provider = "google_calendar",
+                scope = scope,
+                pushToken = current.pushToken,
+                updatedAtMillis = now,
+            ),
+        )
+    }
+
+    override suspend fun disconnectGoogleCalendar(userId: String): AppResult<Unit> {
+        val current = observeGoogleIntegration(userId).first()
+        database.integrationsQueries.upsertGoogleIntegration(
+            user_id = userId,
+            connected = 0L,
+            provider = "google_calendar",
+            scope = null,
+            push_token = current.pushToken,
+            updated_at = clock.nowMillis(),
+        )
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun registerPushToken(userId: String, token: String): AppResult<Unit> {
+        val trimmed = token.trim()
+        if (trimmed.isBlank()) {
+            return AppResult.Failure(AppError.Validation(message = "Token push vacío"))
+        }
+        val current = observeGoogleIntegration(userId).first()
+        database.integrationsQueries.upsertGoogleIntegration(
+            user_id = userId,
+            connected = if (current.connected) 1L else 0L,
+            provider = current.provider,
+            scope = current.scope,
+            push_token = trimmed,
+            updated_at = clock.nowMillis(),
+        )
+        return AppResult.Success(Unit)
+    }
+}

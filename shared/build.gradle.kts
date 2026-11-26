@@ -52,6 +52,7 @@ kotlin {
             implementation(project(":feature:academic"))
             implementation(project(":feature:auth"))
             implementation(project(":feature:planning"))
+            implementation(project(":feature:settings"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)

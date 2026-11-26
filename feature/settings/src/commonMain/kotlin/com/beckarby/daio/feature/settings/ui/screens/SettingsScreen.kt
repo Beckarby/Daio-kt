@@ -1,0 +1,380 @@
+package com.beckarby.daio.feature.settings.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.beckarby.daio.core.designsystem.components.DaioBanner
+import com.beckarby.daio.core.designsystem.components.DaioBannerVariant
+import com.beckarby.daio.core.designsystem.components.DaioButton
+import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
+import com.beckarby.daio.core.designsystem.components.DaioCard
+import com.beckarby.daio.core.designsystem.components.DaioCardVariant
+import com.beckarby.daio.core.designsystem.components.DaioIcons
+import com.beckarby.daio.core.designsystem.components.DaioProgressBar
+import com.beckarby.daio.core.designsystem.components.DaioSegmentedControl
+import com.beckarby.daio.core.designsystem.components.DaioSwitch
+import com.beckarby.daio.core.designsystem.components.DaioTextField
+import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioThemeMode
+import com.beckarby.daio.core.sync.SyncStatus
+import com.beckarby.daio.feature.settings.domain.model.AppLanguage
+import com.beckarby.daio.feature.settings.domain.model.CalendarInitialView
+import com.beckarby.daio.feature.settings.domain.model.FontScalePreset
+import com.beckarby.daio.feature.settings.presentation.BackupDialogState
+import com.beckarby.daio.feature.settings.presentation.SettingsUiState
+import com.beckarby.daio.feature.settings.presentation.summaryLabel
+
+/**
+ * 21_Configuracion
+ */
+@Composable
+internal fun SettingsScreen(
+    state: SettingsUiState,
+    syncStatus: SyncStatus,
+    googleConnected: Boolean,
+    backupDialog: BackupDialogState?,
+    onOpenProfileClick: () -> Unit,
+    onOpenThemesClick: () -> Unit,
+    onSyncNowClick: () -> Unit,
+    onToggleGoogleCalendar: (Boolean) -> Unit,
+    onLanguageSelected: (AppLanguage) -> Unit,
+    onTogglePushNotifications: (Boolean) -> Unit,
+    onToggleReminderAlerts: (Boolean) -> Unit,
+    onThemeModeSelected: (DaioThemeMode) -> Unit,
+    onFontScaleSelected: (FontScalePreset) -> Unit,
+    onCalendarInitialViewSelected: (CalendarInitialView) -> Unit,
+    onExportBackupClick: () -> Unit,
+    onRestoreBackupClick: () -> Unit,
+    onBackupJsonChange: (String) -> Unit,
+    onConfirmRestoreBackup: () -> Unit,
+    onDismissBackupDialog: () -> Unit,
+    onDismissStatusMessage: () -> Unit,
+    onSimulate401Click: () -> Unit,
+    onLogoutClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val prefs = state.preferences
+
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(DaioSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
+        ) {
+            if (state.statusMessage != null) {
+                item {
+                    DaioBanner(
+                        message = state.statusMessage,
+                        variant = DaioBannerVariant.Info,
+                        actionLabel = "Cerrar",
+                        onActionClick = onDismissStatusMessage,
+                    )
+                }
+            }
+
+            // Profile Card
+            item {
+                DaioCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenProfileClick),
+                    variant = DaioCardVariant.Filled,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = DaioIcons.Person,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                        Spacer(Modifier.width(DaioSpacing.md))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = state.profile.fullName,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            )
+                            Text(
+                                text = state.profile.email,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            text = "Perfil >",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+
+            // Cloud Sync Card
+            item {
+                DaioCard(variant = DaioCardVariant.Filled) {
+                    Text(
+                        text = "Sincronización en la Nube",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = syncStatus.summaryLabel(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(DaioSpacing.sm))
+                    val syncProgress = when (syncStatus) {
+                        SyncStatus.Synced -> 1f
+                        SyncStatus.Syncing -> 0.7f
+                        is SyncStatus.Pending -> 0.5f
+                        else -> 0.25f
+                    }
+                    DaioProgressBar(
+                        progress = syncProgress,
+                        label = "Estado por módulo",
+                        valueText = if (syncStatus == SyncStatus.Synced) "Al día" else "Pendiente",
+                    )
+                    Spacer(Modifier.height(DaioSpacing.sm))
+                    DaioButton(
+                        text = "Sincronizar Ahora",
+                        onClick = onSyncNowClick,
+                        variant = DaioButtonVariant.Primary,
+                    )
+                    Spacer(Modifier.height(DaioSpacing.sm))
+                    DaioSwitch(
+                        checked = googleConnected,
+                        onCheckedChange = onToggleGoogleCalendar,
+                        label = if (googleConnected) {
+                            "Google Calendar conectado"
+                        } else {
+                            "Conectar Google Calendar"
+                        },
+                    )
+                }
+            }
+
+            // General Settings
+            item {
+                DaioCard(variant = DaioCardVariant.Filled) {
+                    Text(
+                        text = "Ajustar Configuración General",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Spacer(Modifier.height(DaioSpacing.sm))
+
+                    Text("Idioma del Sistema", style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(4.dp))
+                    DaioSegmentedControl(
+                        options = AppLanguage.entries.map { it.label },
+                        selectedIndex = AppLanguage.entries.indexOf(prefs.language),
+                        onOptionSelected = { onLanguageSelected(AppLanguage.entries[it]) },
+                    )
+
+                    Spacer(Modifier.height(DaioSpacing.sm))
+                    DaioSwitch(
+                        checked = prefs.pushNotificationsEnabled,
+                        onCheckedChange = onTogglePushNotifications,
+                        label = "Notificaciones Push (entregas y exámenes)",
+                    )
+
+                    if (state.activePeriod != null) {
+                        Spacer(Modifier.height(DaioSpacing.xs))
+                        Text(
+                            text = "Ciclo Académico Actual: ${state.activePeriod.name} (${state.activePeriod.totalWeeks} semanas)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            // Visual Appearance & Typography
+            item {
+                DaioCard(variant = DaioCardVariant.Filled) {
+                    Text(
+                        text = "Personalizar Apariencia Visual",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Spacer(Modifier.height(DaioSpacing.sm))
+
+                    Text("Tema de Interfaz", style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(4.dp))
+                    val modes = listOf(
+                        DaioThemeMode.Light to "Claro",
+                        DaioThemeMode.Dark to "Oscuro",
+                        DaioThemeMode.Auto to "Auto",
+                    )
+                    DaioSegmentedControl(
+                        options = modes.map { it.second },
+                        selectedIndex = modes.indexOfFirst { it.first == prefs.themeMode }.coerceAtLeast(0),
+                        onOptionSelected = { onThemeModeSelected(modes[it].first) },
+                    )
+
+                    Spacer(Modifier.height(DaioSpacing.sm))
+                    DaioButton(
+                        text = "Explorar temas predefinidos (${prefs.themeId.name})",
+                        onClick = onOpenThemesClick,
+                        variant = DaioButtonVariant.Secondary,
+                    )
+
+                    Spacer(Modifier.height(DaioSpacing.md))
+                    Text(
+                        text = "Tamaño de Tipografía (${prefs.fontScalePreset.label})",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    DaioSegmentedControl(
+                        options = FontScalePreset.entries.map { it.label },
+                        selectedIndex = FontScalePreset.entries.indexOf(prefs.fontScalePreset),
+                        onOptionSelected = { onFontScaleSelected(FontScalePreset.entries[it]) },
+                    )
+                }
+            }
+
+            // App Preferences + Backup & Restore
+            item {
+                DaioCard(variant = DaioCardVariant.Filled) {
+                    Text(
+                        text = "Configurar Preferencias de la Aplicación",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Spacer(Modifier.height(DaioSpacing.sm))
+                    DaioSwitch(
+                        checked = prefs.reminderAlertsEnabled,
+                        onCheckedChange = onToggleReminderAlerts,
+                        label = "Alertas de Recordatorio (24h antes)",
+                    )
+                    Spacer(Modifier.height(DaioSpacing.sm))
+                    Text("Vista Inicial Calendario", style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(4.dp))
+                    DaioSegmentedControl(
+                        options = CalendarInitialView.entries.map { it.label },
+                        selectedIndex = CalendarInitialView.entries.indexOf(prefs.calendarInitialView),
+                        onOptionSelected = { onCalendarInitialViewSelected(CalendarInitialView.entries[it]) },
+                    )
+                    Spacer(Modifier.height(DaioSpacing.md))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Respaldar y Restaurar", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                            Text(
+                                "Exportar o restaurar configuración y datos (JSON)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Row {
+                            IconButton(onClick = onExportBackupClick) {
+                                Icon(DaioIcons.Download, contentDescription = "Exportar respaldo JSON")
+                            }
+                            IconButton(onClick = onRestoreBackupClick) {
+                                Icon(DaioIcons.Upload, contentDescription = "Restaurar respaldo JSON")
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Session actions
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
+                    DaioButton(
+                        text = "Simular sesión expirada (401)",
+                        onClick = onSimulate401Click,
+                        variant = DaioButtonVariant.Secondary,
+                    )
+                    DaioButton(
+                        text = "Cerrar Sesión",
+                        onClick = onLogoutClick,
+                        variant = DaioButtonVariant.Destructive,
+                    )
+                    Text(
+                        text = "PLATAFORMA ACADÉMICA ESTUDIANTIL · DAIO v2.4.0",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = DaioSpacing.sm),
+                    )
+                }
+            }
+        }
+    }
+
+    if (backupDialog != null) {
+        AlertDialog(
+            onDismissRequest = onDismissBackupDialog,
+            title = { Text(if (backupDialog.isExport) "Respaldo JSON" else "Restaurar desde JSON") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
+                    DaioTextField(
+                        value = backupDialog.jsonText,
+                        onValueChange = { if (!backupDialog.isExport) onBackupJsonChange(it) },
+                        label = if (backupDialog.isExport) "Copia este JSON" else "Pega aquí tu JSON de respaldo",
+                        singleLine = false,
+                    )
+                    if (backupDialog.error != null) {
+                        Text(
+                            text = backupDialog.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                if (backupDialog.isExport) {
+                    TextButton(onClick = onDismissBackupDialog) { Text("Listo") }
+                } else {
+                    TextButton(onClick = onConfirmRestoreBackup) { Text("Restaurar") }
+                }
+            },
+            dismissButton = {
+                if (!backupDialog.isExport) {
+                    TextButton(onClick = onDismissBackupDialog) { Text("Cancelar") }
+                }
+            },
+        )
+    }
+}

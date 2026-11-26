@@ -1,0 +1,130 @@
+CREATE TABLE user_profile (
+    user_id                TEXT NOT NULL PRIMARY KEY,
+    full_name              TEXT NOT NULL,
+    email                  TEXT NOT NULL,
+    email_verified         INTEGER NOT NULL DEFAULT 0,
+    phone                  TEXT NOT NULL DEFAULT '',
+    photo_path             TEXT,
+    program_name           TEXT NOT NULL DEFAULT '',
+    current_semester_label TEXT NOT NULL DEFAULT '',
+    updated_at             INTEGER NOT NULL,
+    sync_state             INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE user_preferences (
+    user_id                    TEXT NOT NULL PRIMARY KEY,
+    language_code              TEXT NOT NULL DEFAULT 'es',
+    push_notifications_enabled INTEGER NOT NULL DEFAULT 1,
+    reminder_alerts_enabled    INTEGER NOT NULL DEFAULT 1,
+    theme_id                   TEXT NOT NULL DEFAULT 'Green',
+    theme_mode                 TEXT NOT NULL DEFAULT 'Light',
+    font_scale_preset          TEXT NOT NULL DEFAULT 'Normal',
+    calendar_initial_view      TEXT NOT NULL DEFAULT 'Week',
+    updated_at                 INTEGER NOT NULL
+);
+
+selectProfileByUser:
+SELECT *
+FROM user_profile
+WHERE user_id = ?;
+
+upsertProfile:
+INSERT INTO user_profile(
+    user_id, full_name, email, email_verified, phone, photo_path,
+    program_name, current_semester_label, updated_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+ON CONFLICT(user_id) DO UPDATE SET
+    full_name = excluded.full_name,
+    email = excluded.email,
+    email_verified = excluded.email_verified,
+    phone = excluded.phone,
+    photo_path = excluded.photo_path,
+    program_name = excluded.program_name,
+    current_semester_label = excluded.current_semester_label,
+    updated_at = excluded.updated_at,
+    sync_state = 1;
+
+selectPreferencesByUser:
+SELECT *
+FROM user_preferences
+WHERE user_id = ?;
+
+upsertPreferences:
+INSERT INTO user_preferences(
+    user_id, language_code, push_notifications_enabled, reminder_alerts_enabled,
+    theme_id, theme_mode, font_scale_preset, calendar_initial_view, updated_at
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(user_id) DO UPDATE SET
+    language_code = excluded.language_code,
+    push_notifications_enabled = excluded.push_notifications_enabled,
+    reminder_alerts_enabled = excluded.reminder_alerts_enabled,
+    theme_id = excluded.theme_id,
+    theme_mode = excluded.theme_mode,
+    font_scale_preset = excluded.font_scale_preset,
+    calendar_initial_view = excluded.calendar_initial_view,
+    updated_at = excluded.updated_at;
+
+deleteProfileByUser:
+DELETE FROM user_profile WHERE user_id = ?;
+
+deletePreferencesByUser:
+DELETE FROM user_preferences WHERE user_id = ?;
+
+deleteGoogleIntegrationByUser:
+DELETE FROM google_integration WHERE user_id = ?;
+
+deleteNotificationsByUser:
+DELETE FROM notification_item WHERE user_id = ?;
+
+deleteLabelsByUser:
+DELETE FROM label WHERE user_id = ?;
+
+deleteDocumentsByUser:
+DELETE FROM document WHERE user_id = ?;
+
+deletePrelationsByUser:
+DELETE FROM prelation WHERE user_id = ?;
+
+deleteCurriculumCoursesByUser:
+DELETE FROM curriculum_course WHERE user_id = ?;
+
+deleteCurriculumSemestersByUser:
+DELETE FROM curriculum_semester WHERE user_id = ?;
+
+deleteCurriculaByUser:
+DELETE FROM curriculum WHERE user_id = ?;
+
+deleteEventTopicsByUser:
+DELETE FROM event_topic WHERE user_id = ?;
+
+deleteEventRequirementsByUser:
+DELETE FROM event_requirement WHERE user_id = ?;
+
+deleteEventsByUser:
+DELETE FROM event WHERE user_id = ?;
+
+deleteTaskCriteriaByUser:
+DELETE FROM task_criterion WHERE user_id = ?;
+
+deleteTaskAttachmentsByUser:
+DELETE FROM task_attachment WHERE user_id = ?;
+
+deleteTasksByUser:
+DELETE FROM task WHERE user_id = ?;
+
+deleteEvaluationsByUser:
+DELETE FROM evaluation WHERE user_id = ?;
+
+deleteScheduleBlocksByUser:
+DELETE FROM schedule_block WHERE user_id = ?;
+
+deleteSubjectsByUser:
+DELETE FROM subject WHERE user_id = ?;
+
+deleteTeachersByUser:
+DELETE FROM teacher WHERE user_id = ?;
+
+deletePeriodsByUser:
+DELETE FROM academic_period WHERE user_id = ?;
