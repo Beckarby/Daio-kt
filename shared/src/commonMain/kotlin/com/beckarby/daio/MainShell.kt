@@ -39,6 +39,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.core.platform.ConnectivityMonitor
 import com.beckarby.daio.core.sync.SyncStatus
 import com.beckarby.daio.feature.academic.domain.repository.AcademicRepository
@@ -146,21 +147,22 @@ internal fun MainShell(
         return
     }
 
-    val bottomItems = remember {
+    val strings = DaioTheme.strings
+    val bottomItems = remember(strings) {
         listOf(
-            DaioBottomBarItem(MainTab.Summary.id, MainTab.Summary.label) {
+            DaioBottomBarItem(MainTab.Summary.id, strings.tabSummary) {
                 Icon(DaioIcons.SummaryGrid, contentDescription = null)
             },
-            DaioBottomBarItem(MainTab.Subjects.id, MainTab.Subjects.label) {
+            DaioBottomBarItem(MainTab.Subjects.id, strings.tabSubjects) {
                 Icon(DaioIcons.BookOpen, contentDescription = null)
             },
-            DaioBottomBarItem(MainTab.Tasks.id, MainTab.Tasks.label) {
+            DaioBottomBarItem(MainTab.Tasks.id, strings.tabTasks) {
                 Icon(DaioIcons.TaskCheck, contentDescription = null)
             },
-            DaioBottomBarItem(MainTab.Calendar.id, MainTab.Calendar.label) {
+            DaioBottomBarItem(MainTab.Calendar.id, strings.tabCalendar) {
                 Icon(DaioIcons.Calendar, contentDescription = null)
             },
-            DaioBottomBarItem(MainTab.Settings.id, MainTab.Settings.label) {
+            DaioBottomBarItem(MainTab.Settings.id, strings.tabSettings) {
                 Icon(DaioIcons.Settings, contentDescription = null)
             },
         )
@@ -176,8 +178,15 @@ internal fun MainShell(
         modifier = modifier.fillMaxSize(),
         topBar = {
             if (!hideMainChrome || !isFlowTab) {
+                val tabTitle = when (selectedTab) {
+                    MainTab.Summary -> strings.tabSummary
+                    MainTab.Subjects -> strings.tabSubjects
+                    MainTab.Tasks -> strings.tabTasks
+                    MainTab.Calendar -> strings.tabCalendar
+                    MainTab.Settings -> strings.settingsTitle
+                }
                 DaioTopBar(
-                    title = selectedTab.label,
+                    title = tabTitle,
                     centered = true,
                     actions = {
                         IconButton(onClick = { overlay = MainOverlay.Search }) {
@@ -295,29 +304,30 @@ private fun SyncStatusBanner(
     onSyncNowClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = DaioTheme.strings
     when (status) {
         SyncStatus.Synced -> Unit
         SyncStatus.Syncing -> DaioBanner(
-            message = "Sincronizando cambios...",
+            message = strings.syncSyncing,
             variant = DaioBannerVariant.Info,
             modifier = modifier,
         )
         is SyncStatus.Pending -> DaioBanner(
-            message = "Pendiente (${status.count} cambios)",
+            message = "${strings.syncAction}: ${status.count}",
             variant = DaioBannerVariant.Warning,
-            actionLabel = "Sincronizar",
+            actionLabel = strings.syncAction,
             onActionClick = onSyncNowClick,
             modifier = modifier,
         )
         SyncStatus.Offline -> DaioBanner(
-            message = "Sin conexión. Los cambios se guardan localmente.",
+            message = strings.syncOffline,
             variant = DaioBannerVariant.Warning,
             modifier = modifier,
         )
         is SyncStatus.Error -> DaioBanner(
             message = status.message,
             variant = DaioBannerVariant.Error,
-            actionLabel = "Reintentar",
+            actionLabel = strings.syncRetry,
             onActionClick = onSyncNowClick,
             modifier = modifier,
         )

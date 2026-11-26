@@ -19,7 +19,7 @@ import kotlinx.serialization.json.Json
 expect fun createPlatformHttpClientEngine(): HttpClientEngine
 
 data class DaioNetworkConfig(
-    val baseUrl: String = "http://localhost:8080/api/v1",
+    val baseUrl: String = "http://localhost:9080/api/v1",
 )
 
 class SessionExpiryBus {

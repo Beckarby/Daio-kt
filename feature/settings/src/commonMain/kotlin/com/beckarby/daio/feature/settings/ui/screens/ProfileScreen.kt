@@ -43,6 +43,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.core.platform.createPlatformFilePicker
 import com.beckarby.daio.feature.settings.domain.model.UserProfile
 import kotlinx.coroutines.launch
@@ -69,16 +70,17 @@ internal fun ProfileScreen(
     var confirmPassword by remember { mutableStateOf("") }
     var passwordMessage by remember { mutableStateOf<String?>(null) }
 
+    val strings = DaioTheme.strings
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = "Perfil",
+                title = strings.profileTitle,
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = strings.backLabel,
                 actions = {
                     TextButton(onClick = onSaveClick) {
-                        Text("Guardar")
+                        Text(strings.saveButton)
                     }
                 },
             )
@@ -248,17 +250,17 @@ internal fun ProfileScreen(
                 }
 
                 DaioButton(
-                    text = "Guardar Cambios",
+                    text = strings.saveChangesButton,
                     onClick = onSaveClick,
                     variant = DaioButtonVariant.Primary,
                 )
                 DaioButton(
-                    text = "Cerrar Sesión",
+                    text = strings.logoutButton,
                     onClick = onLogoutClick,
                     variant = DaioButtonVariant.Secondary,
                 )
                 DaioButton(
-                    text = "Eliminar cuenta",
+                    text = strings.deleteAccountButton,
                     onClick = { showDeleteDialog = true },
                     variant = DaioButtonVariant.Destructive,
                 )

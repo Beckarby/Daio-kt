@@ -7,6 +7,7 @@ import com.beckarby.daio.core.common.AppResult
 import com.beckarby.daio.core.common.DaioClock
 import com.beckarby.daio.core.common.IdGenerator
 import com.beckarby.daio.core.database.DaioDatabase
+import com.beckarby.daio.core.network.DaioApiClient
 import com.beckarby.daio.core.platform.LocalReminderNotification
 import com.beckarby.daio.core.platform.NotificationPermissionStatus
 import com.beckarby.daio.core.platform.Notifier
@@ -29,6 +30,7 @@ class SqlIntegrationsRepository(
     private val clock: DaioClock,
     private val notifier: Notifier,
     private val syncEngine: SyncEngine? = null,
+    private val apiClient: DaioApiClient? = null,
 ) : IntegrationsRepository {
 
     override fun observeLabels(userId: String): Flow<List<PlanningLabel>> =
@@ -80,6 +82,16 @@ class SqlIntegrationsRepository(
     override suspend fun searchUnified(userId: String, query: String): List<SearchHit> {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return emptyList()
+        val remote = apiClient?.searchUnified(trimmed)
+        if (remote is AppResult.Success && remote.value.isNotEmpty()) {
+            return remote.value.map {
+                SearchHit(
+                    kind = SearchHitKind.fromStorage(it.kind),
+                    id = it.id,
+                    title = it.title,
+                )
+            }
+        }
         val pattern = "%$trimmed%"
         return database.integrationsQueries.searchUnifiedOffline(
             user_id = userId,
@@ -107,7 +119,8 @@ class SqlIntegrationsRepository(
         if (trimmedName.isBlank()) {
             return AppResult.Failure(AppError.Validation(message = "Ingresa un nombre de etiqueta"))
         }
-        val id = idGenerator.nextId()
+        val remote = apiClient?.createLabel(trimmedName, trimmedColor)
+        val id = if (remote is AppResult.Success) remote.value.label_id else idGenerator.nextId()
         database.integrationsQueries.upsertLabelLocal(
             id = id,
             user_id = userId,
@@ -120,6 +133,7 @@ class SqlIntegrationsRepository(
     }
 
     override suspend fun deleteLabel(userId: String, labelId: String): AppResult<Unit> {
+        apiClient?.deleteLabel(labelId)
         val now = clock.nowMillis()
         database.integrationsQueries.softDeleteLabel(now, now, labelId)
         syncEngine?.refreshPendingStatus(userId)
@@ -183,8 +197,13 @@ class SqlIntegrationsRepository(
         authCode: String,
     ): AppResult<GoogleIntegrationState> {
         val current = observeGoogleIntegration(userId).first()
+        val remote = apiClient?.connectGoogleIntegration(authCode)
         val now = clock.nowMillis()
-        val scope = "https://www.googleapis.com/auth/calendar.events"
+        val scope = if (remote is AppResult.Success) {
+            remote.value.scope ?: "https://www.googleapis.com/auth/calendar.events"
+        } else {
+            "https://www.googleapis.com/auth/calendar.events"
+        }
         database.integrationsQueries.upsertGoogleIntegration(
             user_id = userId,
             connected = 1L,
@@ -216,6 +235,7 @@ class SqlIntegrationsRepository(
     }
 
     override suspend fun disconnectGoogleCalendar(userId: String): AppResult<Unit> {
+        apiClient?.disconnectGoogleIntegration()
         val current = observeGoogleIntegration(userId).first()
         database.integrationsQueries.upsertGoogleIntegration(
             user_id = userId,

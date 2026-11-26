@@ -42,6 +42,7 @@ import com.beckarby.daio.core.designsystem.components.DaioSegmentedControl
 import com.beckarby.daio.core.designsystem.components.DaioSwitch
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.core.designsystem.theme.DaioThemeMode
 import com.beckarby.daio.core.sync.SyncStatus
 import com.beckarby.daio.feature.settings.domain.model.AppLanguage
@@ -81,6 +82,7 @@ internal fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val prefs = state.preferences
+    val strings = DaioTheme.strings
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -152,7 +154,7 @@ internal fun SettingsScreen(
             item {
                 DaioCard(variant = DaioCardVariant.Filled) {
                     Text(
-                        text = "Sincronización en la Nube",
+                        text = strings.cloudSyncTitle,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     )
                     Spacer(Modifier.height(4.dp))
@@ -175,7 +177,7 @@ internal fun SettingsScreen(
                     )
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioButton(
-                        text = "Sincronizar Ahora",
+                        text = strings.syncNowButton,
                         onClick = onSyncNowClick,
                         variant = DaioButtonVariant.Primary,
                     )
@@ -196,12 +198,12 @@ internal fun SettingsScreen(
             item {
                 DaioCard(variant = DaioCardVariant.Filled) {
                     Text(
-                        text = "Ajustar Configuración General",
+                        text = strings.generalSettingsTitle,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     )
                     Spacer(Modifier.height(DaioSpacing.sm))
 
-                    Text("Idioma del Sistema", style = MaterialTheme.typography.labelMedium)
+                    Text(strings.systemLanguage, style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.height(4.dp))
                     DaioSegmentedControl(
                         options = AppLanguage.entries.map { it.label },
@@ -213,7 +215,7 @@ internal fun SettingsScreen(
                     DaioSwitch(
                         checked = prefs.pushNotificationsEnabled,
                         onCheckedChange = onTogglePushNotifications,
-                        label = "Notificaciones Push (entregas y exámenes)",
+                        label = strings.pushNotificationsLabel,
                     )
 
                     if (state.activePeriod != null) {
@@ -231,17 +233,17 @@ internal fun SettingsScreen(
             item {
                 DaioCard(variant = DaioCardVariant.Filled) {
                     Text(
-                        text = "Personalizar Apariencia Visual",
+                        text = strings.visualAppearanceTitle,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     )
                     Spacer(Modifier.height(DaioSpacing.sm))
 
-                    Text("Tema de Interfaz", style = MaterialTheme.typography.labelMedium)
+                    Text(strings.interfaceThemeLabel, style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.height(4.dp))
                     val modes = listOf(
-                        DaioThemeMode.Light to "Claro",
-                        DaioThemeMode.Dark to "Oscuro",
-                        DaioThemeMode.Auto to "Auto",
+                        DaioThemeMode.Light to strings.modeLight,
+                        DaioThemeMode.Dark to strings.modeDark,
+                        DaioThemeMode.Auto to strings.modeAuto,
                     )
                     DaioSegmentedControl(
                         options = modes.map { it.second },
@@ -251,14 +253,14 @@ internal fun SettingsScreen(
 
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioButton(
-                        text = "Explorar temas predefinidos (${prefs.themeId.name})",
+                        text = "${strings.exploreThemes} (${prefs.themeId.name})",
                         onClick = onOpenThemesClick,
                         variant = DaioButtonVariant.Secondary,
                     )
 
                     Spacer(Modifier.height(DaioSpacing.md))
                     Text(
-                        text = "Tamaño de Tipografía (${prefs.fontScalePreset.label})",
+                        text = "${strings.fontSizeLabel} (${prefs.fontScalePreset.label})",
                         style = MaterialTheme.typography.labelMedium,
                     )
                     Spacer(Modifier.height(4.dp))
@@ -274,17 +276,17 @@ internal fun SettingsScreen(
             item {
                 DaioCard(variant = DaioCardVariant.Filled) {
                     Text(
-                        text = "Configurar Preferencias de la Aplicación",
+                        text = strings.appPreferencesTitle,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     )
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioSwitch(
                         checked = prefs.reminderAlertsEnabled,
                         onCheckedChange = onToggleReminderAlerts,
-                        label = "Alertas de Recordatorio (24h antes)",
+                        label = strings.reminderAlertsLabel,
                     )
                     Spacer(Modifier.height(DaioSpacing.sm))
-                    Text("Vista Inicial Calendario", style = MaterialTheme.typography.labelMedium)
+                    Text(strings.calendarInitialViewLabel, style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.height(4.dp))
                     DaioSegmentedControl(
                         options = CalendarInitialView.entries.map { it.label },
@@ -326,7 +328,7 @@ internal fun SettingsScreen(
                         variant = DaioButtonVariant.Secondary,
                     )
                     DaioButton(
-                        text = "Cerrar Sesión",
+                        text = strings.logoutButton,
                         onClick = onLogoutClick,
                         variant = DaioButtonVariant.Destructive,
                     )

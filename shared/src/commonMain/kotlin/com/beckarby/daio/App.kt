@@ -22,6 +22,7 @@ import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.core.designsystem.theme.DaioThemeId
 import com.beckarby.daio.core.designsystem.theme.DaioThemeMode
 import com.beckarby.daio.core.network.SessionExpiryBus
+import com.beckarby.daio.core.network.createDaioApiClient
 import com.beckarby.daio.core.platform.InMemoryNotifier
 import com.beckarby.daio.core.platform.MutableConnectivityMonitor
 import com.beckarby.daio.core.platform.createPersistentSecureStorage
@@ -34,7 +35,7 @@ import com.beckarby.daio.feature.academic.data.SqlAcademicRepository
 import com.beckarby.daio.feature.academic.data.SqlAcademicSummaryRepository
 import com.beckarby.daio.feature.academic.data.SqlDocumentRepository
 import com.beckarby.daio.feature.academic.data.SqlPensumRepository
-import com.beckarby.daio.feature.auth.data.LocalAuthRepository
+import com.beckarby.daio.feature.auth.data.RemoteAuthRepository
 import com.beckarby.daio.feature.planning.data.SqlCalendarRepository
 import com.beckarby.daio.feature.planning.data.SqlIntegrationsRepository
 import com.beckarby.daio.feature.planning.data.SqlPlanningRepository
@@ -51,7 +52,8 @@ fun App() {
     val activeUserId = "local-user"
     val secureStorage = remember { createPersistentSecureStorage() }
     val sessionExpiryBus = remember { SessionExpiryBus() }
-    val authRepository = remember { LocalAuthRepository(secureStorage) }
+    val apiClient = remember { createDaioApiClient(secureStorage, sessionExpiryBus) }
+    val authRepository = remember { RemoteAuthRepository(apiClient, secureStorage) }
     val connectivityMonitor = remember { MutableConnectivityMonitor(initialOnline = true) }
     val notifier = remember { InMemoryNotifier() }
     val clock = remember { SystemDaioClock() }
@@ -132,6 +134,7 @@ fun App() {
             clock = clock,
             notifier = notifier,
             syncEngine = syncEngine,
+            apiClient = apiClient,
         )
     }
     val settingsRepository = remember {
@@ -165,6 +168,7 @@ fun App() {
         themeId = userPreferences.themeId,
         themeMode = userPreferences.themeMode,
         fontScale = userPreferences.fontScalePreset.scale,
+        languageCode = userPreferences.language.code,
     ) {
         Scaffold(
             snackbarHost = { DaioSnackbarHost(snackbarHostState) },

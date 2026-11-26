@@ -14,6 +14,7 @@ fun DaioTheme(
     themeId: DaioThemeId = DaioThemeId.Monochrome,
     themeMode: DaioThemeMode = DaioThemeMode.Auto,
     fontScale: Float = 1f,
+    languageCode: String = "es",
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -23,8 +24,12 @@ fun DaioTheme(
     }
     val spec = DaioThemes.of(themeId = themeId, darkTheme = darkTheme)
     val typography = if (fontScale == 1f) DaioTypography else daioTypography(fontScale)
+    val strings = daioStringsFor(languageCode)
 
-    CompositionLocalProvider(LocalDaioColors provides spec.extended) {
+    CompositionLocalProvider(
+        LocalDaioColors provides spec.extended,
+        LocalDaioStrings provides strings,
+    ) {
         MaterialTheme(
             colorScheme = spec.colorScheme,
             typography = typography,
@@ -39,6 +44,11 @@ object DaioTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalDaioColors.current
+
+    val strings: DaioStrings
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalDaioStrings.current
 
     val spacing: DaioSpacing
         get() = DaioSpacing

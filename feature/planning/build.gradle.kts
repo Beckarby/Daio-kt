@@ -9,6 +9,7 @@ kotlin {
             implementation(project(":core:common"))
             implementation(project(":core:database"))
             implementation(project(":core:designsystem"))
+            implementation(project(":core:network"))
             implementation(project(":core:platform"))
             implementation(project(":core:sync"))
             implementation(libs.kotlinx.coroutines.core)
