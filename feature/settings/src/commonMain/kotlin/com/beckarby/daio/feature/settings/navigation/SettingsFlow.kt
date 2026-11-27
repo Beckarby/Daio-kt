@@ -12,6 +12,7 @@ import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.sync.SyncStatus
 import com.beckarby.daio.feature.settings.domain.repository.SettingsRepository
 import com.beckarby.daio.feature.settings.presentation.SettingsViewModel
+import com.beckarby.daio.feature.settings.ui.screens.ChangePasswordScreen
 import com.beckarby.daio.feature.settings.ui.screens.ProfileScreen
 import com.beckarby.daio.feature.settings.ui.screens.SettingsScreen
 import com.beckarby.daio.feature.settings.ui.screens.ThemePresetsScreen
@@ -19,6 +20,7 @@ import com.beckarby.daio.feature.settings.ui.screens.ThemePresetsScreen
 sealed interface SettingsDestination {
     data object Home : SettingsDestination
     data object Profile : SettingsDestination
+    data object ChangePassword : SettingsDestination
     data object Themes : SettingsDestination
 }
 
@@ -31,7 +33,6 @@ fun SettingsFlow(
     googleConnected: Boolean,
     onToggleGoogleCalendar: (Boolean) -> Unit,
     onSyncNowClick: () -> Unit,
-    onSimulate401Click: () -> Unit,
     onLogoutClick: () -> Unit,
     onAccountDeleted: () -> Unit,
     initialDestination: SettingsDestination = SettingsDestination.Home,
@@ -75,7 +76,6 @@ fun SettingsFlow(
             onConfirmRestoreBackup = viewModel::confirmRestoreBackup,
             onDismissBackupDialog = viewModel::dismissBackupDialog,
             onDismissStatusMessage = viewModel::dismissStatusMessage,
-            onSimulate401Click = onSimulate401Click,
             onLogoutClick = onLogoutClick,
         )
 
@@ -84,6 +84,7 @@ fun SettingsFlow(
             onBackClick = { destination = SettingsDestination.Home },
             onUpdateDraft = viewModel::updateProfileDraft,
             onVerifyEmailClick = viewModel::verifyEmail,
+            onChangePasswordClick = { destination = SettingsDestination.ChangePassword },
             onSaveClick = {
                 viewModel.saveProfile()
                 destination = SettingsDestination.Home
@@ -92,6 +93,11 @@ fun SettingsFlow(
             onDeleteAccountConfirm = {
                 viewModel.deleteAccount(onAccountDeleted)
             },
+        )
+
+        SettingsDestination.ChangePassword -> ChangePasswordScreen(
+            onBackClick = { destination = SettingsDestination.Profile },
+            onPasswordUpdated = { destination = SettingsDestination.Profile },
         )
 
         SettingsDestination.Themes -> ThemePresetsScreen(

@@ -38,6 +38,8 @@ object CalendarEngine {
         tasks: List<Task>,
         scheduleSlots: List<ScheduleSlot>,
         evaluations: List<EvaluationOption>,
+        periodStartEpochDay: Long? = null,
+        periodEndEpochDay: Long? = null,
     ): List<MonthDayCell> {
         val firstDayOfMonthEpoch = toEpochDays(year, month, 1)
         val firstWeekday = dayOfWeek(firstDayOfMonthEpoch) // 1..7 (Mon..Sun)
@@ -54,6 +56,8 @@ object CalendarEngine {
                 scheduleSlots = scheduleSlots,
                 evaluations = evaluations,
                 subjects = emptyList(),
+                periodStartEpochDay = periodStartEpochDay,
+                periodEndEpochDay = periodEndEpochDay,
             )
             MonthDayCell(
                 isoDate = iso,
@@ -86,6 +90,8 @@ object CalendarEngine {
         scheduleSlots: List<ScheduleSlot>,
         evaluations: List<EvaluationOption>,
         subjects: List<SubjectOption>,
+        periodStartEpochDay: Long? = null,
+        periodEndEpochDay: Long? = null,
     ): List<CalendarAgendaItem> {
         val targetEpoch = parseIsoToEpochDays(isoDate) ?: return emptyList()
         val targetDayToken = dayTokens[dayOfWeek(targetEpoch)]
@@ -121,8 +127,10 @@ object CalendarEngine {
             )
         }
 
-        // 3. Schedule classes matching day of week
-        if (targetDayToken != null) {
+        // 3. Schedule classes matching day of week (only within active period weeks)
+        val withinPeriod = (periodStartEpochDay == null || targetEpoch >= periodStartEpochDay) &&
+            (periodEndEpochDay == null || targetEpoch <= periodEndEpochDay)
+        if (targetDayToken != null && withinPeriod) {
             scheduleSlots.filter { slot ->
                 slot.days.any { normalizeDayToken(it) == normalizeDayToken(targetDayToken) }
             }.forEach { slot ->

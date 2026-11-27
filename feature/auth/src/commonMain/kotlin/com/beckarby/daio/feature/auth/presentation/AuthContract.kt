@@ -69,7 +69,7 @@ data class NewPasswordUiState(
 )
 
 sealed interface AuthEffect {
-    data object Authenticated : AuthEffect
+    data class Authenticated(val session: com.beckarby.daio.feature.auth.domain.model.AuthSession) : AuthEffect
     data class NavigateToLinkSent(val email: String) : AuthEffect
     data object PasswordResetSuccess : AuthEffect
 }

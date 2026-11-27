@@ -24,12 +24,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.beckarby.daio.core.platform.createPlatformFileSaver
+import kotlinx.coroutines.launch
 import com.beckarby.daio.core.designsystem.components.DaioBanner
 import com.beckarby.daio.core.designsystem.components.DaioBannerVariant
 import com.beckarby.daio.core.designsystem.components.DaioButton
@@ -77,12 +86,15 @@ internal fun SettingsScreen(
     onConfirmRestoreBackup: () -> Unit,
     onDismissBackupDialog: () -> Unit,
     onDismissStatusMessage: () -> Unit,
-    onSimulate401Click: () -> Unit,
     onLogoutClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val prefs = state.preferences
     val strings = DaioTheme.strings
+    val clipboardManager = LocalClipboardManager.current
+    val fileSaver = remember { createPlatformFileSaver() }
+    val scope = rememberCoroutineScope()
+    var backupFeedback by remember(backupDialog) { mutableStateOf<String?>(null) }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -323,11 +335,6 @@ internal fun SettingsScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
                     DaioButton(
-                        text = "Simular sesión expirada (401)",
-                        onClick = onSimulate401Click,
-                        variant = DaioButtonVariant.Secondary,
-                    )
-                    DaioButton(
                         text = strings.logoutButton,
                         onClick = onLogoutClick,
                         variant = DaioButtonVariant.Destructive,
@@ -353,9 +360,50 @@ internal fun SettingsScreen(
                     DaioTextField(
                         value = backupDialog.jsonText,
                         onValueChange = { if (!backupDialog.isExport) onBackupJsonChange(it) },
-                        label = if (backupDialog.isExport) "Copia este JSON" else "Pega aquí tu JSON de respaldo",
+                        label = if (backupDialog.isExport) "Respaldo JSON" else "Pega aquí tu JSON de respaldo",
                         singleLine = false,
                     )
+                    if (backupDialog.isExport) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
+                        ) {
+                            DaioButton(
+                                text = "Descargar .json",
+                                onClick = {
+                                    scope.launch {
+                                        val savedPath = fileSaver.saveTextFile(
+                                            suggestedName = "daio-respaldo.json",
+                                            content = backupDialog.jsonText,
+                                        )
+                                        backupFeedback = if (savedPath != null) {
+                                            "Guardado en: $savedPath"
+                                        } else {
+                                            "Descarga cancelada"
+                                        }
+                                    }
+                                },
+                                variant = DaioButtonVariant.Primary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            DaioButton(
+                                text = "Copiar todo",
+                                onClick = {
+                                    clipboardManager.setText(AnnotatedString(backupDialog.jsonText))
+                                    backupFeedback = "JSON copiado al portapapeles"
+                                },
+                                variant = DaioButtonVariant.Secondary,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    if (backupFeedback != null) {
+                        Text(
+                            text = backupFeedback!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     if (backupDialog.error != null) {
                         Text(
                             text = backupDialog.error,

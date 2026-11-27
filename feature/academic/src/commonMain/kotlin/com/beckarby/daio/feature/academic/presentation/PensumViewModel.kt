@@ -9,17 +9,20 @@ import com.beckarby.daio.feature.academic.domain.model.CurriculumCourse
 import com.beckarby.daio.feature.academic.domain.model.CurriculumCourseStatus
 import com.beckarby.daio.feature.academic.domain.model.CurriculumOverview
 import com.beckarby.daio.feature.academic.domain.model.CurriculumSemester
+import com.beckarby.daio.feature.academic.domain.model.CurriculumSummary
 import com.beckarby.daio.feature.academic.domain.repository.PensumRepository
 import com.beckarby.daio.feature.academic.domain.repository.SavePensumCourseInput
 import com.beckarby.daio.feature.academic.domain.usecase.PensumCalculator
 import com.beckarby.daio.feature.academic.domain.usecase.PensumProgress
 import com.beckarby.daio.feature.academic.domain.usecase.PensumSnapshot
 import com.beckarby.daio.feature.academic.domain.usecase.PensumSnapshotSerializer
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -33,6 +36,7 @@ enum class PensumFilter(val label: String) {
 
 @Immutable
 data class PensumUiState(
+    val curricula: List<CurriculumSummary> = emptyList(),
     val overview: CurriculumOverview? = null,
     val progress: PensumProgress = PensumProgress(0, 0, 0, 0.0, 0, 0, 0),
     val filter: PensumFilter = PensumFilter.All,
@@ -55,22 +59,25 @@ data class ImportPensumDialogState(
     val error: String? = null,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class PensumViewModel(
     private val userId: String,
     private val repository: PensumRepository,
     private val activePeriodStore: ActivePeriodStore,
 ) : ViewModel() {
 
+    private val selectedCurriculumId = MutableStateFlow<String?>(null)
     private val filter = MutableStateFlow(PensumFilter.All)
     private val collapsedIds = MutableStateFlow<Set<String>>(emptySet())
 
     val uiState: StateFlow<PensumUiState> = combine(
-        repository.observeCurriculum(userId),
+        repository.observeCurricula(userId),
+        selectedCurriculumId.flatMapLatest { id -> repository.observeCurriculum(userId, id) },
         filter,
         collapsedIds,
-    ) { overview, currentFilter, collapsed ->
+    ) { curricula, overview, currentFilter, collapsed ->
         if (overview == null) {
-            PensumUiState()
+            PensumUiState(curricula = curricula)
         } else {
             val progress = PensumCalculator.summarizeProgress(overview)
             val filteredSemesters = overview.semesters.map { sem ->
@@ -87,6 +94,7 @@ class PensumViewModel(
                 .filter { it.status == CurriculumCourseStatus.Approved }
 
             PensumUiState(
+                curricula = curricula,
                 overview = overview,
                 progress = progress,
                 filter = currentFilter,
@@ -109,6 +117,19 @@ class PensumViewModel(
 
     fun onFilterSelected(selected: PensumFilter) {
         filter.value = selected
+    }
+
+    fun selectCurriculum(curriculumId: String) {
+        selectedCurriculumId.value = curriculumId
+    }
+
+    fun createCurriculum(programName: String, curriculumName: String) {
+        viewModelScope.launch {
+            val res = repository.createCurriculum(userId, programName, curriculumName)
+            if (res is AppResult.Success) {
+                selectedCurriculumId.value = res.value
+            }
+        }
     }
 
     fun toggleSemesterCollapsed(semesterId: String) {

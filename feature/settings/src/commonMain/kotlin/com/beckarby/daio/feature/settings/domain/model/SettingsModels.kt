@@ -50,7 +50,7 @@ data class UserPreferences(
     val language: AppLanguage = AppLanguage.Spanish,
     val pushNotificationsEnabled: Boolean = true,
     val reminderAlertsEnabled: Boolean = true,
-    val themeId: DaioThemeId = DaioThemeId.Green,
+    val themeId: DaioThemeId = DaioThemeId.Monochrome,
     val themeMode: DaioThemeMode = DaioThemeMode.Light,
     val fontScalePreset: FontScalePreset = FontScalePreset.Normal,
     val calendarInitialView: CalendarInitialView = CalendarInitialView.Week,

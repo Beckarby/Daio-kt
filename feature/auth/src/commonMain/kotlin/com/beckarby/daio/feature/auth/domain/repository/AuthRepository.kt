@@ -29,5 +29,7 @@ interface AuthRepository {
 
     suspend fun logout(): AppResult<Unit>
 
+    suspend fun continueOffline(): AppResult<AuthSession>
+
     suspend fun simulateSessionExpired()
 }

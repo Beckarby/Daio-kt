@@ -140,6 +140,62 @@ class SqlAcademicRepository(
                     updated_at = now,
                 )
             }
+
+            // Sync with active Pensum so "Créd. en curso" updates immediately
+            if (input.linkToCurriculum) {
+                val activeCurriculum = database.curriculumQueries
+                    .selectActiveByUser(userId)
+                    .executeAsList()
+                    .firstOrNull()
+                if (activeCurriculum != null) {
+                    val existingCourses = database.pensumQueries
+                        .selectCoursesByCurriculum(activeCurriculum.id)
+                        .executeAsList()
+                    val matched = existingCourses.firstOrNull {
+                        it.code.equals(trimmedCode, ignoreCase = true)
+                    }
+                    if (matched != null) {
+                        database.pensumQueries.updateCourseStatus(
+                            status = "InProgress",
+                            final_grade = matched.final_grade,
+                            updated_at = now,
+                            id = matched.id,
+                        )
+                    } else {
+                        val semesters = database.pensumQueries
+                            .selectSemestersByCurriculum(activeCurriculum.id)
+                            .executeAsList()
+                        val targetSemesterId = semesters.firstOrNull()?.id ?: run {
+                            val newSemId = idGenerator.nextId()
+                            database.pensumQueries.upsertSemesterLocal(
+                                id = newSemId,
+                                user_id = userId,
+                                curriculum_id = activeCurriculum.id,
+                                name = "Semestre 1",
+                                semester_number = 1L,
+                                is_projected = 0L,
+                                position = 0L,
+                                updated_at = now,
+                            )
+                            newSemId
+                        }
+                        database.pensumQueries.upsertCourseLocal(
+                            id = idGenerator.nextId(),
+                            user_id = userId,
+                            curriculum_id = activeCurriculum.id,
+                            semester_id = targetSemesterId,
+                            code = trimmedCode,
+                            name = trimmedName,
+                            credits = input.credits.coerceIn(1, 20).toLong(),
+                            is_elective = 0L,
+                            status = "InProgress",
+                            final_grade = null,
+                            teacher_id = resolvedTeacherId,
+                            updated_at = now,
+                        )
+                    }
+                }
+            }
         }
 
         syncEngine?.refreshPendingStatus(userId)

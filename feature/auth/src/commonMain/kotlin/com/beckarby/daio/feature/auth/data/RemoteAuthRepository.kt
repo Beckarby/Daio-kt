@@ -84,6 +84,9 @@ class RemoteAuthRepository(
         return localFallback.logout()
     }
 
+    override suspend fun continueOffline(): AppResult<AuthSession> =
+        localFallback.continueOffline()
+
     override suspend fun simulateSessionExpired() {
         localFallback.simulateSessionExpired()
     }

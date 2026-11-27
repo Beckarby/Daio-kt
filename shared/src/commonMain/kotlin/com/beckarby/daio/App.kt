@@ -41,6 +41,8 @@ import com.beckarby.daio.feature.planning.data.SqlIntegrationsRepository
 import com.beckarby.daio.feature.planning.data.SqlPlanningRepository
 import com.beckarby.daio.feature.settings.data.SqlSettingsRepository
 import com.beckarby.daio.feature.settings.domain.model.UserPreferences
+import com.beckarby.daio.feature.settings.domain.model.UserProfile
+import kotlinx.coroutines.flow.first
 import com.beckarby.daio.feature.auth.navigation.AuthDestination
 import com.beckarby.daio.feature.auth.navigation.AuthFlow
 import kotlinx.coroutines.flow.merge
@@ -177,7 +179,18 @@ fun App() {
             when {
                 !isAuthenticated -> AuthFlow(
                     repository = authRepository,
-                    onAuthenticated = {},
+                    onAuthenticated = { session ->
+                        scope.launch {
+                            val current = settingsRepository.observeProfile(activeUserId).first()
+                            settingsRepository.saveProfile(
+                                userId = activeUserId,
+                                profile = current.copy(
+                                    fullName = session.fullName.ifBlank { current.fullName },
+                                    email = session.email.ifBlank { current.email },
+                                ),
+                            )
+                        }
+                    },
                     initialDestination = AuthDestination.Welcome,
                 )
 
@@ -191,6 +204,16 @@ fun App() {
                             totalWeeks = totalWeeks,
                             currentWeek = currentWeek,
                         )
+                        scope.launch {
+                            val current = settingsRepository.observeProfile(activeUserId).first()
+                            settingsRepository.saveProfile(
+                                userId = activeUserId,
+                                profile = current.copy(
+                                    programName = program,
+                                    currentSemesterLabel = period,
+                                ),
+                            )
+                        }
                     },
                     modifier = Modifier.padding(innerPadding),
                 )
@@ -208,6 +231,7 @@ fun App() {
                     calendarRepository = calendarRepository,
                     integrationsRepository = integrationsRepository,
                     settingsRepository = settingsRepository,
+                    initialCalendarWeekView = userPreferences.calendarInitialView.name == "Week",
                     notifier = notifier,
                     clock = clock,
                     syncStatus = syncStatus,
@@ -219,7 +243,6 @@ fun App() {
                             authRepository.logout()
                         }
                     },
-                    onSimulate401Click = { scope.launch { authRepository.simulateSessionExpired() } },
                     modifier = Modifier.padding(innerPadding),
                 )
             }

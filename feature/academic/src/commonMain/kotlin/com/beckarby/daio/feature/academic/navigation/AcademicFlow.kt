@@ -5,7 +5,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.platform.ConnectivityMonitor
@@ -30,7 +32,7 @@ sealed interface AcademicDestination {
     data class Documents(val initialSubjectId: String? = null) : AcademicDestination
     data class DocumentViewer(val documentId: String) : AcademicDestination
     data class Detail(val subjectId: String) : AcademicDestination
-    data class Form(val subjectId: String? = null) : AcademicDestination
+    data class Form(val subjectId: String? = null, val nonce: Int = 0) : AcademicDestination
 }
 
 /**
@@ -44,11 +46,23 @@ fun AcademicFlow(
     documentRepository: DocumentRepository,
     connectivityMonitor: ConnectivityMonitor,
     activePeriodStore: ActivePeriodStore,
+    openSubjectDetailId: String? = null,
+    onSubjectDetailConsumed: () -> Unit = {},
     onSubScreenChanged: (Boolean) -> Unit = {},
 ) {
     val backStack = remember { mutableStateListOf<AcademicDestination>(AcademicDestination.List) }
+    var formNonce by remember { androidx.compose.runtime.mutableStateOf(0) }
     val current = backStack.lastOrNull() ?: AcademicDestination.List
     val activePeriod by activePeriodStore.activePeriod.collectAsState()
+
+    LaunchedEffect(openSubjectDetailId) {
+        if (openSubjectDetailId != null) {
+            backStack.clear()
+            backStack.add(AcademicDestination.List)
+            backStack.add(AcademicDestination.Detail(openSubjectDetailId))
+            onSubjectDetailConsumed()
+        }
+    }
 
     val pensumViewModel: PensumViewModel = viewModel(key = "pensum-$userId") {
         PensumViewModel(userId, pensumRepository, activePeriodStore)
@@ -82,11 +96,16 @@ fun AcademicFlow(
                 periodName = activePeriod?.name ?: "",
                 onSearchQueryChange = viewModel::onSearchQueryChange,
                 onTabSelected = viewModel::onTabSelected,
-                onAddSubjectClick = { backStack.add(AcademicDestination.Form()) },
+                onAddSubjectClick = {
+                    formNonce += 1
+                    backStack.add(AcademicDestination.Form(subjectId = null, nonce = formNonce))
+                },
                 onSubjectClick = { subjectId -> backStack.add(AcademicDestination.Detail(subjectId)) },
                 onEditSubjectClick = { subjectId -> backStack.add(AcademicDestination.Form(subjectId)) },
                 onDeleteSubjectConfirm = viewModel::deleteSubject,
                 onPensumFilterSelected = pensumViewModel::onFilterSelected,
+                onSelectCurriculum = pensumViewModel::selectCurriculum,
+                onCreateCurriculum = pensumViewModel::createCurriculum,
                 onToggleSemesterCollapsed = pensumViewModel::toggleSemesterCollapsed,
                 onManagePensumClick = { backStack.add(AcademicDestination.ManagePensum) },
                 onOpenDocumentsClick = { backStack.add(AcademicDestination.Documents(null)) },
@@ -203,7 +222,8 @@ fun AcademicFlow(
         }
 
         is AcademicDestination.Form -> {
-            val viewModel: SubjectFormViewModel = viewModel(key = "form-${current.subjectId ?: "new"}") {
+            val formKey = "form-${current.subjectId ?: "new-${current.nonce}"}"
+            val viewModel: SubjectFormViewModel = viewModel(key = formKey) {
                 SubjectFormViewModel(userId, current.subjectId, repository, activePeriodStore)
             }
             val state by viewModel.state.collectAsState()

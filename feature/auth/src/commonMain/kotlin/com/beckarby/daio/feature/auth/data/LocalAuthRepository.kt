@@ -104,6 +104,18 @@ class LocalAuthRepository(
         return AppResult.Success(Unit)
     }
 
+    override suspend fun continueOffline(): AppResult<AuthSession> {
+        val token = "daio-offline-session"
+        secureStorage.saveToken(token)
+        return AppResult.Success(
+            AuthSession(
+                token = token,
+                email = "",
+                fullName = "Modo Offline",
+            ),
+        )
+    }
+
     override suspend fun simulateSessionExpired() {
         secureStorage.clearToken()
         _sessionExpiredEvents.tryEmit(Unit)

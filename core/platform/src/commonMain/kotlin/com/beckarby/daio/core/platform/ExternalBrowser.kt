@@ -16,3 +16,5 @@ class NoOpExternalBrowser : ExternalBrowser {
         return true
     }
 }
+
+expect fun createPlatformExternalBrowser(): ExternalBrowser

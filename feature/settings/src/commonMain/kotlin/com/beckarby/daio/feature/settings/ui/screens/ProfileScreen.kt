@@ -57,6 +57,7 @@ internal fun ProfileScreen(
     onBackClick: () -> Unit,
     onUpdateDraft: ((UserProfile) -> UserProfile) -> Unit,
     onVerifyEmailClick: () -> Unit,
+    onChangePasswordClick: () -> Unit,
     onSaveClick: () -> Unit,
     onLogoutClick: () -> Unit,
     onDeleteAccountConfirm: () -> Unit,
@@ -65,10 +66,6 @@ internal fun ProfileScreen(
     val filePicker = remember { createPlatformFilePicker() }
     val scope = rememberCoroutineScope()
     var showDeleteDialog by remember { mutableStateOf(false) }
-    var showPasswordDialog by remember { mutableStateOf(false) }
-    var newPassword by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
-    var passwordMessage by remember { mutableStateOf<String?>(null) }
 
     val strings = DaioTheme.strings
     Scaffold(
@@ -234,16 +231,16 @@ internal fun ProfileScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Cambiar Contraseña",
+                                text = strings.changePasswordTitle,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             )
                             Text(
-                                text = passwordMessage ?: "Actualiza tu contraseña de acceso",
+                                text = "Actualiza tu contraseña de acceso",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TextButton(onClick = { showPasswordDialog = true }) {
+                        TextButton(onClick = onChangePasswordClick) {
                             Text("Cambiar >")
                         }
                     }
@@ -287,44 +284,6 @@ internal fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) { Text("Cancelar") }
-            },
-        )
-    }
-
-    if (showPasswordDialog) {
-        AlertDialog(
-            onDismissRequest = { showPasswordDialog = false },
-            title = { Text("Cambiar Contraseña") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
-                    DaioTextField(
-                        value = newPassword,
-                        onValueChange = { newPassword = it },
-                        label = "Nueva contraseña",
-                    )
-                    DaioTextField(
-                        value = confirmPassword,
-                        onValueChange = { confirmPassword = it },
-                        label = "Confirmar contraseña",
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (newPassword.length >= 8 && newPassword == confirmPassword) {
-                            passwordMessage = "Contraseña actualizada recientemente"
-                            newPassword = ""
-                            confirmPassword = ""
-                            showPasswordDialog = false
-                        }
-                    },
-                ) {
-                    Text("Guardar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPasswordDialog = false }) { Text("Cancelar") }
             },
         )
     }

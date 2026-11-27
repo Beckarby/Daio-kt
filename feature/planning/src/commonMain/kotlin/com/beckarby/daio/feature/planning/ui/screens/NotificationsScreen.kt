@@ -12,17 +12,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import com.beckarby.daio.core.designsystem.components.DaioButton
-import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.components.DaioCard
 import com.beckarby.daio.core.designsystem.components.DaioCardVariant
 import com.beckarby.daio.core.designsystem.components.DaioEmptyState
@@ -30,30 +33,32 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
-import com.beckarby.daio.core.platform.NotificationPermissionStatus
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
+import com.beckarby.daio.feature.planning.domain.model.NotificationItem
+import com.beckarby.daio.feature.planning.domain.usecase.CalendarEngine
 import com.beckarby.daio.feature.planning.presentation.NotificationsUiState
 
 @Composable
 fun NotificationsScreen(
     state: NotificationsUiState,
     onBackClick: () -> Unit,
-    onRequestPermission: () -> Unit,
-    onScheduleTestReminder: () -> Unit,
-    onRegisterPushToken: () -> Unit,
     onMarkRead: (String) -> Unit,
     onMarkAllRead: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = DaioTheme.strings
+    var selectedNotification by remember { mutableStateOf<NotificationItem?>(null) }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = "Notificaciones",
+                title = strings.notificationsTitle,
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = strings.backLabel,
                 actions = {
                     if (state.unreadCount > 0) {
-                        TextButton(onClick = onMarkAllRead) { Text("Leer todo") }
+                        TextButton(onClick = onMarkAllRead) { Text(strings.readAllLabel) }
                     }
                 },
             )
@@ -65,76 +70,26 @@ fun NotificationsScreen(
                 .padding(innerPadding),
             color = MaterialTheme.colorScheme.background,
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(DaioSpacing.lg),
-                verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
-            ) {
-                item {
-                    DaioCard(variant = DaioCardVariant.Filled) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "Permisos y Push",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            )
-                            val permLevel = if (state.permissionStatus == NotificationPermissionStatus.Granted) {
-                                DaioStatusLevel.Success
-                            } else {
-                                DaioStatusLevel.Warning
-                            }
-                            DaioStatusBadge(permLevel, state.permissionStatus.name)
-                        }
-                        Spacer(Modifier.height(DaioSpacing.xs))
-                        val tokenText = state.googleIntegration.pushToken
-                            ?: "Token push aún no registrado"
-                        Text(
-                            text = "Token FCM/APNs: $tokenText",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(DaioSpacing.sm))
-                        Row(horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
-                            if (state.permissionStatus != NotificationPermissionStatus.Granted) {
-                                DaioButton(
-                                    text = "Activar permisos",
-                                    onClick = onRequestPermission,
-                                    variant = DaioButtonVariant.Primary,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            DaioButton(
-                                text = "Registrar token",
-                                onClick = onRegisterPushToken,
-                                variant = DaioButtonVariant.Secondary,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        Spacer(Modifier.height(DaioSpacing.xs))
-                        DaioButton(
-                            text = "Programar recordatorio local (sin conexión)",
-                            onClick = onScheduleTestReminder,
-                            variant = DaioButtonVariant.Primary,
-                        )
-                    }
-                }
-
-                if (state.notifications.isEmpty()) {
-                    item {
-                        DaioEmptyState(
-                            title = "Sin notificaciones",
-                            description = "Aquí aparecerán tus recordatorios locales y avisos de sincronización.",
-                        )
-                    }
-                } else {
+            if (state.notifications.isEmpty()) {
+                DaioEmptyState(
+                    title = strings.noNotificationsTitle,
+                    description = strings.noNotificationsDesc,
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(DaioSpacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
+                ) {
                     items(state.notifications, key = { it.id }) { item ->
+                        val dateLabel = formatNotificationDate(item.createdAtMillis)
                         DaioCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onMarkRead(item.id) },
+                                .clickable {
+                                    if (!item.isRead) onMarkRead(item.id)
+                                    selectedNotification = item
+                                },
                             variant = if (item.isRead) DaioCardVariant.Outlined else DaioCardVariant.Filled,
                         ) {
                             Row(
@@ -146,9 +101,11 @@ fun NotificationsScreen(
                                     level = if (item.isRead) DaioStatusLevel.Neutral else DaioStatusLevel.Info,
                                     label = item.kind.label,
                                 )
-                                if (!item.isRead) {
-                                    DaioStatusBadge(DaioStatusLevel.Success, "Nuevo")
-                                }
+                                Text(
+                                    text = dateLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             Spacer(Modifier.height(DaioSpacing.xs))
                             Text(
@@ -166,4 +123,45 @@ fun NotificationsScreen(
             }
         }
     }
+
+    val detail = selectedNotification
+    if (detail != null) {
+        AlertDialog(
+            onDismissRequest = { selectedNotification = null },
+            title = { Text(detail.title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.xs)) {
+                    DaioStatusBadge(DaioStatusLevel.Info, detail.kind.label)
+                    Text(
+                        text = "Fecha: ${formatNotificationDate(detail.createdAtMillis)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(DaioSpacing.xs))
+                    Text(detail.body, style = MaterialTheme.typography.bodyMedium)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedNotification = null }) {
+                    Text("Cerrar")
+                }
+            },
+        )
+    }
+}
+
+private fun formatNotificationDate(epochMillis: Long): String {
+    val epochDays = epochMillis.floorDiv(86_400_000L)
+    val (year, month, day) = CalendarEngine.fromEpochDays(epochDays)
+    val secondsOfDay = ((epochMillis % 86_400_000L) + 86_400_000L) % 86_400_000L / 1000L
+    val hour24 = (secondsOfDay / 3600L).toInt()
+    val minute = ((secondsOfDay % 3600L) / 60L).toInt()
+    val amPm = if (hour24 >= 12) "PM" else "AM"
+    val hour12 = when {
+        hour24 == 0 -> 12
+        hour24 > 12 -> hour24 - 12
+        else -> hour24
+    }
+    val dateIso = CalendarEngine.formatIso(year, month, day)
+    return "$dateIso · $hour12:${minute.toString().padStart(2, '0')} $amPm"
 }

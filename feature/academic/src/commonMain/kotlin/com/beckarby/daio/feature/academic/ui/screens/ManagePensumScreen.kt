@@ -275,7 +275,7 @@ internal fun ManagePensumScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("${course.code} · ${course.name}", style = MaterialTheme.typography.bodyMedium)
                                     Text(
-                                        text = "${course.credits} Cr. · ${course.status.label}",
+                                        text = "${course.credits} HC · ${course.status.label}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

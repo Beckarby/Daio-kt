@@ -18,7 +18,9 @@ enum class GradingScale(
 
 enum class ScheduleBlockType(val label: String) {
     Theory("Teoría"),
-    Practice("Práctica");
+    Practice("Práctica"),
+    Laboratory("Laboratorio"),
+    Workshop("Taller");
 
     companion object {
         fun fromStorage(value: String): ScheduleBlockType =

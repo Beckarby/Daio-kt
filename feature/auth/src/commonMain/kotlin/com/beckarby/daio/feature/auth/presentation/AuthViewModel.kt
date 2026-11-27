@@ -52,6 +52,15 @@ class AuthViewModel(
 
     // --- Login ---
 
+    fun continueOffline() {
+        viewModelScope.launch {
+            val result = repository.continueOffline()
+            if (result is AppResult.Success) {
+                _effects.emit(AuthEffect.Authenticated(result.value))
+            }
+        }
+    }
+
     fun onLoginEmailChange(value: String) {
         _loginState.update { it.copy(email = value, emailError = null, generalError = null) }
     }
@@ -73,7 +82,7 @@ class AuthViewModel(
             when (val result = loginUseCase(state.email, state.password, state.rememberSession)) {
                 is AppResult.Success -> {
                     _loginState.update { it.copy(isLoading = false) }
-                    _effects.emit(AuthEffect.Authenticated)
+                    _effects.emit(AuthEffect.Authenticated(result.value))
                 }
                 is AppResult.Failure -> {
                     val validation = result.error as? AppError.Validation
@@ -130,12 +139,12 @@ class AuthViewModel(
                 email = state.email,
                 password = state.password,
                 confirmPassword = state.confirmPassword,
-                acceptedTerms = state.acceptedTerms,
+                acceptedTerms = true,
             )
             when (result) {
                 is AppResult.Success -> {
                     _registerState.update { it.copy(isLoading = false) }
-                    _effects.emit(AuthEffect.Authenticated)
+                    _effects.emit(AuthEffect.Authenticated(result.value))
                 }
                 is AppResult.Failure -> {
                     val validation = result.error as? AppError.Validation

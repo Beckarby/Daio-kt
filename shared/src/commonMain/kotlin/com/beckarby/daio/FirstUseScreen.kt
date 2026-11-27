@@ -25,9 +25,11 @@ import com.beckarby.daio.core.designsystem.components.DaioButton
 import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.components.DaioCard
 import com.beckarby.daio.core.designsystem.components.DaioCardVariant
+import com.beckarby.daio.core.designsystem.components.DaioSelect
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.feature.academic.domain.model.GradingScale
 
 @Composable
 internal fun FirstUseScreen(
@@ -42,6 +44,7 @@ internal fun FirstUseScreen(
 ) {
     var programName by remember { mutableStateOf("") }
     var curriculumName by remember { mutableStateOf("") }
+    var gradingScale by remember { mutableStateOf(GradingScale.Scale20) }
     var periodName by remember { mutableStateOf("") }
     var totalWeeksText by remember { mutableStateOf("13") }
     var currentWeekText by remember { mutableStateOf("1") }
@@ -112,6 +115,13 @@ internal fun FirstUseScreen(
                         label = "Nombre del pensum",
                         placeholder = "Ej. Pensum 2024",
                         errorText = curriculumError,
+                    )
+                    Spacer(Modifier.height(DaioSpacing.md))
+                    DaioSelect(
+                        selectedLabel = gradingScale.displayName,
+                        options = GradingScale.entries.map { it to it.displayName },
+                        onOptionSelected = { gradingScale = it },
+                        label = "Sistema de calificación del pensum",
                     )
                 }
 

@@ -31,6 +31,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.core.designsystem.theme.DaioThemeId
 import com.beckarby.daio.feature.settings.ui.components.ThemePresetCard
 
@@ -78,14 +79,15 @@ internal fun ThemePresetsScreen(
 ) {
     var pendingSelection by remember(activeThemeId) { mutableStateOf(activeThemeId) }
     val activeSpec = PRESET_SPECS.firstOrNull { it.id == activeThemeId } ?: PRESET_SPECS.first()
+    val strings = DaioTheme.strings
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = "Temas Predefinidos",
+                title = strings.predefinedThemesTitle,
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = strings.backLabel,
             )
         },
     ) { innerPadding ->
@@ -185,7 +187,7 @@ internal fun ThemePresetsScreen(
                     Spacer(Modifier.height(DaioSpacing.xs))
                     Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
                         DaioButton(
-                            text = "Aplicar Tema Seleccionado",
+                            text = strings.applyThemeButton,
                             onClick = {
                                 onApplyTheme(pendingSelection)
                                 onBackClick()
@@ -193,7 +195,7 @@ internal fun ThemePresetsScreen(
                             variant = DaioButtonVariant.Primary,
                         )
                         DaioButton(
-                            text = "Restablecer por Defecto",
+                            text = strings.resetDefaultButton,
                             onClick = {
                                 pendingSelection = DaioThemeId.Monochrome
                                 onApplyTheme(DaioThemeId.Monochrome)

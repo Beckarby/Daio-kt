@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.core.designsystem.theme.DaioThemeId
 import com.beckarby.daio.core.designsystem.theme.DaioThemeMode
+import com.beckarby.daio.feature.auth.domain.model.AuthSession
 import com.beckarby.daio.feature.auth.domain.repository.AuthRepository
 import com.beckarby.daio.feature.auth.presentation.AuthEffect
 import com.beckarby.daio.feature.auth.presentation.AuthViewModel
@@ -35,7 +36,7 @@ enum class AuthDestination {
 @Composable
 fun AuthFlow(
     repository: AuthRepository,
-    onAuthenticated: () -> Unit,
+    onAuthenticated: (AuthSession) -> Unit,
     initialDestination: AuthDestination = AuthDestination.Welcome,
 ) {
     val viewModel: AuthViewModel = viewModel { AuthViewModel(repository) }
@@ -57,7 +58,7 @@ fun AuthFlow(
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                AuthEffect.Authenticated -> onAuthenticated()
+                is AuthEffect.Authenticated -> onAuthenticated(effect.session)
                 is AuthEffect.NavigateToLinkSent -> navigateTo(AuthDestination.LinkSent)
                 AuthEffect.PasswordResetSuccess -> {
                     backStack.clear()
@@ -76,6 +77,7 @@ fun AuthFlow(
         AuthDestination.Welcome -> WelcomeScreen(
             onCreateAccountClick = { navigateTo(AuthDestination.Register) },
             onLoginClick = { navigateTo(AuthDestination.Login) },
+            onContinueOfflineClick = viewModel::continueOffline,
         )
 
         AuthDestination.Login -> {

@@ -3,6 +3,7 @@ package com.beckarby.daio.feature.academic.domain.repository
 import com.beckarby.daio.core.common.AppResult
 import com.beckarby.daio.feature.academic.domain.model.CurriculumCourseStatus
 import com.beckarby.daio.feature.academic.domain.model.CurriculumOverview
+import com.beckarby.daio.feature.academic.domain.model.CurriculumSummary
 import com.beckarby.daio.feature.academic.domain.usecase.PensumSnapshot
 import kotlinx.coroutines.flow.Flow
 
@@ -22,7 +23,15 @@ data class SavePensumCourseInput(
 )
 
 interface PensumRepository {
-    fun observeCurriculum(userId: String): Flow<CurriculumOverview?>
+    fun observeCurricula(userId: String): Flow<List<CurriculumSummary>>
+
+    fun observeCurriculum(userId: String, curriculumId: String? = null): Flow<CurriculumOverview?>
+
+    suspend fun createCurriculum(
+        userId: String,
+        programName: String,
+        curriculumName: String,
+    ): AppResult<String>
 
     suspend fun addSemester(
         userId: String,

@@ -39,14 +39,16 @@ class CalendarViewModel(
     private val planningRepository: PlanningRepository,
     private val activePeriodStore: ActivePeriodStore,
     clock: DaioClock,
+    initialViewMode: CalendarViewMode = CalendarViewMode.Month,
 ) : ViewModel() {
 
-    private val initialTriple = CalendarEngine.fromEpochDays(clock.nowMillis().floorDiv(86_400_000L))
+    private val todayEpochDay = clock.nowMillis().floorDiv(86_400_000L)
+    private val initialTriple = CalendarEngine.fromEpochDays(todayEpochDay)
     private val currentYearMonth = MutableStateFlow(initialTriple.first to initialTriple.second)
     private val selectedDate = MutableStateFlow(
         CalendarEngine.formatIso(initialTriple.first, initialTriple.second, initialTriple.third),
     )
-    private val viewMode = MutableStateFlow(CalendarViewMode.Month)
+    private val viewMode = MutableStateFlow(initialViewMode)
 
     private val dataFlow = activePeriodStore.activePeriod.flatMapLatest { period ->
         if (period == null) {
@@ -70,6 +72,13 @@ class CalendarViewModel(
         selectedDate,
         viewMode,
     ) { bundle, (year, month), selectedIso, mode ->
+        val period = activePeriodStore.activePeriod.value
+        val currentWeek = (period?.currentWeek ?: 1).coerceAtLeast(1)
+        val totalWeeks = (period?.totalWeeks ?: 16).coerceAtLeast(1)
+        val weekStartMonday = todayEpochDay - (CalendarEngine.dayOfWeek(todayEpochDay) - 1)
+        val periodStartEpochDay = weekStartMonday - ((currentWeek - 1).toLong() * 7L)
+        val periodEndEpochDay = periodStartEpochDay + (totalWeeks.toLong() * 7L) - 1L
+
         val monthCells = CalendarEngine.buildMonthGrid(
             year = year,
             month = month,
@@ -77,6 +86,8 @@ class CalendarViewModel(
             tasks = bundle.tasks,
             scheduleSlots = bundle.slots,
             evaluations = bundle.evaluations,
+            periodStartEpochDay = periodStartEpochDay,
+            periodEndEpochDay = periodEndEpochDay,
         )
         val weekLabels = listOf("LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM")
         val weekCells = CalendarEngine.buildWeekDates(selectedIso).mapIndexed { index, (iso, day) ->
@@ -89,6 +100,8 @@ class CalendarViewModel(
             scheduleSlots = bundle.slots,
             evaluations = bundle.evaluations,
             subjects = bundle.subjects,
+            periodStartEpochDay = periodStartEpochDay,
+            periodEndEpochDay = periodEndEpochDay,
         ).map { it.toCardUi() }
 
         CalendarUiState(
@@ -115,11 +128,27 @@ class CalendarViewModel(
     }
 
     fun previousMonth() {
-        currentYearMonth.update { (y, m) -> if (m == 1) (y - 1) to 12 else y to (m - 1) }
+        if (viewMode.value == CalendarViewMode.Week) {
+            shiftSelectedWeek(-7L)
+        } else {
+            currentYearMonth.update { (y, m) -> if (m == 1) (y - 1) to 12 else y to (m - 1) }
+        }
     }
 
     fun nextMonth() {
-        currentYearMonth.update { (y, m) -> if (m == 12) (y + 1) to 1 else y to (m + 1) }
+        if (viewMode.value == CalendarViewMode.Week) {
+            shiftSelectedWeek(7L)
+        } else {
+            currentYearMonth.update { (y, m) -> if (m == 12) (y + 1) to 1 else y to (m + 1) }
+        }
+    }
+
+    private fun shiftSelectedWeek(deltaDays: Long) {
+        val currentEpoch = CalendarEngine.parseIsoToEpochDays(selectedDate.value) ?: todayEpochDay
+        val nextEpoch = currentEpoch + deltaDays
+        val (y, m, d) = CalendarEngine.fromEpochDays(nextEpoch)
+        selectedDate.value = CalendarEngine.formatIso(y, m, d)
+        currentYearMonth.value = y to m
     }
 
     private data class CalendarBundle(

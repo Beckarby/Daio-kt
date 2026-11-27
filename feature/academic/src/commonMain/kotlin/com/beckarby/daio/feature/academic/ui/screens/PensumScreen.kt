@@ -27,6 +27,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +43,7 @@ import com.beckarby.daio.core.designsystem.components.DaioEmptyState
 import com.beckarby.daio.core.designsystem.components.DaioFilterChip
 import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.components.DaioProgressBar
+import com.beckarby.daio.core.designsystem.components.DaioSelect
 import com.beckarby.daio.core.designsystem.components.DaioStatCard
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
@@ -46,6 +51,7 @@ import com.beckarby.daio.core.designsystem.components.DaioSwitch
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.feature.academic.domain.model.CurriculumCourseStatus
+import com.beckarby.daio.feature.academic.domain.model.GradingScale
 import com.beckarby.daio.feature.academic.presentation.ImportPensumDialogState
 import com.beckarby.daio.feature.academic.presentation.PensumFilter
 import com.beckarby.daio.feature.academic.presentation.PensumUiState
@@ -61,6 +67,8 @@ internal fun PensumScreen(
     shareDialog: SharePensumDialogState?,
     importDialog: ImportPensumDialogState?,
     onFilterSelected: (PensumFilter) -> Unit,
+    onSelectCurriculum: (String) -> Unit,
+    onCreateCurriculum: (programName: String, curriculumName: String) -> Unit,
     onToggleSemesterCollapsed: (String) -> Unit,
     onManagePensumClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -73,6 +81,10 @@ internal fun PensumScreen(
     modifier: Modifier = Modifier,
 ) {
     val overview = state.overview
+    var showNewPensumDialog by remember { mutableStateOf(false) }
+    var newProgramName by remember { mutableStateOf("") }
+    var newCurriculumName by remember { mutableStateOf("") }
+    var newGradingScale by remember { mutableStateOf(GradingScale.Scale20) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -97,11 +109,25 @@ internal fun PensumScreen(
                         DaioStatusBadge(DaioStatusLevel.Neutral, overview.curriculumName)
                     }
                 }
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showNewPensumDialog = true }) {
+                        Text("+ Nuevo")
+                    }
                     IconButton(onClick = onShareClick) {
                         Icon(DaioIcons.Share, contentDescription = "Compartir pensum")
                     }
                 }
+            }
+        }
+
+        if (state.curricula.size > 1 && overview != null) {
+            item {
+                DaioSelect(
+                    selectedLabel = "${overview.programName} (${overview.curriculumName})",
+                    options = state.curricula.map { it.id to "${it.programName} (${it.name})" },
+                    onOptionSelected = onSelectCurriculum,
+                    label = "Pensum activo",
+                )
             }
         }
 
@@ -130,19 +156,19 @@ internal fun PensumScreen(
                         horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                     ) {
                         DaioStatCard(
-                            label = "Créd. Aprobados",
+                            label = "HC Aprobados",
                             value = "${state.progress.approvedCredits}",
                             modifier = Modifier.weight(1f),
                             variant = DaioCardVariant.Outlined,
                         )
                         DaioStatCard(
-                            label = "Créd. En Curso",
+                            label = "HC En Curso",
                             value = "${state.progress.inProgressCredits}",
                             modifier = Modifier.weight(1f),
                             variant = DaioCardVariant.Outlined,
                         )
                         DaioStatCard(
-                            label = "Total Créd.",
+                            label = "Total HC",
                             value = "${state.progress.totalCredits}",
                             modifier = Modifier.weight(1f),
                             variant = DaioCardVariant.Outlined,
@@ -202,7 +228,7 @@ internal fun PensumScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             DaioStatusBadge(
                                 level = if (semester.isProjected) DaioStatusLevel.Neutral else DaioStatusLevel.Success,
-                                label = "$semCredits Créd.",
+                                label = "$semCredits HC",
                             )
                             Spacer(Modifier.width(DaioSpacing.xs))
                             Text(if (isCollapsed) "▸" else "▾")
@@ -251,7 +277,7 @@ internal fun PensumScreen(
                                             }
                                             val electiveTag = if (course.isElective) " · Electiva" else ""
                                             Text(
-                                                text = "$prels · ${course.credits} Cr.$electiveTag",
+                                                text = "$prels · ${course.credits} HC$electiveTag",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
@@ -299,7 +325,7 @@ internal fun PensumScreen(
                     verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                 ) {
                     Text(
-                        text = "Código de snapshot: ${shareDialog.shareCode}",
+                        text = "Código para compartir: ${shareDialog.shareCode}",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     )
                     Text(
@@ -316,7 +342,7 @@ internal fun PensumScreen(
                         value = shareDialog.encodedJson,
                         onValueChange = {},
                         readOnly = true,
-                        label = "Snapshot JSON (copia para compartir)",
+                        label = "JSON para compartir (cópialo y envíalo)",
                         singleLine = false,
                     )
                 }
@@ -373,6 +399,50 @@ internal fun PensumScreen(
             },
             dismissButton = {
                 TextButton(onClick = onDismissImport) { Text("Cancelar") }
+            },
+        )
+    }
+
+    if (showNewPensumDialog) {
+        AlertDialog(
+            onDismissRequest = { showNewPensumDialog = false },
+            title = { Text("Nuevo Pensum") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
+                    DaioTextField(
+                        value = newProgramName,
+                        onValueChange = { newProgramName = it },
+                        label = "Carrera o programa",
+                        placeholder = "Ej. Ingeniería en Computación",
+                    )
+                    DaioTextField(
+                        value = newCurriculumName,
+                        onValueChange = { newCurriculumName = it },
+                        label = "Nombre del pensum",
+                        placeholder = "Ej. Pensum 2026",
+                    )
+                    DaioSelect(
+                        selectedLabel = newGradingScale.displayName,
+                        options = GradingScale.entries.map { it to it.displayName },
+                        onOptionSelected = { newGradingScale = it },
+                        label = "Sistema de calificación",
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (newProgramName.isNotBlank() && newCurriculumName.isNotBlank()) {
+                            onCreateCurriculum(newProgramName, newCurriculumName)
+                            newProgramName = ""
+                            newCurriculumName = ""
+                            showNewPensumDialog = false
+                        }
+                    },
+                ) { Text("Crear") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewPensumDialog = false }) { Text("Cancelar") }
             },
         )
     }

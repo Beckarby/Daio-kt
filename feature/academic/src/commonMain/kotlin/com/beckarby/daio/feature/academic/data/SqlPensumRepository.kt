@@ -12,6 +12,7 @@ import com.beckarby.daio.feature.academic.domain.model.CurriculumCourse
 import com.beckarby.daio.feature.academic.domain.model.CurriculumCourseStatus
 import com.beckarby.daio.feature.academic.domain.model.CurriculumOverview
 import com.beckarby.daio.feature.academic.domain.model.CurriculumSemester
+import com.beckarby.daio.feature.academic.domain.model.CurriculumSummary
 import com.beckarby.daio.feature.academic.domain.model.Teacher
 import com.beckarby.daio.feature.academic.domain.repository.PensumRepository
 import com.beckarby.daio.feature.academic.domain.repository.SavePensumCourseInput
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SqlPensumRepository(
@@ -33,12 +35,24 @@ class SqlPensumRepository(
     private val syncEngine: SyncEngine? = null,
 ) : PensumRepository {
 
-    override fun observeCurriculum(userId: String): Flow<CurriculumOverview?> =
+    override fun observeCurricula(userId: String): Flow<List<CurriculumSummary>> =
+        database.curriculumQueries.selectActiveByUser(userId)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { rows ->
+                rows.map { CurriculumSummary(id = it.id, name = it.name, programName = it.program) }
+            }
+
+    override fun observeCurriculum(userId: String, curriculumId: String?): Flow<CurriculumOverview?> =
         database.curriculumQueries.selectActiveByUser(userId)
             .asFlow()
             .mapToList(Dispatchers.Default)
             .flatMapLatest { curricula ->
-                val active = curricula.firstOrNull()
+                val active = if (curriculumId != null) {
+                    curricula.firstOrNull { it.id == curriculumId } ?: curricula.firstOrNull()
+                } else {
+                    curricula.firstOrNull()
+                }
                 if (active == null) {
                     flowOf(null)
                 } else {
@@ -98,6 +112,41 @@ class SqlPensumRepository(
                     }
                 }
             }
+
+    override suspend fun createCurriculum(
+        userId: String,
+        programName: String,
+        curriculumName: String,
+    ): AppResult<String> {
+        val trimmedProgram = programName.trim()
+        val trimmedName = curriculumName.trim()
+        if (trimmedProgram.isBlank() || trimmedName.isBlank()) {
+            return AppResult.Failure(AppError.Validation(message = "Ingresa programa y nombre del pensum"))
+        }
+        val now = clock.nowMillis()
+        val id = idGenerator.nextId()
+        database.transaction {
+            database.curriculumQueries.upsertLocal(
+                id = id,
+                user_id = userId,
+                name = trimmedName,
+                program = trimmedProgram,
+                updated_at = now,
+            )
+            database.pensumQueries.upsertSemesterLocal(
+                id = idGenerator.nextId(),
+                user_id = userId,
+                curriculum_id = id,
+                name = "Semestre 1",
+                semester_number = 1L,
+                is_projected = 0L,
+                position = 0L,
+                updated_at = now,
+            )
+        }
+        syncEngine?.refreshPendingStatus(userId)
+        return AppResult.Success(id)
+    }
 
     override suspend fun addSemester(
         userId: String,

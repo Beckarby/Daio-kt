@@ -16,7 +16,7 @@ CREATE TABLE user_preferences (
     language_code              TEXT NOT NULL DEFAULT 'es',
     push_notifications_enabled INTEGER NOT NULL DEFAULT 1,
     reminder_alerts_enabled    INTEGER NOT NULL DEFAULT 1,
-    theme_id                   TEXT NOT NULL DEFAULT 'Green',
+    theme_id                   TEXT NOT NULL DEFAULT 'Monochrome',
     theme_mode                 TEXT NOT NULL DEFAULT 'Light',
     font_scale_preset          TEXT NOT NULL DEFAULT 'Normal',
     calendar_initial_view      TEXT NOT NULL DEFAULT 'Week',

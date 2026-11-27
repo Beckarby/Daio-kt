@@ -1,5 +1,6 @@
 package com.beckarby.daio.feature.planning.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,6 +38,7 @@ import com.beckarby.daio.feature.planning.presentation.ScheduleDayGroupUi
 internal fun ScheduleScreen(
     groups: List<ScheduleDayGroupUi>,
     onBackClick: () -> Unit,
+    onSubjectClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -82,6 +84,7 @@ internal fun ScheduleScreen(
                                     Surface(
                                         shape = MaterialTheme.shapes.medium,
                                         color = MaterialTheme.colorScheme.surfaceContainer,
+                                        modifier = Modifier.clickable { onSubjectClick(slot.subjectId) },
                                     ) {
                                         Row(
                                             modifier = Modifier

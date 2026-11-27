@@ -17,6 +17,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.beckarby.daio.core.designsystem.components.DaioButton
 import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
+import com.beckarby.daio.core.designsystem.components.DaioCard
+import com.beckarby.daio.core.designsystem.components.DaioCardVariant
 import com.beckarby.daio.core.designsystem.components.DaioEmptyState
 import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.components.DaioSegmentedControl
@@ -42,6 +45,8 @@ import com.beckarby.daio.feature.planning.ui.components.WeekStrip
 @Composable
 internal fun CalendarScreen(
     state: CalendarUiState,
+    googleConnected: Boolean,
+    onSyncGoogleClick: () -> Unit,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onViewModeSelected: (CalendarViewMode) -> Unit,
@@ -60,6 +65,52 @@ internal fun CalendarScreen(
             contentPadding = PaddingValues(DaioSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
         ) {
+            // Google Calendar Sync Card (matching 15_Calendario)
+            item {
+                DaioCard(variant = DaioCardVariant.Filled) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = DaioIcons.Refresh,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(DaioSpacing.sm))
+                            Column {
+                                Text(
+                                    text = if (googleConnected) {
+                                        "Sincronizado con Google Calendar"
+                                    } else {
+                                        "Google Calendar sin vincular"
+                                    },
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                )
+                                Text(
+                                    text = if (googleConnected) {
+                                        "Eventos listos para sincronizar"
+                                    } else {
+                                        "Conéctalo en Ajustes para sincronizar"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        TextButton(onClick = onSyncGoogleClick) {
+                            Text("Sincronizar")
+                        }
+                    }
+                }
+            }
+
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -73,6 +124,8 @@ internal fun CalendarScreen(
                         Text(
                             text = state.monthTitle,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.width(156.dp),
                         )
                         IconButton(onClick = onNextMonth) {
                             Text("›", style = MaterialTheme.typography.headlineSmall)

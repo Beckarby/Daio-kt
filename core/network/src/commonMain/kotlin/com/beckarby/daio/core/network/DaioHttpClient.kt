@@ -19,7 +19,7 @@ import kotlinx.serialization.json.Json
 expect fun createPlatformHttpClientEngine(): HttpClientEngine
 
 data class DaioNetworkConfig(
-    val baseUrl: String = "http://localhost:9080/api/v1",
+    val baseUrl: String = "http://localhost:9080/api/v1/",
 )
 
 class SessionExpiryBus {
@@ -47,7 +47,8 @@ fun createDaioHttpClient(
             )
         }
         defaultRequest {
-            url(config.baseUrl)
+            val normalizedBase = if (config.baseUrl.endsWith('/')) config.baseUrl else "${config.baseUrl}/"
+            url(normalizedBase)
         }
         HttpResponseValidator {
             validateResponse { response ->

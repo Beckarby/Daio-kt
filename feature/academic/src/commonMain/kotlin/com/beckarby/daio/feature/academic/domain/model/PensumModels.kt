@@ -33,6 +33,12 @@ data class CurriculumSemester(
     val courses: List<CurriculumCourse>,
 )
 
+data class CurriculumSummary(
+    val id: String,
+    val name: String,
+    val programName: String,
+)
+
 data class CurriculumOverview(
     val curriculumId: String,
     val curriculumName: String,

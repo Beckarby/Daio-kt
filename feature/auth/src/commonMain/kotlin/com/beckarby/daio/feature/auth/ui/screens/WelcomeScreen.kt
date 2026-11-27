@@ -33,6 +33,7 @@ import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 internal fun WelcomeScreen(
     onCreateAccountClick: () -> Unit,
     onLoginClick: () -> Unit,
+    onContinueOfflineClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -80,34 +81,17 @@ internal fun WelcomeScreen(
                         onClick = onLoginClick,
                         variant = DaioButtonVariant.Secondary,
                     )
-                    Spacer(Modifier.height(DaioSpacing.lg))
-
-                    val legalText = buildAnnotatedString {
-                        append("Al continuar aceptas los ")
-                        withStyle(
-                            SpanStyle(
-                                color = MaterialTheme.colorScheme.onBackground,
-                                textDecoration = TextDecoration.Underline,
-                            ),
-                        ) {
-                            append("Términos de uso")
-                        }
-                        append("\ny la ")
-                        withStyle(
-                            SpanStyle(
-                                color = MaterialTheme.colorScheme.onBackground,
-                                textDecoration = TextDecoration.Underline,
-                            ),
-                        ) {
-                            append("Política de privacidad")
-                        }
+                    Spacer(Modifier.height(DaioSpacing.sm))
+                    androidx.compose.material3.TextButton(
+                        onClick = onContinueOfflineClick,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "Continuar offline",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    Text(
-                        text = legalText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
                 }
             }
         }

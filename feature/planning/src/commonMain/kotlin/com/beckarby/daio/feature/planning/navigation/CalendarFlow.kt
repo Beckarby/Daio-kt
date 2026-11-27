@@ -11,6 +11,7 @@ import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.common.DaioClock
 import com.beckarby.daio.feature.planning.domain.repository.CalendarRepository
 import com.beckarby.daio.feature.planning.domain.repository.PlanningRepository
+import com.beckarby.daio.feature.planning.presentation.CalendarViewMode
 import com.beckarby.daio.feature.planning.presentation.CalendarViewModel
 import com.beckarby.daio.feature.planning.presentation.EventDetailViewModel
 import com.beckarby.daio.feature.planning.presentation.EventFormViewModel
@@ -34,6 +35,10 @@ fun CalendarFlow(
     planningRepository: PlanningRepository,
     activePeriodStore: ActivePeriodStore,
     clock: DaioClock,
+    googleConnected: Boolean = false,
+    initialWeekView: Boolean = false,
+    onSyncGoogleClick: () -> Unit = {},
+    onOpenSubjectDetail: (String) -> Unit = {},
     onSubScreenChanged: (Boolean) -> Unit = {},
 ) {
     val backStack = remember { mutableStateListOf<CalendarDestination>(CalendarDestination.Calendar) }
@@ -51,12 +56,22 @@ fun CalendarFlow(
 
     when (current) {
         CalendarDestination.Calendar -> {
-            val viewModel: CalendarViewModel = viewModel(key = "calendar-$userId") {
-                CalendarViewModel(userId, calendarRepository, planningRepository, activePeriodStore, clock)
+            val initialMode = if (initialWeekView) CalendarViewMode.Week else CalendarViewMode.Month
+            val viewModel: CalendarViewModel = viewModel(key = "calendar-$userId-$initialMode") {
+                CalendarViewModel(
+                    userId = userId,
+                    calendarRepository = calendarRepository,
+                    planningRepository = planningRepository,
+                    activePeriodStore = activePeriodStore,
+                    clock = clock,
+                    initialViewMode = initialMode,
+                )
             }
             val state by viewModel.uiState.collectAsState()
             CalendarScreen(
                 state = state,
+                googleConnected = googleConnected,
+                onSyncGoogleClick = onSyncGoogleClick,
                 onPreviousMonth = viewModel::previousMonth,
                 onNextMonth = viewModel::nextMonth,
                 onViewModeSelected = viewModel::onViewModeSelected,
@@ -77,6 +92,7 @@ fun CalendarFlow(
             ScheduleScreen(
                 groups = groups,
                 onBackClick = ::popBack,
+                onSubjectClick = onOpenSubjectDetail,
             )
         }
 

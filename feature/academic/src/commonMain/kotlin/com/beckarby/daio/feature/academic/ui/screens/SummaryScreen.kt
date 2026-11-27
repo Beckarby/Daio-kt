@@ -34,6 +34,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatCard
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.academic.presentation.SummaryUiState
 
 /**
@@ -46,6 +47,7 @@ internal fun SummaryScreen(
     onOpenStatisticsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = DaioTheme.strings
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -71,14 +73,14 @@ internal fun SummaryScreen(
                     horizontalArrangement = Arrangement.spacedBy(DaioSpacing.md),
                 ) {
                     DaioStatCard(
-                        label = "PROMEDIO ACTUAL",
+                        label = strings.currentAverageLabel,
                         value = state.currentAverageLabel,
                         unitSuffix = "/ 20",
                         progress = state.currentAverageProgress,
                         modifier = Modifier.weight(1f),
                     )
                     DaioStatCard(
-                        label = "ENTREGAS LISTAS",
+                        label = strings.tasksCompletedLabel,
                         value = "${state.completedTasks}",
                         unitSuffix = "/ ${state.totalTasks}",
                         progress = state.tasksProgress,
@@ -89,9 +91,9 @@ internal fun SummaryScreen(
 
             item {
                 DaioStatCard(
-                    label = "PROMEDIO GLOBAL",
+                    label = strings.globalAverageLabel,
                     value = state.globalAverageLabel,
-                    unitSuffix = "/ 20 acumulado",
+                    unitSuffix = strings.accumulatedSuffix,
                     progress = state.globalAverageProgress,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -101,13 +103,13 @@ internal fun SummaryScreen(
             item {
                 DaioCard(variant = DaioCardVariant.Filled) {
                     Text(
-                        text = "Calificaciones por Asignatura",
+                        text = strings.gradesBySubjectTitle,
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Spacer(Modifier.height(DaioSpacing.md))
                     if (state.subjectGrades.isEmpty()) {
                         Text(
-                            text = "Registra materias y evaluaciones para ver tu rendimiento.",
+                            text = strings.gradesEmptyHint,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -133,7 +135,7 @@ internal fun SummaryScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Entregas Pendientes",
+                        text = strings.pendingDeliverablesTitle,
                         style = MaterialTheme.typography.titleMedium,
                     )
                     DaioStatusBadge(
@@ -147,7 +149,7 @@ internal fun SummaryScreen(
                 item {
                     DaioCard(variant = DaioCardVariant.Filled) {
                         Text(
-                            text = "¡Al día! No tienes entregas pendientes.",
+                            text = strings.noPendingDeliverablesHint,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -195,7 +197,7 @@ internal fun SummaryScreen(
             if (state.upcomingEvents.isNotEmpty()) {
                 item {
                     Text(
-                        text = "Próximas Evaluaciones y Sesiones",
+                        text = strings.upcomingSessionsTitle,
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }
@@ -230,20 +232,20 @@ internal fun SummaryScreen(
             // Curricular Progress & CTA to Statistics
             item {
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text("Avance Curricular", style = MaterialTheme.typography.titleMedium)
+                    Text(strings.curricularProgressTitle, style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(DaioSpacing.sm))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(DaioSpacing.md),
                     ) {
                         DaioStatCard(
-                            label = "Créditos inscritos",
+                            label = strings.enrolledCreditsLabel,
                             value = "${state.activeCredits}",
                             modifier = Modifier.weight(1f),
                             variant = DaioCardVariant.Outlined,
                         )
                         DaioStatCard(
-                            label = "Materias activas",
+                            label = strings.activeSubjectsLabel,
                             value = "${state.activeSubjectsCount}",
                             modifier = Modifier.weight(1f),
                             variant = DaioCardVariant.Outlined,
@@ -251,7 +253,7 @@ internal fun SummaryScreen(
                     }
                     Spacer(Modifier.height(DaioSpacing.md))
                     DaioButton(
-                        text = "Consultar Historial Académico y Rendimiento",
+                        text = strings.viewHistoryAndStatsButton,
                         onClick = onOpenStatisticsClick,
                         variant = DaioButtonVariant.Primary,
                     )

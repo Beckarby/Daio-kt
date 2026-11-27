@@ -40,6 +40,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.planning.domain.model.SearchHitKind
 import com.beckarby.daio.feature.planning.presentation.SearchLabelsUiState
 
@@ -55,14 +56,15 @@ fun UnifiedSearchScreen(
     modifier: Modifier = Modifier,
 ) {
     var newLabelName by remember { mutableStateOf("") }
+    val strings = DaioTheme.strings
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = "Búsqueda y Etiquetas",
+                title = strings.unifiedSearchTitle,
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = strings.backLabel,
             )
         },
     ) { innerPadding ->
@@ -145,30 +147,26 @@ fun UnifiedSearchScreen(
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         )
                         Spacer(Modifier.height(DaioSpacing.sm))
-                        Row(
+                        DaioTextField(
+                            value = newLabelName,
+                            onValueChange = { newLabelName = it },
+                            placeholder = "Nueva etiqueta (ej. Parciales)",
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            DaioTextField(
-                                value = newLabelName,
-                                onValueChange = { newLabelName = it },
-                                placeholder = "Nueva etiqueta (ej. Parciales)",
-                                modifier = Modifier.weight(1f),
-                            )
-                            DaioButton(
-                                text = "Crear",
-                                onClick = {
-                                    if (newLabelName.isNotBlank()) {
-                                        onCreateLabel(newLabelName, "#059669")
-                                        newLabelName = ""
-                                    }
-                                },
-                                variant = DaioButtonVariant.Primary,
-                            )
-                        }
+                        )
+                        Spacer(Modifier.height(DaioSpacing.sm))
+                        DaioButton(
+                            text = "Crear etiqueta",
+                            onClick = {
+                                if (newLabelName.isNotBlank()) {
+                                    onCreateLabel(newLabelName, "#059669")
+                                    newLabelName = ""
+                                }
+                            },
+                            enabled = newLabelName.isNotBlank(),
+                            variant = DaioButtonVariant.Primary,
+                        )
                         if (state.labels.isNotEmpty()) {
-                            Spacer(Modifier.height(DaioSpacing.sm))
+                            Spacer(Modifier.height(DaioSpacing.md))
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
                                 verticalArrangement = Arrangement.spacedBy(DaioSpacing.xs),

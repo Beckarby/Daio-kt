@@ -163,53 +163,6 @@ internal fun RegisterScreen(
                     )
                 }
 
-                Spacer(Modifier.height(DaioSpacing.md))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    DaioCheckbox(
-                        checked = state.acceptedTerms,
-                        onCheckedChange = onTermsChange,
-                    )
-                    Spacer(Modifier.width(DaioSpacing.xs))
-                    val termsText = buildAnnotatedString {
-                        append("Acepto los ")
-                        withStyle(
-                            SpanStyle(
-                                fontWeight = FontWeight.SemiBold,
-                                textDecoration = TextDecoration.Underline,
-                            ),
-                        ) {
-                            append("Términos de uso")
-                        }
-                        append(" y la ")
-                        withStyle(
-                            SpanStyle(
-                                fontWeight = FontWeight.SemiBold,
-                                textDecoration = TextDecoration.Underline,
-                            ),
-                        ) {
-                            append("Política de privacidad")
-                        }
-                        append(".")
-                    }
-                    Text(
-                        text = termsText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                if (state.termsError != null) {
-                    Text(
-                        text = state.termsError,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = DaioSpacing.sm),
-                    )
-                }
-
                 Spacer(Modifier.height(DaioSpacing.xl))
 
                 DaioButton(

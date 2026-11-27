@@ -89,19 +89,20 @@ internal fun MainShell(
     calendarRepository: CalendarRepository,
     integrationsRepository: IntegrationsRepository,
     settingsRepository: SettingsRepository,
+    initialCalendarWeekView: Boolean,
     notifier: Notifier,
     clock: DaioClock,
     syncStatus: SyncStatus,
     onSyncNowClick: () -> Unit,
     onLogoutClick: () -> Unit,
     onAccountDeleted: () -> Unit,
-    onSimulate401Click: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var selectedTab by remember { mutableStateOf(MainTab.Summary) }
     var hideMainChrome by remember { mutableStateOf(false) }
     var overlay by remember { mutableStateOf(MainOverlay.None) }
     var settingsStartDestination by remember { mutableStateOf<SettingsDestination>(SettingsDestination.Home) }
+    var pendingSubjectDetailId by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val googleState by integrationsRepository.observeGoogleIntegration(userId).collectAsState(
         initial = com.beckarby.daio.feature.planning.domain.model.GoogleIntegrationState(),
@@ -132,14 +133,6 @@ internal fun MainShell(
         NotificationsScreen(
             state = notifState,
             onBackClick = { overlay = MainOverlay.None },
-            onRequestPermission = notifVm::requestNotificationPermission,
-            onScheduleTestReminder = {
-                notifVm.scheduleQuickOfflineReminder(
-                    title = "Recordatorio de estudio",
-                    body = "Repasar apuntes y entregas pendientes (modo sin conexión).",
-                )
-            },
-            onRegisterPushToken = { notifVm.registerPushToken("fcm-demo-$userId") },
             onMarkRead = notifVm::markRead,
             onMarkAllRead = notifVm::markAllRead,
             modifier = modifier,
@@ -251,6 +244,8 @@ internal fun MainShell(
                         documentRepository = documentRepository,
                         connectivityMonitor = connectivityMonitor,
                         activePeriodStore = activePeriodStore,
+                        openSubjectDetailId = pendingSubjectDetailId,
+                        onSubjectDetailConsumed = { pendingSubjectDetailId = null },
                         onSubScreenChanged = { hideMainChrome = it },
                     )
                 } else if (selectedTab == MainTab.Tasks) {
@@ -267,6 +262,13 @@ internal fun MainShell(
                         planningRepository = planningRepository,
                         activePeriodStore = activePeriodStore,
                         clock = clock,
+                        googleConnected = googleState.connected,
+                        initialWeekView = initialCalendarWeekView,
+                        onSyncGoogleClick = onSyncNowClick,
+                        onOpenSubjectDetail = { subjectId ->
+                            pendingSubjectDetailId = subjectId
+                            selectedTab = MainTab.Subjects
+                        },
                         onSubScreenChanged = { hideMainChrome = it },
                     )
                 } else {
@@ -286,7 +288,6 @@ internal fun MainShell(
                             }
                         },
                         onSyncNowClick = onSyncNowClick,
-                        onSimulate401Click = onSimulate401Click,
                         onLogoutClick = onLogoutClick,
                         onAccountDeleted = onAccountDeleted,
                         initialDestination = settingsStartDestination,

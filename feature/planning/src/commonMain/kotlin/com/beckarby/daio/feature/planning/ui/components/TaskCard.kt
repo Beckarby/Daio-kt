@@ -53,7 +53,7 @@ internal fun TaskCard(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             DaioCheckbox(
                 checked = item.isDone,
@@ -61,6 +61,20 @@ internal fun TaskCard(
             )
             Spacer(Modifier.width(DaioSpacing.xs))
             Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        textDecoration = if (item.isDone) TextDecoration.LineThrough else TextDecoration.None,
+                    ),
+                    color = if (item.isDone) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(DaioSpacing.xs))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                     verticalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
@@ -82,20 +96,6 @@ internal fun TaskCard(
                         )
                     }
                 }
-                Spacer(Modifier.height(DaioSpacing.xs))
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        textDecoration = if (item.isDone) TextDecoration.LineThrough else TextDecoration.None,
-                    ),
-                    color = if (item.isDone) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
             IconButton(
                 onClick = onEditClick,

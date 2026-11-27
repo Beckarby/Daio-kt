@@ -153,7 +153,7 @@ class SqlSettingsRepository(
         }
 
         val themeId = DaioThemeId.entries.firstOrNull { it.name == payload.preferences.themeId }
-            ?: DaioThemeId.Green
+            ?: DaioThemeId.Monochrome
         val themeMode = DaioThemeMode.entries.firstOrNull { it.name == payload.preferences.themeMode }
             ?: DaioThemeMode.Light
 
@@ -228,7 +228,7 @@ private fun User_preferences.toDomain(): UserPreferences = UserPreferences(
     language = AppLanguage.fromCode(language_code),
     pushNotificationsEnabled = push_notifications_enabled != 0L,
     reminderAlertsEnabled = reminder_alerts_enabled != 0L,
-    themeId = DaioThemeId.entries.firstOrNull { it.name == theme_id } ?: DaioThemeId.Green,
+    themeId = DaioThemeId.entries.firstOrNull { it.name == theme_id } ?: DaioThemeId.Monochrome,
     themeMode = DaioThemeMode.entries.firstOrNull { it.name == theme_mode } ?: DaioThemeMode.Light,
     fontScalePreset = FontScalePreset.fromStorage(font_scale_preset),
     calendarInitialView = CalendarInitialView.fromStorage(calendar_initial_view),

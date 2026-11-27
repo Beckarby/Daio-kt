@@ -49,6 +49,7 @@ import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.platform.PickedFile
+import com.beckarby.daio.core.platform.createPlatformExternalBrowser
 import com.beckarby.daio.core.platform.createPlatformFilePicker
 import com.beckarby.daio.feature.academic.domain.model.AcademicDocument
 import com.beckarby.daio.feature.academic.domain.model.DocumentCategory
@@ -87,6 +88,7 @@ internal fun DocumentsScreen(
     modifier: Modifier = Modifier,
 ) {
     val filePicker = remember { createPlatformFilePicker() }
+    val externalBrowser = remember { createPlatformExternalBrowser() }
     val scope = rememberCoroutineScope()
 
     Scaffold(
@@ -265,15 +267,28 @@ internal fun DocumentsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
                                 verticalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
                             ) {
-                                TextButton(onClick = { onOpenUploadDialog(DocumentSourceType.CameraScan) }) {
+                                TextButton(
+                                    onClick = {
+                                        scope.launch {
+                                            val picked = filePicker.pickFile()
+                                            if (picked != null) {
+                                                onLocalFilePicked(picked)
+                                            }
+                                        }
+                                    },
+                                ) {
                                     Icon(DaioIcons.Camera, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Cámara")
+                                    Text("Escanear / Imagen")
                                 }
-                                TextButton(onClick = { onOpenUploadDialog(DocumentSourceType.GoogleDrive) }) {
+                                TextButton(
+                                    onClick = {
+                                        externalBrowser.openUrl("https://drive.google.com")
+                                    },
+                                ) {
                                     Icon(DaioIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Drive")
+                                    Text("Abrir Google Drive")
                                 }
                                 TextButton(
                                     onClick = {
@@ -345,7 +360,16 @@ internal fun DocumentsScreen(
                     DaioTextField(
                         value = uploadDialog.unitLabel,
                         onValueChange = { v -> onUploadDialogUpdate { it.copy(unitLabel = v) } },
-                        label = "Unidad o etiqueta (opcional)",
+                        label = if (uploadDialog.category == DocumentCategory.Other) {
+                            "Especifica la categoría"
+                        } else {
+                            "Unidad o etiqueta (opcional)"
+                        },
+                        placeholder = if (uploadDialog.category == DocumentCategory.Other) {
+                            "Ej. Resumen, Libro, Diapositivas..."
+                        } else {
+                            "Ej. Unidad 1"
+                        },
                     )
                     if (uploadDialog.error != null) {
                         Text(

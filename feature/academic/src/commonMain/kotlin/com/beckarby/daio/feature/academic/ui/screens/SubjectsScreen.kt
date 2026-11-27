@@ -36,6 +36,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.academic.presentation.ImportPensumDialogState
 import com.beckarby.daio.feature.academic.presentation.PensumFilter
 import com.beckarby.daio.feature.academic.presentation.PensumUiState
@@ -61,6 +62,8 @@ internal fun SubjectsScreen(
     onEditSubjectClick: (String) -> Unit,
     onDeleteSubjectConfirm: (String) -> Unit,
     onPensumFilterSelected: (PensumFilter) -> Unit,
+    onSelectCurriculum: (String) -> Unit,
+    onCreateCurriculum: (String, String) -> Unit,
     onToggleSemesterCollapsed: (String) -> Unit,
     onManagePensumClick: () -> Unit,
     onOpenDocumentsClick: () -> Unit,
@@ -74,6 +77,7 @@ internal fun SubjectsScreen(
     modifier: Modifier = Modifier,
 ) {
     var pendingDelete by remember { mutableStateOf<SubjectItemUi?>(null) }
+    val strings = DaioTheme.strings
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -98,7 +102,7 @@ internal fun SubjectsScreen(
                     verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                 ) {
                     DaioSegmentedControl(
-                        options = listOf("Semestre actual", "Historial", "Pensum"),
+                        options = listOf(strings.currentSemesterTab, strings.historyTab, strings.pensumTab),
                         selectedIndex = state.selectedTabIndex,
                         onOptionSelected = onTabSelected,
                     )
@@ -114,6 +118,8 @@ internal fun SubjectsScreen(
                         shareDialog = shareDialog,
                         importDialog = importDialog,
                         onFilterSelected = onPensumFilterSelected,
+                        onSelectCurriculum = onSelectCurriculum,
+                        onCreateCurriculum = onCreateCurriculum,
                         onToggleSemesterCollapsed = onToggleSemesterCollapsed,
                         onManagePensumClick = onManagePensumClick,
                         onShareClick = onSharePensumClick,
@@ -197,7 +203,7 @@ internal fun SubjectsScreen(
                                 TextButton(onClick = onOpenDocumentsClick) {
                                     Icon(DaioIcons.Folder, contentDescription = null)
                                     Spacer(Modifier.padding(horizontal = DaioSpacing.xs))
-                                    Text("Documentos y apuntes")
+                                    Text(strings.documentsAndNotesLabel)
                                 }
                             }
                         }
