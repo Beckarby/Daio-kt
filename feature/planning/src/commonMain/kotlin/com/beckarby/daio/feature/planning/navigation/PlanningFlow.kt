@@ -1,5 +1,6 @@
 package com.beckarby.daio.feature.planning.navigation
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -9,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.beckarby.daio.core.common.ActivePeriodStore
+import com.beckarby.daio.core.designsystem.theme.daioSlideSpec
 import com.beckarby.daio.core.platform.FilePicker
 import com.beckarby.daio.core.platform.createPlatformFilePicker
 import com.beckarby.daio.feature.planning.domain.repository.PlanningRepository
@@ -51,7 +53,14 @@ fun PlanningFlow(
         }
     }
 
-    when (current) {
+    AnimatedContent(
+        targetState = current,
+        transitionSpec = {
+            daioSlideSpec(isForward = targetState !is PlanningDestination.List)
+        },
+        label = "PlanningFlowTransition",
+    ) { dest ->
+    when (dest) {
         PlanningDestination.List -> {
             val viewModel: TasksViewModel = viewModel(key = "tasks-$userId") {
                 TasksViewModel(userId, repository, activePeriodStore)
@@ -69,8 +78,8 @@ fun PlanningFlow(
         }
 
         is PlanningDestination.Detail -> {
-            val viewModel: TaskDetailViewModel = viewModel(key = "task-detail-${current.taskId}") {
-                TaskDetailViewModel(userId, current.taskId, repository)
+            val viewModel: TaskDetailViewModel = viewModel(key = "task-detail-${dest.taskId}") {
+                TaskDetailViewModel(userId, dest.taskId, repository)
             }
             val detail by viewModel.detailState.collectAsState()
             val gradeDialog by viewModel.gradeDialog.collectAsState()
@@ -88,7 +97,7 @@ fun PlanningFlow(
                 onMarkDeliveredClick = viewModel::markDelivered,
                 onOpenGradeDialogClick = viewModel::openGradeDialog,
                 onReopenPendingClick = viewModel::reopenPending,
-                onEditClick = { backStack.add(PlanningDestination.Form(current.taskId)) },
+                onEditClick = { backStack.add(PlanningDestination.Form(dest.taskId)) },
                 onDeleteConfirm = viewModel::deleteTask,
                 onGradeTextChange = viewModel::onGradeTextChange,
                 onGradeDismiss = viewModel::dismissGradeDialog,
@@ -97,8 +106,8 @@ fun PlanningFlow(
         }
 
         is PlanningDestination.Form -> {
-            val viewModel: TaskFormViewModel = viewModel(key = "task-form-${current.taskId ?: "new"}") {
-                TaskFormViewModel(userId, current.taskId, repository, activePeriodStore)
+            val viewModel: TaskFormViewModel = viewModel(key = "task-form-${dest.taskId ?: "new"}") {
+                TaskFormViewModel(userId, dest.taskId, repository, activePeriodStore)
             }
             val state by viewModel.state.collectAsState()
 
@@ -140,5 +149,6 @@ fun PlanningFlow(
                 onSaveClick = viewModel::save,
             )
         }
+    }
     }
 }

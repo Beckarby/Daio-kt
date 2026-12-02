@@ -48,6 +48,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.core.platform.PickedFile
 import com.beckarby.daio.core.platform.createPlatformExternalBrowser
 import com.beckarby.daio.core.platform.createPlatformFilePicker
@@ -90,14 +91,15 @@ internal fun DocumentsScreen(
     val filePicker = remember { createPlatformFilePicker() }
     val externalBrowser = remember { createPlatformExternalBrowser() }
     val scope = rememberCoroutineScope()
+    val strings = DaioTheme.strings
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = "Documentos",
+                title = strings.documentsTitle,
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = strings.backLabel,
             )
         },
         floatingActionButton = {
@@ -152,11 +154,11 @@ internal fun DocumentsScreen(
                             selectedLabel = state.selectedSubjectLabel,
                             options = state.subjectOptions.map { it.id to it.label },
                             onOptionSelected = onSubjectSelected,
-                            label = "Materia",
+                            label = strings.subjectLabel,
                         )
                         DaioStatusBadge(
                             level = DaioStatusLevel.Success,
-                            label = "${state.totalMatchingSubjectCount} archivos adjuntos",
+                            label = "${state.totalMatchingSubjectCount} ${strings.attachmentsSuffix}",
                         )
                     }
                 }
@@ -166,7 +168,7 @@ internal fun DocumentsScreen(
                     DaioTextField(
                         value = state.searchQuery,
                         onValueChange = onSearchQueryChange,
-                        placeholder = "Buscar documentos, guías o notas...",
+                        placeholder = strings.searchDocumentsPlaceholder,
                         leadingIcon = { Icon(DaioIcons.Search, contentDescription = null) },
                     )
                 }
@@ -254,11 +256,11 @@ internal fun DocumentsScreen(
                                 modifier = Modifier.size(28.dp),
                             )
                             Text(
-                                text = "Digitalizar Apuntes",
+                                text = strings.digitizeNotesTitle,
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             )
                             Text(
-                                text = "Escanear apuntes con la cámara o importar desde Google Drive",
+                                text = strings.digitizeNotesDesc,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -279,7 +281,7 @@ internal fun DocumentsScreen(
                                 ) {
                                     Icon(DaioIcons.Camera, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Escanear / Imagen")
+                                    Text(strings.scanOrImageLabel)
                                 }
                                 TextButton(
                                     onClick = {
@@ -288,7 +290,7 @@ internal fun DocumentsScreen(
                                 ) {
                                     Icon(DaioIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Abrir Google Drive")
+                                    Text(strings.openGoogleDriveLabel)
                                 }
                                 TextButton(
                                     onClick = {
@@ -302,7 +304,7 @@ internal fun DocumentsScreen(
                                 ) {
                                     Icon(DaioIcons.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Archivos locales")
+                                    Text(strings.localFilesLabel)
                                 }
                             }
                         }

@@ -154,7 +154,7 @@ internal fun SettingsScreen(
                             )
                         }
                         Text(
-                            text = "Perfil >",
+                            text = strings.profileLinkLabel,
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -184,8 +184,8 @@ internal fun SettingsScreen(
                     }
                     DaioProgressBar(
                         progress = syncProgress,
-                        label = "Estado por módulo",
-                        valueText = if (syncStatus == SyncStatus.Synced) "Al día" else "Pendiente",
+                        label = strings.moduleStatusLabel,
+                        valueText = if (syncStatus == SyncStatus.Synced) strings.upToDateLabel else strings.pendingLabel,
                     )
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioButton(
@@ -198,9 +198,9 @@ internal fun SettingsScreen(
                         checked = googleConnected,
                         onCheckedChange = onToggleGoogleCalendar,
                         label = if (googleConnected) {
-                            "Google Calendar conectado"
+                            strings.googleCalendarConnected
                         } else {
-                            "Conectar Google Calendar"
+                            strings.connectGoogleCalendar
                         },
                     )
                 }
@@ -312,9 +312,9 @@ internal fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Respaldar y Restaurar", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+                            Text(strings.backupAndRestoreTitle, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
                             Text(
-                                "Exportar o restaurar configuración y datos (JSON)",
+                                strings.backupAndRestoreDesc,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -369,7 +369,7 @@ internal fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                         ) {
                             DaioButton(
-                                text = "Descargar .json",
+                                text = strings.downloadJsonButton,
                                 onClick = {
                                     scope.launch {
                                         val savedPath = fileSaver.saveTextFile(
@@ -387,7 +387,7 @@ internal fun SettingsScreen(
                                 modifier = Modifier.weight(1f),
                             )
                             DaioButton(
-                                text = "Copiar todo",
+                                text = strings.copyAllButton,
                                 onClick = {
                                     clipboardManager.setText(AnnotatedString(backupDialog.jsonText))
                                     backupFeedback = "JSON copiado al portapapeles"

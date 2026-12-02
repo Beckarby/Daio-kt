@@ -1,5 +1,6 @@
 package com.beckarby.daio.feature.planning.navigation
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -9,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.common.DaioClock
+import com.beckarby.daio.core.designsystem.theme.daioSlideSpec
 import com.beckarby.daio.feature.planning.domain.repository.CalendarRepository
 import com.beckarby.daio.feature.planning.domain.repository.PlanningRepository
 import com.beckarby.daio.feature.planning.presentation.CalendarViewMode
@@ -54,7 +56,14 @@ fun CalendarFlow(
         }
     }
 
-    when (current) {
+    AnimatedContent(
+        targetState = current,
+        transitionSpec = {
+            daioSlideSpec(isForward = targetState !is CalendarDestination.Calendar)
+        },
+        label = "CalendarFlowTransition",
+    ) { dest ->
+    when (dest) {
         CalendarDestination.Calendar -> {
             val initialMode = if (initialWeekView) CalendarViewMode.Week else CalendarViewMode.Month
             val viewModel: CalendarViewModel = viewModel(key = "calendar-$userId-$initialMode") {
@@ -97,8 +106,8 @@ fun CalendarFlow(
         }
 
         is CalendarDestination.Detail -> {
-            val viewModel: EventDetailViewModel = viewModel(key = "event-detail-${current.eventId}") {
-                EventDetailViewModel(userId, current.eventId, calendarRepository)
+            val viewModel: EventDetailViewModel = viewModel(key = "event-detail-${dest.eventId}") {
+                EventDetailViewModel(userId, dest.eventId, calendarRepository)
             }
             val detail by viewModel.detailState.collectAsState()
             LaunchedEffect(viewModel) {
@@ -111,17 +120,17 @@ fun CalendarFlow(
                 onBackClick = ::popBack,
                 onToggleTopic = viewModel::toggleTopic,
                 onToggleReminder = viewModel::toggleReminder,
-                onEditClick = { backStack.add(CalendarDestination.Form(eventId = current.eventId)) },
+                onEditClick = { backStack.add(CalendarDestination.Form(eventId = dest.eventId)) },
                 onDeleteConfirm = viewModel::deleteEvent,
             )
         }
 
         is CalendarDestination.Form -> {
-            val viewModel: EventFormViewModel = viewModel(key = "event-form-${current.eventId ?: "new"}") {
+            val viewModel: EventFormViewModel = viewModel(key = "event-form-${dest.eventId ?: "new"}") {
                 EventFormViewModel(
                     userId = userId,
-                    editingEventId = current.eventId,
-                    initialDateIso = current.initialDateIso,
+                    editingEventId = dest.eventId,
+                    initialDateIso = dest.initialDateIso,
                     calendarRepository = calendarRepository,
                     planningRepository = planningRepository,
                     activePeriodStore = activePeriodStore,
@@ -159,5 +168,6 @@ fun CalendarFlow(
                 onSaveClick = viewModel::save,
             )
         }
+    }
     }
 }

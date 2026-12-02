@@ -151,12 +151,12 @@ internal fun SubjectsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = "Avance Académico",
+                                        text = strings.academicProgressTitle,
                                         style = MaterialTheme.typography.titleMedium,
                                     )
                                     DaioStatusBadge(
                                         level = DaioStatusLevel.Info,
-                                        label = periodName.ifBlank { "Período activo" },
+                                        label = periodName.ifBlank { strings.activePeriodFallback },
                                     )
                                 }
                                 Spacer(Modifier.height(DaioSpacing.md))
@@ -169,7 +169,7 @@ internal fun SubjectsScreen(
                                         variant = DaioCardVariant.Outlined,
                                     ) {
                                         Text(
-                                            text = "Créditos inscritos",
+                                            text = strings.enrolledCreditsLabel,
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -183,7 +183,7 @@ internal fun SubjectsScreen(
                                         variant = DaioCardVariant.Outlined,
                                     ) {
                                         Text(
-                                            text = "Materias activas",
+                                            text = strings.activeSubjectsLabel,
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -196,8 +196,8 @@ internal fun SubjectsScreen(
                                 Spacer(Modifier.height(DaioSpacing.md))
                                 DaioProgressBar(
                                     progress = if (state.subjects.isEmpty()) 0f else 1f,
-                                    label = "Carga del período",
-                                    valueText = "${state.subjects.size} asignaturas",
+                                    label = strings.periodLoadLabel,
+                                    valueText = "${state.subjects.size} ${strings.subjectsSuffix}",
                                 )
                                 Spacer(Modifier.height(DaioSpacing.sm))
                                 TextButton(onClick = onOpenDocumentsClick) {
@@ -212,7 +212,7 @@ internal fun SubjectsScreen(
                             DaioTextField(
                                 value = state.searchQuery,
                                 onValueChange = onSearchQueryChange,
-                                placeholder = "Buscar materia, código o docente...",
+                                placeholder = strings.searchSubjectsPlaceholder,
                                 leadingIcon = { Icon(DaioIcons.Search, contentDescription = null) },
                             )
                         }
@@ -220,7 +220,7 @@ internal fun SubjectsScreen(
                         if (state.subjects.isEmpty()) {
                             item {
                                 DaioEmptyState(
-                                    title = if (state.searchQuery.isBlank()) "Aún no tienes materias" else "Sin resultados",
+                                    title = if (state.searchQuery.isBlank()) strings.noSubjectsTitle else strings.noResultsTitle,
                                     description = if (state.searchQuery.isBlank()) {
                                         "Agrega tu primera materia con docente y horario."
                                     } else {

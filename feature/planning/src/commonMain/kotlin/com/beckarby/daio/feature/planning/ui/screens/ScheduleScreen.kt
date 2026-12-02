@@ -29,6 +29,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.planning.presentation.ScheduleDayGroupUi
 
 /**
@@ -41,13 +42,14 @@ internal fun ScheduleScreen(
     onSubjectClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = DaioTheme.strings
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = "Horario Semanal",
+                title = strings.weeklyScheduleTitle,
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = strings.backLabel,
                 centered = true,
             )
         },
@@ -61,8 +63,8 @@ internal fun ScheduleScreen(
             val nonEmpty = groups.filter { it.slots.isNotEmpty() }
             if (nonEmpty.isEmpty()) {
                 DaioEmptyState(
-                    title = "Sin horario configurado",
-                    description = "Agrega bloques de horario en tus materias para verlos aquí.",
+                    title = strings.noScheduleTitle,
+                    description = strings.noScheduleDesc,
                     icon = { Icon(DaioIcons.Clock, contentDescription = null) },
                 )
             } else {

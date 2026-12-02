@@ -1,5 +1,6 @@
 package com.beckarby.daio.feature.academic.navigation
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -10,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.beckarby.daio.core.common.ActivePeriodStore
+import com.beckarby.daio.core.designsystem.theme.daioSlideSpec
 import com.beckarby.daio.core.platform.ConnectivityMonitor
 import com.beckarby.daio.feature.academic.domain.repository.AcademicRepository
 import com.beckarby.daio.feature.academic.domain.repository.DocumentRepository
@@ -78,7 +80,14 @@ fun AcademicFlow(
         }
     }
 
-    when (current) {
+    AnimatedContent(
+        targetState = current,
+        transitionSpec = {
+            daioSlideSpec(isForward = targetState !is AcademicDestination.List)
+        },
+        label = "AcademicFlowTransition",
+    ) { dest ->
+    when (dest) {
         AcademicDestination.List -> {
             val viewModel: SubjectsViewModel = viewModel(key = "subjects-$userId") {
                 SubjectsViewModel(userId, repository, activePeriodStore)
@@ -133,14 +142,14 @@ fun AcademicFlow(
         }
 
         is AcademicDestination.Documents -> {
-            val viewModel: DocumentsViewModel = viewModel(key = "docs-$userId-${current.initialSubjectId ?: "all"}") {
+            val viewModel: DocumentsViewModel = viewModel(key = "docs-$userId-${dest.initialSubjectId ?: "all"}") {
                 DocumentsViewModel(
                     userId = userId,
                     documentRepository = documentRepository,
                     academicRepository = repository,
                     activePeriodStore = activePeriodStore,
                     connectivityMonitor = connectivityMonitor,
-                    initialSubjectId = current.initialSubjectId,
+                    initialSubjectId = dest.initialSubjectId,
                 )
             }
             val state by viewModel.uiState.collectAsState()
@@ -180,7 +189,7 @@ fun AcademicFlow(
                 )
             }
             val state by viewModel.uiState.collectAsState()
-            val document = state.documents.firstOrNull { it.id == current.documentId }
+            val document = state.documents.firstOrNull { it.id == dest.documentId }
             val subjectName = document?.subjectId?.let { sid ->
                 state.subjectOptions.firstOrNull { it.id == sid }?.label
             }
@@ -201,8 +210,8 @@ fun AcademicFlow(
         }
 
         is AcademicDestination.Detail -> {
-            val viewModel: SubjectDetailViewModel = viewModel(key = "detail-${current.subjectId}") {
-                SubjectDetailViewModel(userId, current.subjectId, repository, activePeriodStore)
+            val viewModel: SubjectDetailViewModel = viewModel(key = "detail-${dest.subjectId}") {
+                SubjectDetailViewModel(userId, dest.subjectId, repository, activePeriodStore)
             }
             val detail by viewModel.detailState.collectAsState()
             val dialog by viewModel.evaluationDialog.collectAsState()
@@ -210,8 +219,8 @@ fun AcademicFlow(
                 detail = detail,
                 evaluationDialog = dialog,
                 onBackClick = ::popBack,
-                onEditClick = { backStack.add(AcademicDestination.Form(current.subjectId)) },
-                onOpenDocumentsClick = { backStack.add(AcademicDestination.Documents(current.subjectId)) },
+                onEditClick = { backStack.add(AcademicDestination.Form(dest.subjectId)) },
+                onOpenDocumentsClick = { backStack.add(AcademicDestination.Documents(dest.subjectId)) },
                 onAddEvaluationClick = viewModel::openAddEvaluationDialog,
                 onEditEvaluationClick = viewModel::openEditEvaluationDialog,
                 onDeleteEvaluationClick = viewModel::deleteEvaluation,
@@ -222,9 +231,9 @@ fun AcademicFlow(
         }
 
         is AcademicDestination.Form -> {
-            val formKey = "form-${current.subjectId ?: "new-${current.nonce}"}"
+            val formKey = "form-${dest.subjectId ?: "new-${dest.nonce}"}"
             val viewModel: SubjectFormViewModel = viewModel(key = formKey) {
-                SubjectFormViewModel(userId, current.subjectId, repository, activePeriodStore)
+                SubjectFormViewModel(userId, dest.subjectId, repository, activePeriodStore)
             }
             val state by viewModel.state.collectAsState()
             LaunchedEffect(viewModel) {
@@ -256,5 +265,6 @@ fun AcademicFlow(
                 onSaveClick = viewModel::save,
             )
         }
+    }
     }
 }

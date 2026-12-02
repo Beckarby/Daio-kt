@@ -127,7 +127,7 @@ internal fun ThemePresetsScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = "CONFIGURACIÓN ACTUAL",
+                                    text = strings.currentConfigHeader,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
                                 )
@@ -142,7 +142,7 @@ internal fun ThemePresetsScreen(
                                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
                                 )
                             }
-                            DaioStatusBadge(DaioStatusLevel.Success, "En Uso")
+                            DaioStatusBadge(DaioStatusLevel.Success, strings.inUseBadge)
                         }
                     }
                 }
@@ -154,7 +154,7 @@ internal fun ThemePresetsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "PRESETS DISPONIBLES",
+                            text = strings.availablePresetsHeader,
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         )
                         Text(

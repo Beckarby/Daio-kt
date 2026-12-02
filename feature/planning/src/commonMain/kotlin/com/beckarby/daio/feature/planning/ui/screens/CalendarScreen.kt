@@ -33,6 +33,7 @@ import com.beckarby.daio.core.designsystem.components.DaioSegmentedControl
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.planning.presentation.CalendarUiState
 import com.beckarby.daio.feature.planning.presentation.CalendarViewMode
 import com.beckarby.daio.feature.planning.ui.components.AgendaItemCard
@@ -56,6 +57,7 @@ internal fun CalendarScreen(
     onEventClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = DaioTheme.strings
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -87,17 +89,17 @@ internal fun CalendarScreen(
                             Column {
                                 Text(
                                     text = if (googleConnected) {
-                                        "Sincronizado con Google Calendar"
+                                        strings.googleSyncedTitle
                                     } else {
-                                        "Google Calendar sin vincular"
+                                        strings.googleUnlinkedTitle
                                     },
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 )
                                 Text(
                                     text = if (googleConnected) {
-                                        "Eventos listos para sincronizar"
+                                        strings.googleSyncedSubtitle
                                     } else {
-                                        "Conéctalo en Ajustes para sincronizar"
+                                        strings.googleUnlinkedSubtitle
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -105,7 +107,7 @@ internal fun CalendarScreen(
                             }
                         }
                         TextButton(onClick = onSyncGoogleClick) {
-                            Text("Sincronizar")
+                            Text(strings.syncAction)
                         }
                     }
                 }
@@ -133,7 +135,7 @@ internal fun CalendarScreen(
                     }
 
                     DaioSegmentedControl(
-                        options = CalendarViewMode.entries.map { it.label },
+                        options = listOf(strings.monthModeLabel, strings.weekModeLabel),
                         selectedIndex = CalendarViewMode.entries.indexOf(state.viewMode),
                         onOptionSelected = { idx -> onViewModeSelected(CalendarViewMode.entries[idx]) },
                         modifier = Modifier.width(170.dp),
@@ -147,14 +149,14 @@ internal fun CalendarScreen(
                     horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                 ) {
                     DaioButton(
-                        text = "+ Crear Evento",
+                        text = strings.createEventButton,
                         onClick = onCreateEventClick,
                         variant = DaioButtonVariant.Primary,
                         fillMaxWidth = false,
                         modifier = Modifier.weight(1f),
                     )
                     DaioButton(
-                        text = "Horario",
+                        text = strings.scheduleButton,
                         onClick = onOpenScheduleClick,
                         variant = DaioButtonVariant.Secondary,
                         fillMaxWidth = false,

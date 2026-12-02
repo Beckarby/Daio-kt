@@ -34,6 +34,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.academic.presentation.StatisticsUiState
 
 /**
@@ -74,7 +75,7 @@ internal fun StatisticsScreen(
                 item {
                     DaioCard(variant = DaioCardVariant.Filled) {
                         Text(
-                            text = "PERÍODO LECTIVO ACTIVO",
+                            text = DaioTheme.strings.activeTermHeader,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -91,7 +92,7 @@ internal fun StatisticsScreen(
                         verticalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
                     ) {
                         DaioFilterChip(
-                            label = "Todos los períodos",
+                            label = DaioTheme.strings.allPeriodsLabel,
                             selected = state.selectedPeriodId == null,
                             onClick = { onPeriodSelected(null) },
                         )
@@ -109,7 +110,7 @@ internal fun StatisticsScreen(
                 item {
                     DaioCard(variant = DaioCardVariant.Filled) {
                         Text(
-                            text = "Promedio Acumulado Histórico",
+                            text = DaioTheme.strings.historicalAverageHeader,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )

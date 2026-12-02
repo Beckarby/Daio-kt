@@ -40,6 +40,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.academic.presentation.EvaluationDialogState
 import com.beckarby.daio.feature.academic.presentation.EvaluationItemUi
 import com.beckarby.daio.feature.academic.presentation.SubjectDetailUi
@@ -277,14 +278,14 @@ internal fun SubjectDetailScreen(
 
                         Spacer(Modifier.height(DaioSpacing.md))
                         DaioButton(
-                            text = "Agregar evaluación",
+                            text = DaioTheme.strings.addEvaluationButton,
                             onClick = onAddEvaluationClick,
                             variant = DaioButtonVariant.Secondary,
                         )
                     }
 
                     DaioButton(
-                        text = "Documentos y guías de la materia",
+                        text = DaioTheme.strings.subjectDocumentsButton,
                         onClick = onOpenDocumentsClick,
                         variant = DaioButtonVariant.Primary,
                     )
@@ -357,12 +358,12 @@ private fun EvaluationEditorDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text("Guardar")
+                Text(DaioTheme.strings.saveButton)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+                Text(DaioTheme.strings.cancelLabel)
             }
         },
     )

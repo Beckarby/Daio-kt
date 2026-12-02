@@ -1,5 +1,6 @@
 package com.beckarby.daio.feature.settings.navigation
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -9,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.beckarby.daio.core.common.ActivePeriodStore
+import com.beckarby.daio.core.designsystem.theme.daioSlideSpec
 import com.beckarby.daio.core.sync.SyncStatus
 import com.beckarby.daio.feature.settings.domain.repository.SettingsRepository
 import com.beckarby.daio.feature.settings.presentation.SettingsViewModel
@@ -51,7 +53,14 @@ fun SettingsFlow(
         onSubScreenChanged(destination != SettingsDestination.Home)
     }
 
-    when (destination) {
+    AnimatedContent(
+        targetState = destination,
+        transitionSpec = {
+            daioSlideSpec(isForward = targetState != SettingsDestination.Home)
+        },
+        label = "SettingsFlowTransition",
+    ) { dest ->
+    when (dest) {
         SettingsDestination.Home -> SettingsScreen(
             state = state,
             syncStatus = syncStatus,
@@ -105,5 +114,6 @@ fun SettingsFlow(
             onBackClick = { destination = SettingsDestination.Home },
             onApplyTheme = viewModel::setThemeId,
         )
+    }
     }
 }

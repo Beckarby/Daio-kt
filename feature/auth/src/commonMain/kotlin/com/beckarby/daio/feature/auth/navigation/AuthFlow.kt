@@ -1,5 +1,6 @@
 package com.beckarby.daio.feature.auth.navigation
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -10,6 +11,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.core.designsystem.theme.DaioThemeId
 import com.beckarby.daio.core.designsystem.theme.DaioThemeMode
+import com.beckarby.daio.core.designsystem.theme.daioSlideSpec
 import com.beckarby.daio.feature.auth.domain.model.AuthSession
 import com.beckarby.daio.feature.auth.domain.repository.AuthRepository
 import com.beckarby.daio.feature.auth.presentation.AuthEffect
@@ -73,7 +75,14 @@ fun AuthFlow(
         themeId = DaioThemeId.Monochrome,
         themeMode = DaioThemeMode.Light,
     ) {
-        when (current) {
+        AnimatedContent(
+            targetState = current,
+            transitionSpec = {
+                daioSlideSpec(isForward = targetState != AuthDestination.Welcome)
+            },
+            label = "AuthFlowTransition",
+        ) { screen ->
+            when (screen) {
         AuthDestination.Welcome -> WelcomeScreen(
             onCreateAccountClick = { navigateTo(AuthDestination.Register) },
             onLoginClick = { navigateTo(AuthDestination.Login) },
@@ -145,6 +154,7 @@ fun AuthFlow(
                 onSubmitClick = { viewModel.submitNewPassword() },
                 onCancelClick = ::popBack,
             )
+        }
         }
         }
     }

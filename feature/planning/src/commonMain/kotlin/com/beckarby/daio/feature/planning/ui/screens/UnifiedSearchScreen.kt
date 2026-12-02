@@ -83,7 +83,7 @@ fun UnifiedSearchScreen(
                     DaioTextField(
                         value = state.query,
                         onValueChange = onQueryChange,
-                        placeholder = "Buscar en materias, tareas, eventos y documentos...",
+                        placeholder = strings.searchUnifiedPlaceholder,
                         leadingIcon = { Icon(DaioIcons.Search, contentDescription = null) },
                     )
                 }
@@ -92,7 +92,7 @@ fun UnifiedSearchScreen(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(DaioSpacing.xs)) {
                         item {
                             DaioFilterChip(
-                                label = "Todo",
+                                label = strings.allFilterLabel,
                                 selected = state.selectedKind == null,
                                 onClick = { onKindSelected(null) },
                             )
@@ -143,19 +143,19 @@ fun UnifiedSearchScreen(
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioCard(variant = DaioCardVariant.Filled) {
                         Text(
-                            text = "Etiquetas",
+                            text = strings.labelsHeader,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         )
                         Spacer(Modifier.height(DaioSpacing.sm))
                         DaioTextField(
                             value = newLabelName,
                             onValueChange = { newLabelName = it },
-                            placeholder = "Nueva etiqueta (ej. Parciales)",
+                            placeholder = strings.newLabelPlaceholder,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(DaioSpacing.sm))
                         DaioButton(
-                            text = "Crear etiqueta",
+                            text = strings.createLabelButton,
                             onClick = {
                                 if (newLabelName.isNotBlank()) {
                                     onCreateLabel(newLabelName, "#059669")

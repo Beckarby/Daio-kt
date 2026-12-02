@@ -45,6 +45,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.planning.domain.model.TaskStatus
 import com.beckarby.daio.feature.planning.presentation.GradeDialogState
 import com.beckarby.daio.feature.planning.presentation.TaskDetailUi
@@ -230,26 +231,26 @@ internal fun TaskDetailScreen(
                     when (detail.status) {
                         TaskStatus.Draft, TaskStatus.Pending, TaskStatus.InProgress -> {
                             DaioButton(
-                                text = "Marcar Tarea como Entregada",
+                                text = DaioTheme.strings.markTaskDoneButton,
                                 onClick = onMarkDeliveredClick,
                                 variant = DaioButtonVariant.Primary,
                             )
                         }
                         TaskStatus.Delivered -> {
                             DaioButton(
-                                text = "Registrar Calificación",
+                                text = DaioTheme.strings.registerGradeButton,
                                 onClick = onOpenGradeDialogClick,
                                 variant = DaioButtonVariant.Primary,
                             )
                             DaioButton(
-                                text = "Volver a Pendiente",
+                                text = DaioTheme.strings.backToPendingButton,
                                 onClick = onReopenPendingClick,
                                 variant = DaioButtonVariant.Secondary,
                             )
                         }
                         TaskStatus.Graded -> {
                             DaioButton(
-                                text = "Reabrir como Pendiente",
+                                text = DaioTheme.strings.reopenPendingButton,
                                 onClick = onReopenPendingClick,
                                 variant = DaioButtonVariant.Secondary,
                             )
@@ -257,13 +258,13 @@ internal fun TaskDetailScreen(
                     }
 
                     DaioButton(
-                        text = "Editar Tarea",
+                        text = DaioTheme.strings.editTaskButton,
                         onClick = onEditClick,
                         variant = DaioButtonVariant.Secondary,
                     )
 
                     DaioButton(
-                        text = "Eliminar Tarea",
+                        text = DaioTheme.strings.deleteTaskButton,
                         onClick = { showDeleteConfirm = true },
                         variant = DaioButtonVariant.Destructive,
                     )
@@ -304,10 +305,10 @@ internal fun TaskDetailScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = onGradeConfirm) { Text("Guardar") }
+                TextButton(onClick = onGradeConfirm) { Text(DaioTheme.strings.saveButton) }
             },
             dismissButton = {
-                TextButton(onClick = onGradeDismiss) { Text("Cancelar") }
+                TextButton(onClick = onGradeDismiss) { Text(DaioTheme.strings.cancelLabel) }
             },
         )
     }

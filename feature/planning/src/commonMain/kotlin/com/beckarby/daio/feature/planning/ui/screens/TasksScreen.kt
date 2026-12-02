@@ -31,6 +31,7 @@ import com.beckarby.daio.core.designsystem.components.DaioEmptyState
 import com.beckarby.daio.core.designsystem.components.DaioFilterChip
 import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.planning.domain.model.TaskStatus
 import com.beckarby.daio.feature.planning.presentation.TaskFilter
 import com.beckarby.daio.feature.planning.presentation.TaskItemUi
@@ -72,13 +73,13 @@ internal fun TasksScreen(
                         variant = DaioCardVariant.Filled,
                     ) {
                         Text(
-                            text = "POR ENTREGAR",
+                            text = DaioTheme.strings.toDeliverHeader,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(DaioSpacing.xs))
                         Text(
-                            text = "${state.pendingCount} pendientes",
+                            text = "${state.pendingCount} ${DaioTheme.strings.pendingSuffix}",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         )
                     }
@@ -87,13 +88,13 @@ internal fun TasksScreen(
                         variant = DaioCardVariant.Filled,
                     ) {
                         Text(
-                            text = "TU RITMO SEMANAL",
+                            text = DaioTheme.strings.weeklyPaceHeader,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(DaioSpacing.xs))
                         Text(
-                            text = "${state.completionPercent}% completado",
+                            text = "${state.completionPercent}% ${DaioTheme.strings.completedSuffix}",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         )
                     }
@@ -119,8 +120,8 @@ internal fun TasksScreen(
             if (state.tasks.isEmpty()) {
                 item {
                     DaioEmptyState(
-                        title = "Sin tareas en esta vista",
-                        description = "Registra una nueva tarea para organizar tus entregas.",
+                        title = DaioTheme.strings.noTasksTitle,
+                        description = DaioTheme.strings.noTasksDesc,
                         icon = { Icon(DaioIcons.TaskCheck, contentDescription = null) },
                     )
                 }
@@ -139,7 +140,7 @@ internal fun TasksScreen(
             item {
                 Spacer(Modifier.height(DaioSpacing.xs))
                 DaioButton(
-                    text = "+ Registrar Tarea",
+                    text = DaioTheme.strings.registerTaskButton,
                     onClick = onAddTaskClick,
                     variant = DaioButtonVariant.Primary,
                 )
@@ -149,10 +150,10 @@ internal fun TasksScreen(
 
     pendingDelete?.let { target ->
         DaioDialog(
-            title = "Eliminar tarea",
-            message = "¿Seguro que deseas eliminar \"${target.title}\"?",
-            confirmLabel = "Eliminar",
-            dismissLabel = "Cancelar",
+            title = DaioTheme.strings.deleteTaskTitle,
+            message = "\"${target.title}\"?",
+            confirmLabel = DaioTheme.strings.deleteConfirmLabel,
+            dismissLabel = DaioTheme.strings.cancelLabel,
             isDestructive = true,
             onConfirm = {
                 onDeleteTaskConfirm(target.id)

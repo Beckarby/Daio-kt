@@ -40,6 +40,7 @@ import com.beckarby.daio.core.designsystem.components.DaioSwitch
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.academic.domain.model.GradingScale
 import com.beckarby.daio.feature.academic.domain.model.ScheduleBlockType
 import com.beckarby.daio.feature.academic.domain.model.Teacher
@@ -214,7 +215,7 @@ internal fun SubjectFormScreen(
                             )
                             if (state.scheduleBlocks.size > 1) {
                                 TextButton(onClick = { onRemoveScheduleBlock(index) }) {
-                                    Text("Quitar", color = MaterialTheme.colorScheme.error)
+                                    Text(DaioTheme.strings.removeLabel, color = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
@@ -274,7 +275,7 @@ internal fun SubjectFormScreen(
 
                     Spacer(Modifier.height(DaioSpacing.md))
                     DaioButton(
-                        text = "+ Agregar Bloque Horario Adicional",
+                        text = DaioTheme.strings.addScheduleBlockButton,
                         onClick = onAddScheduleBlock,
                         variant = DaioButtonVariant.Secondary,
                     )
@@ -313,7 +314,7 @@ internal fun SubjectFormScreen(
                     variant = DaioButtonVariant.Primary,
                 )
                 DaioButton(
-                    text = "Cancelar",
+                    text = DaioTheme.strings.cancelLabel,
                     onClick = onBackClick,
                     variant = DaioButtonVariant.Secondary,
                 )

@@ -34,6 +34,7 @@ import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.academic.presentation.EvaluationItemUi
 import com.beckarby.daio.feature.academic.presentation.ScheduleBlockUi
 import com.beckarby.daio.feature.academic.presentation.SubjectItemUi
@@ -136,7 +137,7 @@ internal fun SubjectCard(
                 )
                 Spacer(Modifier.width(DaioSpacing.xs))
                 Text(
-                    text = "Ver detalle",
+                    text = DaioTheme.strings.viewDetailsButton,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

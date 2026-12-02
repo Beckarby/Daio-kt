@@ -1,5 +1,8 @@
 package com.beckarby.daio
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -7,10 +10,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.beckarby.daio.core.common.ActivePeriod
 import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.common.SystemDaioClock
 import com.beckarby.daio.core.common.UuidIdGenerator
@@ -21,6 +27,7 @@ import com.beckarby.daio.core.designsystem.components.DaioSnackbarHost
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.core.designsystem.theme.DaioThemeId
 import com.beckarby.daio.core.designsystem.theme.DaioThemeMode
+import com.beckarby.daio.core.designsystem.theme.daioTabTransitionSpec
 import com.beckarby.daio.core.network.SessionExpiryBus
 import com.beckarby.daio.core.network.createDaioApiClient
 import com.beckarby.daio.core.platform.InMemoryNotifier
@@ -153,10 +160,24 @@ fun App() {
         .collectAsState(initial = UserPreferences())
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var periodLoaded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        val initialToken = secureStorage.getToken()
+        if (initialToken == "daio-offline-session") {
+            onboardingStore.loadActivePeriod(activeUserId)
+            if (activePeriodStore.activePeriod.value == null) {
+                authRepository.logout()
+            }
+        }
+    }
 
     LaunchedEffect(isAuthenticated) {
         if (isAuthenticated) {
             onboardingStore.loadActivePeriod(activeUserId)
+            periodLoaded = true
+        } else {
+            periodLoaded = false
         }
     }
 
@@ -176,76 +197,98 @@ fun App() {
             snackbarHost = { DaioSnackbarHost(snackbarHostState) },
         ) { innerPadding ->
             val currentPeriod = activePeriod
-            when {
-                !isAuthenticated -> AuthFlow(
-                    repository = authRepository,
-                    onAuthenticated = { session ->
-                        scope.launch {
-                            val current = settingsRepository.observeProfile(activeUserId).first()
-                            settingsRepository.saveProfile(
-                                userId = activeUserId,
-                                profile = current.copy(
-                                    fullName = session.fullName.ifBlank { current.fullName },
-                                    email = session.email.ifBlank { current.email },
-                                ),
-                            )
-                        }
-                    },
-                    initialDestination = AuthDestination.Welcome,
-                )
+            val rootState: RootScreenState = when {
+                !isAuthenticated -> RootScreenState.Auth
+                !periodLoaded -> RootScreenState.LoadingPeriod
+                currentPeriod == null -> RootScreenState.FirstUse
+                else -> RootScreenState.Main(currentPeriod)
+            }
+            AnimatedContent(
+                targetState = rootState,
+                transitionSpec = { daioTabTransitionSpec() },
+                contentKey = { it::class },
+                label = "rootScreen",
+            ) { state ->
+                when (state) {
+                    RootScreenState.Auth -> AuthFlow(
+                        repository = authRepository,
+                        onAuthenticated = { session ->
+                            scope.launch {
+                                val current = settingsRepository.observeProfile(activeUserId).first()
+                                settingsRepository.saveProfile(
+                                    userId = activeUserId,
+                                    profile = current.copy(
+                                        fullName = session.fullName.ifBlank { current.fullName },
+                                        email = session.email.ifBlank { current.email },
+                                    ),
+                                )
+                            }
+                        },
+                        initialDestination = AuthDestination.Welcome,
+                    )
 
-                currentPeriod == null -> FirstUseScreen(
-                    onComplete = { program, curriculum, period, totalWeeks, currentWeek ->
-                        onboardingStore.completeFirstUse(
-                            userId = activeUserId,
-                            programName = program,
-                            curriculumName = curriculum,
-                            periodName = period,
-                            totalWeeks = totalWeeks,
-                            currentWeek = currentWeek,
-                        )
-                        scope.launch {
-                            val current = settingsRepository.observeProfile(activeUserId).first()
-                            settingsRepository.saveProfile(
-                                userId = activeUserId,
-                                profile = current.copy(
-                                    programName = program,
-                                    currentSemesterLabel = period,
-                                ),
-                            )
-                        }
-                    },
-                    modifier = Modifier.padding(innerPadding),
-                )
+                    RootScreenState.LoadingPeriod -> Box(Modifier.fillMaxSize().padding(innerPadding))
 
-                else -> MainShell(
-                    userId = activeUserId,
-                    activePeriod = currentPeriod,
-                    activePeriodStore = activePeriodStore,
-                    academicRepository = academicRepository,
-                    summaryRepository = summaryRepository,
-                    pensumRepository = pensumRepository,
-                    documentRepository = documentRepository,
-                    connectivityMonitor = connectivityMonitor,
-                    planningRepository = planningRepository,
-                    calendarRepository = calendarRepository,
-                    integrationsRepository = integrationsRepository,
-                    settingsRepository = settingsRepository,
-                    initialCalendarWeekView = userPreferences.calendarInitialView.name == "Week",
-                    notifier = notifier,
-                    clock = clock,
-                    syncStatus = syncStatus,
-                    onSyncNowClick = { scope.launch { syncEngine.syncNow(activeUserId) } },
-                    onLogoutClick = { scope.launch { authRepository.logout() } },
-                    onAccountDeleted = {
-                        scope.launch {
-                            activePeriodStore.set(null)
-                            authRepository.logout()
-                        }
-                    },
-                    modifier = Modifier.padding(innerPadding),
-                )
+                    RootScreenState.FirstUse -> FirstUseScreen(
+                        onComplete = { program, curriculum, period, totalWeeks, currentWeek ->
+                            onboardingStore.completeFirstUse(
+                                userId = activeUserId,
+                                programName = program,
+                                curriculumName = curriculum,
+                                periodName = period,
+                                totalWeeks = totalWeeks,
+                                currentWeek = currentWeek,
+                            )
+                            scope.launch {
+                                val current = settingsRepository.observeProfile(activeUserId).first()
+                                settingsRepository.saveProfile(
+                                    userId = activeUserId,
+                                    profile = current.copy(
+                                        programName = program,
+                                        currentSemesterLabel = period,
+                                    ),
+                                )
+                            }
+                        },
+                        modifier = Modifier.padding(innerPadding),
+                    )
+
+                    is RootScreenState.Main -> MainShell(
+                        userId = activeUserId,
+                        activePeriod = state.period,
+                        activePeriodStore = activePeriodStore,
+                        academicRepository = academicRepository,
+                        summaryRepository = summaryRepository,
+                        pensumRepository = pensumRepository,
+                        documentRepository = documentRepository,
+                        connectivityMonitor = connectivityMonitor,
+                        planningRepository = planningRepository,
+                        calendarRepository = calendarRepository,
+                        integrationsRepository = integrationsRepository,
+                        settingsRepository = settingsRepository,
+                        initialCalendarWeekView = userPreferences.calendarInitialView.name == "Week",
+                        notifier = notifier,
+                        clock = clock,
+                        syncStatus = syncStatus,
+                        onSyncNowClick = { scope.launch { syncEngine.syncNow(activeUserId) } },
+                        onLogoutClick = { scope.launch { authRepository.logout() } },
+                        onAccountDeleted = {
+                            scope.launch {
+                                activePeriodStore.set(null)
+                                authRepository.logout()
+                            }
+                        },
+                        modifier = Modifier.padding(innerPadding),
+                    )
+                }
             }
         }
     }
+}
+
+private sealed interface RootScreenState {
+    data object Auth : RootScreenState
+    data object LoadingPeriod : RootScreenState
+    data object FirstUse : RootScreenState
+    data class Main(val period: ActivePeriod) : RootScreenState
 }

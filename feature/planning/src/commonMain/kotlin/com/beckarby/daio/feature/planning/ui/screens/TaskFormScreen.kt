@@ -47,6 +47,7 @@ import com.beckarby.daio.core.designsystem.components.DaioTimeField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.components.PriorityLevel
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.planning.domain.model.TaskModality
 import com.beckarby.daio.feature.planning.domain.model.TaskPriority
 import com.beckarby.daio.feature.planning.presentation.TaskFormUiState
@@ -304,7 +305,7 @@ internal fun TaskFormScreen(
                     ) {
                         Text("RÚBRICA (CRITERIOS)", style = MaterialTheme.typography.labelLarge)
                         TextButton(onClick = onAddCriterion) {
-                            Text("+ Agregar")
+                            Text(DaioTheme.strings.addShortButton)
                         }
                     }
                     if (state.criteriaError != null) {

@@ -50,6 +50,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioSwitch
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.academic.domain.model.CurriculumCourseStatus
 import com.beckarby.daio.feature.academic.domain.model.GradingScale
 import com.beckarby.daio.feature.academic.presentation.ImportPensumDialogState
@@ -81,6 +82,7 @@ internal fun PensumScreen(
     modifier: Modifier = Modifier,
 ) {
     val overview = state.overview
+    val strings = DaioTheme.strings
     var showNewPensumDialog by remember { mutableStateOf(false) }
     var newProgramName by remember { mutableStateOf("") }
     var newCurriculumName by remember { mutableStateOf("") }
@@ -102,7 +104,7 @@ internal fun PensumScreen(
                     horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                 ) {
                     Text(
-                        text = "Malla Curricular",
+                        text = strings.curriculumGridTitle,
                         style = MaterialTheme.typography.titleLarge,
                     )
                     if (overview != null) {
@@ -111,7 +113,7 @@ internal fun PensumScreen(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { showNewPensumDialog = true }) {
-                        Text("+ Nuevo")
+                        Text(strings.newShortButton)
                     }
                     IconButton(onClick = onShareClick) {
                         Icon(DaioIcons.Share, contentDescription = "Compartir pensum")
@@ -126,7 +128,7 @@ internal fun PensumScreen(
                     selectedLabel = "${overview.programName} (${overview.curriculumName})",
                     options = state.curricula.map { it.id to "${it.programName} (${it.name})" },
                     onOptionSelected = onSelectCurriculum,
-                    label = "Pensum activo",
+                    label = strings.activePensumLabel,
                 )
             }
         }
@@ -156,19 +158,19 @@ internal fun PensumScreen(
                         horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                     ) {
                         DaioStatCard(
-                            label = "HC Aprobados",
+                            label = strings.approvedHcLabel,
                             value = "${state.progress.approvedCredits}",
                             modifier = Modifier.weight(1f),
                             variant = DaioCardVariant.Outlined,
                         )
                         DaioStatCard(
-                            label = "HC En Curso",
+                            label = strings.inProgressHcLabel,
                             value = "${state.progress.inProgressCredits}",
                             modifier = Modifier.weight(1f),
                             variant = DaioCardVariant.Outlined,
                         )
                         DaioStatCard(
-                            label = "Total HC",
+                            label = strings.totalHcLabel,
                             value = "${state.progress.totalCredits}",
                             modifier = Modifier.weight(1f),
                             variant = DaioCardVariant.Outlined,
@@ -302,13 +304,13 @@ internal fun PensumScreen(
 
         item {
             DaioButton(
-                text = "Gestionar Malla",
+                text = strings.manageCurriculumButton,
                 onClick = onManagePensumClick,
                 variant = DaioButtonVariant.Primary,
             )
             Spacer(Modifier.height(DaioSpacing.sm))
             DaioButton(
-                text = "Importar Pensum",
+                text = strings.importPensumButton,
                 onClick = onImportClick,
                 variant = DaioButtonVariant.Secondary,
             )

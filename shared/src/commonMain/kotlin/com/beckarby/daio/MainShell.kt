@@ -1,5 +1,6 @@
 package com.beckarby.daio
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +35,8 @@ import com.beckarby.daio.core.designsystem.components.DaioBottomBar
 import com.beckarby.daio.core.designsystem.components.DaioBottomBarItem
 import com.beckarby.daio.core.designsystem.components.DaioButton
 import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
+import com.beckarby.daio.core.designsystem.theme.daioOverlayTransitionSpec
+import com.beckarby.daio.core.designsystem.theme.daioTabTransitionSpec
 import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
@@ -108,64 +111,69 @@ internal fun MainShell(
         initial = com.beckarby.daio.feature.planning.domain.model.GoogleIntegrationState(),
     )
 
-    if (overlay == MainOverlay.Search) {
-        val searchVm: SearchLabelsViewModel = viewModel(key = "search-$userId") {
-            SearchLabelsViewModel(userId, integrationsRepository)
-        }
-        val searchState by searchVm.uiState.collectAsState()
-        UnifiedSearchScreen(
-            state = searchState,
-            onBackClick = { overlay = MainOverlay.None },
-            onQueryChange = searchVm::onQueryChange,
-            onKindSelected = searchVm::selectKind,
-            onCreateLabel = searchVm::createLabel,
-            onDeleteLabel = searchVm::deleteLabel,
-            modifier = modifier,
-        )
-        return
-    }
+    AnimatedContent(
+        targetState = overlay,
+        transitionSpec = { daioOverlayTransitionSpec() },
+        label = "mainOverlay",
+    ) { activeOverlay ->
+        when (activeOverlay) {
+            MainOverlay.Search -> {
+                val searchVm: SearchLabelsViewModel = viewModel(key = "search-$userId") {
+                    SearchLabelsViewModel(userId, integrationsRepository)
+                }
+                val searchState by searchVm.uiState.collectAsState()
+                UnifiedSearchScreen(
+                    state = searchState,
+                    onBackClick = { overlay = MainOverlay.None },
+                    onQueryChange = searchVm::onQueryChange,
+                    onKindSelected = searchVm::selectKind,
+                    onCreateLabel = searchVm::createLabel,
+                    onDeleteLabel = searchVm::deleteLabel,
+                    modifier = modifier,
+                )
+            }
 
-    if (overlay == MainOverlay.Notifications) {
-        val notifVm: NotificationsViewModel = viewModel(key = "notif-$userId") {
-            NotificationsViewModel(userId, integrationsRepository, notifier, clock)
-        }
-        val notifState by notifVm.uiState.collectAsState()
-        NotificationsScreen(
-            state = notifState,
-            onBackClick = { overlay = MainOverlay.None },
-            onMarkRead = notifVm::markRead,
-            onMarkAllRead = notifVm::markAllRead,
-            modifier = modifier,
-        )
-        return
-    }
+            MainOverlay.Notifications -> {
+                val notifVm: NotificationsViewModel = viewModel(key = "notif-$userId") {
+                    NotificationsViewModel(userId, integrationsRepository, notifier, clock)
+                }
+                val notifState by notifVm.uiState.collectAsState()
+                NotificationsScreen(
+                    state = notifState,
+                    onBackClick = { overlay = MainOverlay.None },
+                    onMarkRead = notifVm::markRead,
+                    onMarkAllRead = notifVm::markAllRead,
+                    modifier = modifier,
+                )
+            }
 
-    val strings = DaioTheme.strings
-    val bottomItems = remember(strings) {
-        listOf(
-            DaioBottomBarItem(MainTab.Summary.id, strings.tabSummary) {
-                Icon(DaioIcons.SummaryGrid, contentDescription = null)
-            },
-            DaioBottomBarItem(MainTab.Subjects.id, strings.tabSubjects) {
-                Icon(DaioIcons.BookOpen, contentDescription = null)
-            },
-            DaioBottomBarItem(MainTab.Tasks.id, strings.tabTasks) {
-                Icon(DaioIcons.TaskCheck, contentDescription = null)
-            },
-            DaioBottomBarItem(MainTab.Calendar.id, strings.tabCalendar) {
-                Icon(DaioIcons.Calendar, contentDescription = null)
-            },
-            DaioBottomBarItem(MainTab.Settings.id, strings.tabSettings) {
-                Icon(DaioIcons.Settings, contentDescription = null)
-            },
-        )
-    }
+            MainOverlay.None -> {
+                val strings = DaioTheme.strings
+                val bottomItems = remember(strings) {
+                    listOf(
+                        DaioBottomBarItem(MainTab.Summary.id, strings.tabSummary) {
+                            Icon(DaioIcons.SummaryGrid, contentDescription = null)
+                        },
+                        DaioBottomBarItem(MainTab.Subjects.id, strings.tabSubjects) {
+                            Icon(DaioIcons.BookOpen, contentDescription = null)
+                        },
+                        DaioBottomBarItem(MainTab.Tasks.id, strings.tabTasks) {
+                            Icon(DaioIcons.TaskCheck, contentDescription = null)
+                        },
+                        DaioBottomBarItem(MainTab.Calendar.id, strings.tabCalendar) {
+                            Icon(DaioIcons.Calendar, contentDescription = null)
+                        },
+                        DaioBottomBarItem(MainTab.Settings.id, strings.tabSettings) {
+                            Icon(DaioIcons.Settings, contentDescription = null)
+                        },
+                    )
+                }
 
-    val isFlowTab = selectedTab == MainTab.Summary ||
-        selectedTab == MainTab.Subjects ||
-        selectedTab == MainTab.Tasks ||
-        selectedTab == MainTab.Calendar ||
-        selectedTab == MainTab.Settings
+                val isFlowTab = selectedTab == MainTab.Summary ||
+                    selectedTab == MainTab.Subjects ||
+                    selectedTab == MainTab.Tasks ||
+                    selectedTab == MainTab.Calendar ||
+                    selectedTab == MainTab.Settings
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -229,71 +237,80 @@ internal fun MainShell(
                     modifier = Modifier.padding(horizontal = DaioSpacing.lg, vertical = DaioSpacing.sm),
                 )
 
-                if (selectedTab == MainTab.Summary) {
-                    SummaryFlow(
-                        userId = userId,
-                        summaryRepository = summaryRepository,
-                        activePeriodStore = activePeriodStore,
-                        onSubScreenChanged = { hideMainChrome = it },
-                    )
-                } else if (selectedTab == MainTab.Subjects) {
-                    AcademicFlow(
-                        userId = userId,
-                        repository = academicRepository,
-                        pensumRepository = pensumRepository,
-                        documentRepository = documentRepository,
-                        connectivityMonitor = connectivityMonitor,
-                        activePeriodStore = activePeriodStore,
-                        openSubjectDetailId = pendingSubjectDetailId,
-                        onSubjectDetailConsumed = { pendingSubjectDetailId = null },
-                        onSubScreenChanged = { hideMainChrome = it },
-                    )
-                } else if (selectedTab == MainTab.Tasks) {
-                    PlanningFlow(
-                        userId = userId,
-                        repository = planningRepository,
-                        activePeriodStore = activePeriodStore,
-                        onSubScreenChanged = { hideMainChrome = it },
-                    )
-                } else if (selectedTab == MainTab.Calendar) {
-                    CalendarFlow(
-                        userId = userId,
-                        calendarRepository = calendarRepository,
-                        planningRepository = planningRepository,
-                        activePeriodStore = activePeriodStore,
-                        clock = clock,
-                        googleConnected = googleState.connected,
-                        initialWeekView = initialCalendarWeekView,
-                        onSyncGoogleClick = onSyncNowClick,
-                        onOpenSubjectDetail = { subjectId ->
-                            pendingSubjectDetailId = subjectId
-                            selectedTab = MainTab.Subjects
-                        },
-                        onSubScreenChanged = { hideMainChrome = it },
-                    )
-                } else {
-                    SettingsFlow(
-                        userId = userId,
-                        repository = settingsRepository,
-                        activePeriodStore = activePeriodStore,
-                        syncStatus = syncStatus,
-                        googleConnected = googleState.connected,
-                        onToggleGoogleCalendar = { connect ->
-                            scope.launch {
-                                if (connect) {
-                                    integrationsRepository.connectGoogleCalendar(userId, "oauth-local-demo")
-                                } else {
-                                    integrationsRepository.disconnectGoogleCalendar(userId)
+                AnimatedContent(
+                    targetState = selectedTab,
+                    transitionSpec = { daioTabTransitionSpec() },
+                    label = "mainTab",
+                ) { tab ->
+                    when (tab) {
+                        MainTab.Summary -> SummaryFlow(
+                            userId = userId,
+                            summaryRepository = summaryRepository,
+                            activePeriodStore = activePeriodStore,
+                            onSubScreenChanged = { hideMainChrome = it },
+                        )
+
+                        MainTab.Subjects -> AcademicFlow(
+                            userId = userId,
+                            repository = academicRepository,
+                            pensumRepository = pensumRepository,
+                            documentRepository = documentRepository,
+                            connectivityMonitor = connectivityMonitor,
+                            activePeriodStore = activePeriodStore,
+                            openSubjectDetailId = pendingSubjectDetailId,
+                            onSubjectDetailConsumed = { pendingSubjectDetailId = null },
+                            onSubScreenChanged = { hideMainChrome = it },
+                        )
+
+                        MainTab.Tasks -> PlanningFlow(
+                            userId = userId,
+                            repository = planningRepository,
+                            activePeriodStore = activePeriodStore,
+                            onSubScreenChanged = { hideMainChrome = it },
+                        )
+
+                        MainTab.Calendar -> CalendarFlow(
+                            userId = userId,
+                            calendarRepository = calendarRepository,
+                            planningRepository = planningRepository,
+                            activePeriodStore = activePeriodStore,
+                            clock = clock,
+                            googleConnected = googleState.connected,
+                            initialWeekView = initialCalendarWeekView,
+                            onSyncGoogleClick = onSyncNowClick,
+                            onOpenSubjectDetail = { subjectId ->
+                                pendingSubjectDetailId = subjectId
+                                selectedTab = MainTab.Subjects
+                            },
+                            onSubScreenChanged = { hideMainChrome = it },
+                        )
+
+                        MainTab.Settings -> SettingsFlow(
+                            userId = userId,
+                            repository = settingsRepository,
+                            activePeriodStore = activePeriodStore,
+                            syncStatus = syncStatus,
+                            googleConnected = googleState.connected,
+                            onToggleGoogleCalendar = { connect ->
+                                scope.launch {
+                                    if (connect) {
+                                        integrationsRepository.connectGoogleCalendar(userId, "oauth-local-demo")
+                                    } else {
+                                        integrationsRepository.disconnectGoogleCalendar(userId)
+                                    }
                                 }
-                            }
-                        },
-                        onSyncNowClick = onSyncNowClick,
-                        onLogoutClick = onLogoutClick,
-                        onAccountDeleted = onAccountDeleted,
-                        initialDestination = settingsStartDestination,
-                        onSubScreenChanged = { hideMainChrome = it },
-                    )
+                            },
+                            onSyncNowClick = onSyncNowClick,
+                            onLogoutClick = onLogoutClick,
+                            onAccountDeleted = onAccountDeleted,
+                            initialDestination = settingsStartDestination,
+                            onSubScreenChanged = { hideMainChrome = it },
+                        )
+                    }
                 }
+            }
+        }
+    }
             }
         }
     }

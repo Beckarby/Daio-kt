@@ -26,6 +26,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatCard
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.academic.presentation.PensumUiState
 
 @Composable
@@ -33,6 +34,7 @@ internal fun AcademicHistoryScreen(
     state: PensumUiState,
     modifier: Modifier = Modifier,
 ) {
+    val strings = DaioTheme.strings
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(DaioSpacing.lg),
@@ -44,12 +46,12 @@ internal fun AcademicHistoryScreen(
                 horizontalArrangement = Arrangement.spacedBy(DaioSpacing.md),
             ) {
                 DaioStatCard(
-                    label = "MATERIAS APROBADAS",
+                    label = strings.approvedSubjectsHeader,
                     value = "${state.approvedHistoryCourses.size}",
                     modifier = Modifier.weight(1f),
                 )
                 DaioStatCard(
-                    label = "CRÉDITOS CERTIFICADOS",
+                    label = strings.certifiedCreditsHeader,
                     value = "${state.progress.approvedCredits}",
                     modifier = Modifier.weight(1f),
                 )
@@ -59,8 +61,8 @@ internal fun AcademicHistoryScreen(
         if (state.approvedHistoryCourses.isEmpty()) {
             item {
                 DaioEmptyState(
-                    title = "Historial vacío",
-                    description = "Marca materias como aprobadas en tu Pensum para ver tu historial certificado.",
+                    title = strings.emptyHistoryTitle,
+                    description = strings.emptyHistoryDesc,
                     icon = { Icon(DaioIcons.BookOpen, contentDescription = null) },
                 )
             }
