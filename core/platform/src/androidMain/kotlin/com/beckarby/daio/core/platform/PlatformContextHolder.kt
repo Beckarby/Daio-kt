@@ -10,6 +10,8 @@ object PlatformContextHolder {
         appContext = context.applicationContext
     }
 
-    internal fun requireContext(): Context =
+    internal fun contextOrNull(): Context? = appContext
+
+    fun requireContext(): Context =
         checkNotNull(appContext) { "PlatformContextHolder.init(context) must be called before using platform services." }
 }

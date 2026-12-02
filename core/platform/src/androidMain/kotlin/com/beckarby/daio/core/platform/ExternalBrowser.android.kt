@@ -5,7 +5,7 @@ import android.net.Uri
 
 actual fun createPlatformExternalBrowser(): ExternalBrowser = object : ExternalBrowser {
     override fun openUrl(url: String): Boolean {
-        val ctx = PlatformContextHolder.appContext ?: return false
+        val ctx = PlatformContextHolder.contextOrNull() ?: return false
         return try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
