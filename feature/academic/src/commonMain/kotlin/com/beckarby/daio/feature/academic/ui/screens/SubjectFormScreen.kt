@@ -101,7 +101,7 @@ internal fun SubjectFormScreen(
                 title = if (state.isEditMode) "Editar Materia" else "Nueva Materia",
                 onBackClick = onBackClick,
                 backContentDescription = "Volver",
-                centered = true,
+                centered = false,
             )
         },
     ) { innerPadding ->

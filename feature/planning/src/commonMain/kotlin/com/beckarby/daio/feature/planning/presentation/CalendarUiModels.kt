@@ -29,6 +29,8 @@ data class AgendaCardUi(
     val priorityLevel: PriorityLevel? = null,
     val priorityLabel: String? = null,
     val clickableEventId: String? = null,
+    val clickableTaskId: String? = null,
+    val clickableSubjectId: String? = null,
 )
 
 @Immutable
@@ -82,7 +84,7 @@ data class EventFormUiState(
     val selectedEvaluationId: String? = null,
     val selectedEvaluationLabel: String = "Sin evaluación vinculada",
     val description: String = "",
-    val eventDate: String = "2026-11-23",
+    val eventDate: String = "",
     val startTime: String = "10:00 AM",
     val endTime: String = "12:00 PM",
     val isAllDay: Boolean = false,
@@ -125,6 +127,7 @@ internal fun CalendarAgendaItem.toCardUi(): AgendaCardUi = when (this) {
         locationOrStatusLabel = "",
         priorityLevel = task.priority.toDesignLevel(),
         priorityLabel = "Prioridad ${task.priority.label}",
+        clickableTaskId = task.id,
     )
 
     is CalendarAgendaItem.ClassItem -> AgendaCardUi(
@@ -134,6 +137,7 @@ internal fun CalendarAgendaItem.toCardUi(): AgendaCardUi = when (this) {
         title = slot.subjectName,
         timeLabel = "${slot.startTime} - ${slot.endTime}",
         locationOrStatusLabel = slot.classroom.ifBlank { "Sin aula" },
+        clickableSubjectId = slot.subjectId,
     )
 
     is CalendarAgendaItem.EvaluationItem -> AgendaCardUi(
@@ -143,6 +147,7 @@ internal fun CalendarAgendaItem.toCardUi(): AgendaCardUi = when (this) {
         title = evaluation.name,
         timeLabel = "Fecha programada",
         locationOrStatusLabel = "Sin evento vinculado",
+        clickableSubjectId = evaluation.subjectId,
     )
 }
 

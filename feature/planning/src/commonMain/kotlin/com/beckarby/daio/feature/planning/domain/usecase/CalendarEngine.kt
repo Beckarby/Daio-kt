@@ -1,5 +1,6 @@
 package com.beckarby.daio.feature.planning.domain.usecase
 
+import com.beckarby.daio.core.common.DaioClock
 import com.beckarby.daio.feature.planning.domain.model.CalendarAgendaItem
 import com.beckarby.daio.feature.planning.domain.model.CalendarEvent
 import com.beckarby.daio.feature.planning.domain.model.EvaluationOption
@@ -30,6 +31,12 @@ object CalendarEngine {
 
     fun formatMonthTitle(year: Int, month: Int): String =
         "${monthNames.getOrElse(month - 1) { "" }} $year"
+
+    fun todayIso(clock: DaioClock): String {
+        val todayEpochDay = clock.nowMillis().floorDiv(86_400_000L)
+        val (y, m, d) = fromEpochDays(todayEpochDay)
+        return formatIso(y, m, d)
+    }
 
     fun buildMonthGrid(
         year: Int,

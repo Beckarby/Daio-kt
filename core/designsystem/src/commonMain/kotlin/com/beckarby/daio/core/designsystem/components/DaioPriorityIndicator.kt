@@ -31,6 +31,7 @@ fun DaioPriorityIndicator(
     level: PriorityLevel,
     label: String,
     modifier: Modifier = Modifier,
+    showContainer: Boolean = true,
 ) {
     val dotColor = when (level) {
         PriorityLevel.Low -> DaioTheme.colors.priorityLow
@@ -40,10 +41,14 @@ fun DaioPriorityIndicator(
     }
 
     Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = DaioSpacing.sm, vertical = 4.dp),
+        modifier = if (showContainer) {
+            modifier
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .padding(horizontal = DaioSpacing.sm, vertical = 4.dp)
+        } else {
+            modifier
+        },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -57,6 +62,7 @@ fun DaioPriorityIndicator(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
         )
     }
 }

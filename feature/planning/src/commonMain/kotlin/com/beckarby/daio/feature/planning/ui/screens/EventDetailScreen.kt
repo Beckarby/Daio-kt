@@ -66,7 +66,7 @@ internal fun EventDetailScreen(
                 title = "Evento",
                 onBackClick = onBackClick,
                 backContentDescription = "Volver",
-                centered = true,
+                centered = false,
             )
         },
     ) { innerPadding ->

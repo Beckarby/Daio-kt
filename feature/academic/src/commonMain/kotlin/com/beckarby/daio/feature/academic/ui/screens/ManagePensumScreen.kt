@@ -86,7 +86,7 @@ internal fun ManagePensumScreen(
                 title = "Gestionar Malla",
                 onBackClick = onBackClick,
                 backContentDescription = "Volver",
-                centered = true,
+                centered = false,
             )
         },
     ) { innerPadding ->

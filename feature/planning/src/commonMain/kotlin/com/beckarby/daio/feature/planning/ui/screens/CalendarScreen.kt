@@ -55,6 +55,8 @@ internal fun CalendarScreen(
     onCreateEventClick: () -> Unit,
     onOpenScheduleClick: () -> Unit,
     onEventClick: (String) -> Unit,
+    onTaskClick: (String) -> Unit,
+    onSubjectClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = DaioTheme.strings
@@ -119,12 +121,14 @@ internal fun CalendarScreen(
             }
 
             item {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         IconButton(onClick = onPreviousMonth) {
                             Text("‹", style = MaterialTheme.typography.headlineSmall)
                         }
@@ -132,7 +136,8 @@ internal fun CalendarScreen(
                             text = state.monthTitle,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.width(156.dp),
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f),
                         )
                         IconButton(onClick = onNextMonth) {
                             Text("›", style = MaterialTheme.typography.headlineSmall)
@@ -143,7 +148,7 @@ internal fun CalendarScreen(
                         options = listOf(strings.monthModeLabel, strings.weekModeLabel),
                         selectedIndex = CalendarViewMode.entries.indexOf(state.viewMode),
                         onOptionSelected = { idx -> onViewModeSelected(CalendarViewMode.entries[idx]) },
-                        modifier = Modifier.width(170.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -212,10 +217,15 @@ internal fun CalendarScreen(
                 }
             } else {
                 items(state.agendaItems, key = { it.key }) { item ->
-                    val eventId = item.clickableEventId
+                    val onItemClick: (() -> Unit)? = when {
+                        item.clickableEventId != null -> { { onEventClick(item.clickableEventId) } }
+                        item.clickableTaskId != null -> { { onTaskClick(item.clickableTaskId) } }
+                        item.clickableSubjectId != null -> { { onSubjectClick(item.clickableSubjectId) } }
+                        else -> null
+                    }
                     AgendaItemCard(
                         item = item,
-                        onClick = eventId?.let { id -> { onEventClick(id) } },
+                        onClick = onItemClick,
                     )
                 }
             }

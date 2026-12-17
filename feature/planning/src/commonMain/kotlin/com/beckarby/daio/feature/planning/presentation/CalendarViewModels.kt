@@ -6,6 +6,7 @@ import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.common.AppError
 import com.beckarby.daio.core.common.AppResult
 import com.beckarby.daio.core.common.DaioClock
+import com.beckarby.daio.core.common.SystemDaioClock
 import com.beckarby.daio.feature.planning.domain.model.AttendanceModality
 import com.beckarby.daio.feature.planning.domain.model.CalendarEvent
 import com.beckarby.daio.feature.planning.domain.model.EvaluationOption
@@ -205,13 +206,14 @@ class EventFormViewModel(
     private val calendarRepository: CalendarRepository,
     private val planningRepository: PlanningRepository,
     private val activePeriodStore: ActivePeriodStore,
+    clock: DaioClock = SystemDaioClock(),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
         EventFormUiState(
             eventId = editingEventId,
             isEditMode = editingEventId != null,
-            eventDate = initialDateIso,
+            eventDate = initialDateIso.ifBlank { CalendarEngine.todayIso(clock) },
         ),
     )
     val state: StateFlow<EventFormUiState> = _state.asStateFlow()

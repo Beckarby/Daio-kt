@@ -90,6 +90,8 @@ fun SettingsFlow(
 
         SettingsDestination.Profile -> ProfileScreen(
             draft = profileDraft ?: state.profile,
+            syncStatus = syncStatus,
+            onSyncNowClick = onSyncNowClick,
             onBackClick = { destination = SettingsDestination.Home },
             onUpdateDraft = viewModel::updateProfileDraft,
             onVerifyEmailClick = viewModel::verifyEmail,

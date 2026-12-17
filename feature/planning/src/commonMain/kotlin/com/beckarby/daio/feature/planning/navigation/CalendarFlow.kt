@@ -27,7 +27,7 @@ sealed interface CalendarDestination {
     data object Calendar : CalendarDestination
     data object Schedule : CalendarDestination
     data class Detail(val eventId: String) : CalendarDestination
-    data class Form(val eventId: String? = null, val initialDateIso: String = "2026-11-23") : CalendarDestination
+    data class Form(val eventId: String? = null, val initialDateIso: String = "") : CalendarDestination
 }
 
 @Composable
@@ -40,6 +40,7 @@ fun CalendarFlow(
     googleConnected: Boolean = false,
     initialWeekView: Boolean = false,
     onSyncGoogleClick: () -> Unit = {},
+    onOpenTaskDetail: (String) -> Unit = {},
     onOpenSubjectDetail: (String) -> Unit = {},
     onSubScreenChanged: (Boolean) -> Unit = {},
 ) {
@@ -90,6 +91,8 @@ fun CalendarFlow(
                 },
                 onOpenScheduleClick = { backStack.add(CalendarDestination.Schedule) },
                 onEventClick = { eventId -> backStack.add(CalendarDestination.Detail(eventId)) },
+                onTaskClick = onOpenTaskDetail,
+                onSubjectClick = onOpenSubjectDetail,
             )
         }
 
@@ -134,6 +137,7 @@ fun CalendarFlow(
                     calendarRepository = calendarRepository,
                     planningRepository = planningRepository,
                     activePeriodStore = activePeriodStore,
+                    clock = clock,
                 )
             }
             val state by viewModel.state.collectAsState()

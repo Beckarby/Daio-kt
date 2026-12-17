@@ -58,7 +58,7 @@ internal fun FirstUseScreen(
         topBar = {
             DaioTopBar(
                 title = "Primer uso",
-                centered = true,
+                centered = false,
             )
         },
     ) { innerPadding ->

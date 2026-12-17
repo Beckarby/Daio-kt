@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.common.AppError
 import com.beckarby.daio.core.common.AppResult
+import com.beckarby.daio.core.common.DaioClock
+import com.beckarby.daio.core.common.SystemDaioClock
 import com.beckarby.daio.feature.planning.domain.model.Task
 import com.beckarby.daio.feature.planning.domain.model.TaskModality
 import com.beckarby.daio.feature.planning.domain.model.TaskPriority
@@ -13,6 +15,7 @@ import com.beckarby.daio.feature.planning.domain.repository.PlanningRepository
 import com.beckarby.daio.feature.planning.domain.repository.SaveTaskInput
 import com.beckarby.daio.feature.planning.domain.repository.TaskAttachmentInput
 import com.beckarby.daio.feature.planning.domain.repository.TaskCriterionInput
+import com.beckarby.daio.feature.planning.domain.usecase.CalendarEngine
 import com.beckarby.daio.feature.planning.domain.usecase.TaskStateMachine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -159,12 +162,14 @@ class TaskFormViewModel(
     private val editingTaskId: String?,
     private val repository: PlanningRepository,
     private val activePeriodStore: ActivePeriodStore,
+    clock: DaioClock = SystemDaioClock(),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
         TaskFormUiState(
             taskId = editingTaskId,
             isEditMode = editingTaskId != null,
+            dueDate = CalendarEngine.todayIso(clock),
         ),
     )
     val state: StateFlow<TaskFormUiState> = _state.asStateFlow()

@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.beckarby.daio.core.common.ActivePeriodStore
+import com.beckarby.daio.core.common.DaioClock
+import com.beckarby.daio.core.common.SystemDaioClock
 import com.beckarby.daio.core.designsystem.theme.daioSlideSpec
 import com.beckarby.daio.core.platform.FilePicker
 import com.beckarby.daio.core.platform.createPlatformFilePicker
@@ -36,12 +38,24 @@ fun PlanningFlow(
     userId: String,
     repository: PlanningRepository,
     activePeriodStore: ActivePeriodStore,
+    clock: DaioClock = SystemDaioClock(),
+    openTaskDetailId: String? = null,
+    onTaskDetailConsumed: () -> Unit = {},
     filePicker: FilePicker = remember { createPlatformFilePicker() },
     onSubScreenChanged: (Boolean) -> Unit = {},
 ) {
     val backStack = remember { mutableStateListOf<PlanningDestination>(PlanningDestination.List) }
     val current = backStack.lastOrNull() ?: PlanningDestination.List
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(openTaskDetailId) {
+        if (openTaskDetailId != null) {
+            backStack.clear()
+            backStack.add(PlanningDestination.List)
+            backStack.add(PlanningDestination.Detail(openTaskDetailId))
+            onTaskDetailConsumed()
+        }
+    }
 
     LaunchedEffect(current) {
         onSubScreenChanged(current != PlanningDestination.List)
@@ -107,7 +121,7 @@ fun PlanningFlow(
 
         is PlanningDestination.Form -> {
             val viewModel: TaskFormViewModel = viewModel(key = "task-form-${dest.taskId ?: "new"}") {
-                TaskFormViewModel(userId, dest.taskId, repository, activePeriodStore)
+                TaskFormViewModel(userId, dest.taskId, repository, activePeriodStore, clock)
             }
             val state by viewModel.state.collectAsState()
 

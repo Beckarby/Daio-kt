@@ -114,6 +114,7 @@ internal fun MainShell(
     var overlay by remember { mutableStateOf(MainOverlay.None) }
     var settingsStartDestination by remember { mutableStateOf<SettingsDestination>(SettingsDestination.Home) }
     var pendingSubjectDetailId by remember { mutableStateOf<String?>(null) }
+    var pendingTaskDetailId by remember { mutableStateOf<String?>(null) }
     var showGoogleConnectDialog by remember { mutableStateOf(false) }
     var googleAuthInput by remember { mutableStateOf("") }
     var googleConnectError by remember { mutableStateOf<String?>(null) }
@@ -201,7 +202,7 @@ internal fun MainShell(
                 }
                 DaioTopBar(
                     title = tabTitle,
-                    centered = true,
+                    centered = false,
                     actions = {
                         IconButton(onClick = { overlay = MainOverlay.Search }) {
                             Icon(DaioIcons.Search, contentDescription = "Búsqueda unificada")
@@ -245,14 +246,6 @@ internal fun MainShell(
             color = MaterialTheme.colorScheme.background,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                if (syncStatus != SyncStatus.Synced) {
-                    SyncStatusBanner(
-                        status = syncStatus,
-                        onSyncNowClick = onSyncNowClick,
-                        modifier = Modifier.padding(horizontal = DaioSpacing.lg, vertical = DaioSpacing.xs),
-                    )
-                }
-
                 AnimatedContent(
                     targetState = selectedTab,
                     transitionSpec = { daioTabTransitionSpec() },
@@ -282,6 +275,9 @@ internal fun MainShell(
                             userId = userId,
                             repository = planningRepository,
                             activePeriodStore = activePeriodStore,
+                            clock = clock,
+                            openTaskDetailId = pendingTaskDetailId,
+                            onTaskDetailConsumed = { pendingTaskDetailId = null },
                             onSubScreenChanged = { hideMainChrome = it },
                         )
 
@@ -294,6 +290,10 @@ internal fun MainShell(
                             googleConnected = googleState.connected,
                             initialWeekView = initialCalendarWeekView,
                             onSyncGoogleClick = onSyncNowClick,
+                            onOpenTaskDetail = { taskId ->
+                                pendingTaskDetailId = taskId
+                                selectedTab = MainTab.Tasks
+                            },
                             onOpenSubjectDetail = { subjectId ->
                                 pendingSubjectDetailId = subjectId
                                 selectedTab = MainTab.Subjects
@@ -433,42 +433,6 @@ internal fun MainShell(
                     Text(DaioTheme.strings.cancelLabel)
                 }
             },
-        )
-    }
-}
-
-@Composable
-private fun SyncStatusBanner(
-    status: SyncStatus,
-    onSyncNowClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val strings = DaioTheme.strings
-    when (status) {
-        SyncStatus.Synced -> Unit
-        SyncStatus.Syncing -> DaioBanner(
-            message = strings.syncSyncing,
-            variant = DaioBannerVariant.Info,
-            modifier = modifier,
-        )
-        is SyncStatus.Pending -> DaioBanner(
-            message = "${strings.syncAction}: ${status.count}",
-            variant = DaioBannerVariant.Warning,
-            actionLabel = strings.syncAction,
-            onActionClick = onSyncNowClick,
-            modifier = modifier,
-        )
-        SyncStatus.Offline -> DaioBanner(
-            message = strings.syncOffline,
-            variant = DaioBannerVariant.Warning,
-            modifier = modifier,
-        )
-        is SyncStatus.Error -> DaioBanner(
-            message = status.message,
-            variant = DaioBannerVariant.Error,
-            actionLabel = strings.syncRetry,
-            onActionClick = onSyncNowClick,
-            modifier = modifier,
         )
     }
 }

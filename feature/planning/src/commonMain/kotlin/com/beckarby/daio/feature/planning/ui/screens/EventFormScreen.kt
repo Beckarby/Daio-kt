@@ -89,7 +89,7 @@ internal fun EventFormScreen(
                 title = if (state.isEditMode) "Editar Evento" else "Nuevo Evento",
                 onBackClick = onBackClick,
                 backContentDescription = "Volver",
-                centered = true,
+                centered = false,
             )
         },
     ) { innerPadding ->

@@ -40,10 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 
 @Composable
@@ -157,7 +159,7 @@ fun DaioSegmentedControl(
     ) {
         Row(
             modifier = Modifier.padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             options.forEachIndexed { index, label ->
                 val selected = index == selectedIndex
@@ -176,22 +178,31 @@ fun DaioSegmentedControl(
                     shadowElevation = if (selected) 1.dp else 0.dp,
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = DaioSpacing.sm, vertical = DaioSpacing.xs),
+                        modifier = Modifier.padding(horizontal = DaioSpacing.xs, vertical = DaioSpacing.xs),
                         contentAlignment = Alignment.Center,
                     ) {
+                        val baseStyle = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        )
+                        var adjustedStyle by remember(label, baseStyle.fontSize) { mutableStateOf<TextStyle?>(null) }
+                        val activeStyle = adjustedStyle ?: baseStyle
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            ),
+                            style = activeStyle,
                             color = if (selected) {
                                 MaterialTheme.colorScheme.onSurface
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            onTextLayout = { result ->
+                                if (result.hasVisualOverflow && activeStyle.fontSize > 9.sp) {
+                                    adjustedStyle = activeStyle.copy(fontSize = (activeStyle.fontSize.value - 1f).sp)
+                                }
+                            },
                         )
                     }
                 }

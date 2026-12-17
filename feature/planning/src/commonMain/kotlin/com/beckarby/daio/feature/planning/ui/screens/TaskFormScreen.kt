@@ -90,7 +90,7 @@ internal fun TaskFormScreen(
                 title = if (state.isEditMode) "Editar Tarea" else "Nueva Tarea",
                 onBackClick = onBackClick,
                 backContentDescription = "Volver",
-                centered = true,
+                centered = false,
             )
         },
     ) { innerPadding ->
@@ -285,11 +285,15 @@ internal fun TaskFormScreen(
                                 },
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = DaioSpacing.sm),
+                                    modifier = Modifier.padding(horizontal = DaioSpacing.xs),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center,
                                 ) {
-                                    DaioPriorityIndicator(level = level, label = prio.label)
+                                    DaioPriorityIndicator(
+                                        level = level,
+                                        label = prio.label,
+                                        showContainer = false,
+                                    )
                                 }
                             }
                         }

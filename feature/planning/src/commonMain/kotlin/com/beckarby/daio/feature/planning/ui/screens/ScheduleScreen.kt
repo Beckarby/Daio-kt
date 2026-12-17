@@ -50,7 +50,7 @@ internal fun ScheduleScreen(
                 title = strings.weeklyScheduleTitle,
                 onBackClick = onBackClick,
                 backContentDescription = strings.backLabel,
-                centered = true,
+                centered = false,
             )
         },
     ) { innerPadding ->

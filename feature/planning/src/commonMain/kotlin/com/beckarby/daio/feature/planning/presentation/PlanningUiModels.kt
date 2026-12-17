@@ -81,7 +81,7 @@ data class TaskFormUiState(
     val description: String = "",
     val modality: TaskModality = TaskModality.Individual,
     val teamSize: Int = 3,
-    val dueDate: String = "2026-11-30",
+    val dueDate: String = "",
     val dueTime: String = "11:59 PM",
     val weightText: String = "20",
     val priority: TaskPriority = TaskPriority.Medium,

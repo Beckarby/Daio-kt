@@ -57,7 +57,7 @@ internal fun StatisticsScreen(
                 title = "Estadísticas",
                 onBackClick = onBackClick,
                 backContentDescription = "Volver",
-                centered = true,
+                centered = false,
             )
         },
     ) { innerPadding ->

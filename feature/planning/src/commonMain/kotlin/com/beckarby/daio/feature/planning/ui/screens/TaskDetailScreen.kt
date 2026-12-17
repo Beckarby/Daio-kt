@@ -78,7 +78,7 @@ internal fun TaskDetailScreen(
                 title = "Detalle de Tarea",
                 onBackClick = onBackClick,
                 backContentDescription = "Volver",
-                centered = true,
+                centered = false,
             )
         },
     ) { innerPadding ->

@@ -38,6 +38,7 @@ import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.components.DaioCard
 import com.beckarby.daio.core.designsystem.components.DaioCardVariant
 import com.beckarby.daio.core.designsystem.components.DaioIcons
+import com.beckarby.daio.core.designsystem.components.DaioProgressBar
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTextField
@@ -45,7 +46,9 @@ import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.core.platform.createPlatformFilePicker
+import com.beckarby.daio.core.sync.SyncStatus
 import com.beckarby.daio.feature.settings.domain.model.UserProfile
+import com.beckarby.daio.feature.settings.presentation.summaryLabel
 import kotlinx.coroutines.launch
 
 /**
@@ -54,6 +57,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ProfileScreen(
     draft: UserProfile,
+    syncStatus: SyncStatus,
+    onSyncNowClick: () -> Unit,
     onBackClick: () -> Unit,
     onUpdateDraft: ((UserProfile) -> UserProfile) -> Unit,
     onVerifyEmailClick: () -> Unit,
@@ -244,6 +249,37 @@ internal fun ProfileScreen(
                             Text("Cambiar >")
                         }
                     }
+                }
+
+                DaioCard(variant = DaioCardVariant.Filled) {
+                    Text(
+                        text = strings.cloudSyncTitle.uppercase(),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = syncStatus.summaryLabel(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(DaioSpacing.sm))
+                    val syncProgress = when (syncStatus) {
+                        SyncStatus.Synced -> 1f
+                        SyncStatus.Syncing -> 0.7f
+                        is SyncStatus.Pending -> 0.5f
+                        else -> 0.25f
+                    }
+                    DaioProgressBar(
+                        progress = syncProgress,
+                        label = strings.moduleStatusLabel,
+                        valueText = if (syncStatus == SyncStatus.Synced) strings.upToDateLabel else strings.pendingLabel,
+                    )
+                    Spacer(Modifier.height(DaioSpacing.sm))
+                    DaioButton(
+                        text = strings.syncNowButton,
+                        onClick = onSyncNowClick,
+                        variant = DaioButtonVariant.Primary,
+                    )
                 }
 
                 DaioButton(
