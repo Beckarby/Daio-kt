@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -239,15 +240,18 @@ internal fun MainShell(
         Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
             color = MaterialTheme.colorScheme.background,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                SyncStatusBanner(
-                    status = syncStatus,
-                    onSyncNowClick = onSyncNowClick,
-                    modifier = Modifier.padding(horizontal = DaioSpacing.lg, vertical = DaioSpacing.sm),
-                )
+                if (syncStatus != SyncStatus.Synced) {
+                    SyncStatusBanner(
+                        status = syncStatus,
+                        onSyncNowClick = onSyncNowClick,
+                        modifier = Modifier.padding(horizontal = DaioSpacing.lg, vertical = DaioSpacing.xs),
+                    )
+                }
 
                 AnimatedContent(
                     targetState = selectedTab,

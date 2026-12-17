@@ -64,7 +64,12 @@ internal fun CalendarScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(DaioSpacing.lg),
+            contentPadding = PaddingValues(
+                start = DaioSpacing.lg,
+                end = DaioSpacing.lg,
+                top = DaioSpacing.sm,
+                bottom = DaioSpacing.lg,
+            ),
             verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
         ) {
             // Google Calendar Sync Card (matching 15_Calendario)
