@@ -15,6 +15,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.beckarby.daio.core.common.ActivePeriod
@@ -61,6 +64,19 @@ import kotlinx.coroutines.launch
 @Composable
 @Preview
 fun App() {
+    val database by produceState<com.beckarby.daio.core.database.DaioDatabase?>(null) {
+        value = withContext(Dispatchers.Default) { createDaioDatabase(DatabaseDriverFactory().createDriver()) }
+    }
+    val db = database
+    if (db == null) {
+        Box(Modifier.fillMaxSize())
+    } else {
+        AppContent(db)
+    }
+}
+
+@Composable
+private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
     var activeUserId by remember { mutableStateOf("local-user") }
     val secureStorage = remember { createPersistentSecureStorage() }
     val sessionExpiryBus = remember { SessionExpiryBus() }
@@ -71,7 +87,6 @@ fun App() {
     val clock = remember { SystemDaioClock() }
     val idGenerator = remember { UuidIdGenerator() }
     val activePeriodStore = remember { ActivePeriodStore() }
-    val database = remember { createDaioDatabase(DatabaseDriverFactory().createDriver()) }
     val onboardingStore = remember {
         OnboardingLocalStore(
             database = database,

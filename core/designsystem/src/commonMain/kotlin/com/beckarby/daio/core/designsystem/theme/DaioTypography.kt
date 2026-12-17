@@ -21,7 +21,6 @@ import org.jetbrains.compose.resources.Font
 fun daioInterFontFamily(): FontFamily = FontFamily(
     Font(Res.font.inter_regular, FontWeight.Normal),
     Font(Res.font.inter_medium, FontWeight.Medium),
-    Font(Res.font.inter_semibold, FontWeight.SemiBold),
     Font(Res.font.inter_bold, FontWeight.Bold),
 )
 
