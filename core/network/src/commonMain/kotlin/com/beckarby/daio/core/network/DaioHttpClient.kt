@@ -3,6 +3,7 @@ package com.beckarby.daio.core.network
 import com.beckarby.daio.core.platform.SecureStorage
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -38,6 +39,11 @@ fun createDaioHttpClient(
     engine: HttpClientEngine = createPlatformHttpClientEngine(),
 ): HttpClient {
     val client = HttpClient(engine) {
+        install(HttpTimeout) {
+            connectTimeoutMillis = 3_000
+            requestTimeoutMillis = 10_000
+            socketTimeoutMillis = 10_000
+        }
         install(ContentNegotiation) {
             json(
                 Json {

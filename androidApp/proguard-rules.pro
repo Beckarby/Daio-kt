@@ -1,21 +1,34 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# R8 / ProGuard rules for DAIO (Compose Multiplatform + Ktor + SQLDelight + kotlinx.serialization)
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+-keepattributes *Annotation*, InnerClasses, Signature, Exceptions, EnclosingMethod
+-keepattributes SourceFile, LineNumberTable
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# kotlinx.serialization
+-keepclassmembers class **$$serializer { *; }
+-keepclasseswithmembers class * {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.beckarby.daio.**$$serializer { *; }
+-keepclassmembers class com.beckarby.daio.** {
+    *** Companion;
+}
+-dontwarn kotlinx.serialization.**
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Ktor
+-dontwarn io.ktor.**
+-dontwarn org.slf4j.**
+-dontwarn java.lang.management.**
+-keep class io.ktor.client.engine.okhttp.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
+
+# SQLDelight generated database + AndroidX SQLite
+-keep class com.beckarby.daio.core.database.** { *; }
+-dontwarn app.cash.sqldelight.**
+
+# Compose resources are read by path from assets
+-keep class org.jetbrains.compose.resources.** { *; }
+-keep class daio_kt.**.generated.resources.** { *; }
+
+# Coroutines
+-dontwarn kotlinx.coroutines.debug.**

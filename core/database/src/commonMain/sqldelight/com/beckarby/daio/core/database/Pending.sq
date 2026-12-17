@@ -1,0 +1,14 @@
+-- Single-roundtrip count of every record waiting to be synced (avoids loading full rows).
+
+countAllPending:
+SELECT
+    (SELECT COUNT(*) FROM teacher WHERE user_id = :userId AND sync_state = 1) +
+    (SELECT COUNT(*) FROM subject WHERE user_id = :userId AND sync_state = 1) +
+    (SELECT COUNT(*) FROM schedule_block WHERE user_id = :userId AND sync_state = 1) +
+    (SELECT COUNT(*) FROM evaluation WHERE user_id = :userId AND sync_state = 1) +
+    (SELECT COUNT(*) FROM task WHERE user_id = :userId AND sync_state = 1) +
+    (SELECT COUNT(*) FROM task_criterion WHERE user_id = :userId AND sync_state = 1) +
+    (SELECT COUNT(*) FROM task_attachment WHERE user_id = :userId AND sync_state = 1) +
+    (SELECT COUNT(*) FROM event WHERE user_id = :userId AND sync_state = 1) +
+    (SELECT COUNT(*) FROM event_topic WHERE user_id = :userId AND sync_state = 1) +
+    (SELECT COUNT(*) FROM event_requirement WHERE user_id = :userId AND sync_state = 1);

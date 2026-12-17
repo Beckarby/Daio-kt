@@ -561,16 +561,7 @@ class SyncEngine(
     }
 
     private fun countPending(userId: String): Int =
-        database.teacherQueries.selectPendingSync(userId).executeAsList().size +
-            database.subjectQueries.selectPendingSubjects(userId).executeAsList().size +
-            database.subjectQueries.selectPendingScheduleBlocks(userId).executeAsList().size +
-            database.subjectQueries.selectPendingEvaluations(userId).executeAsList().size +
-            database.taskQueries.selectPendingTasks(userId).executeAsList().size +
-            database.taskQueries.selectPendingTaskCriteria(userId).executeAsList().size +
-            database.taskQueries.selectPendingTaskAttachments(userId).executeAsList().size +
-            database.eventQueries.selectPendingEvents(userId).executeAsList().size +
-            database.eventQueries.selectPendingEventTopics(userId).executeAsList().size +
-            database.eventQueries.selectPendingEventRequirements(userId).executeAsList().size
+        database.pendingQueries.countAllPending(userId).executeAsOne().toInt()
 
     private fun normalizeTime(raw: String): String {
         val parts = raw.trim().split(':')
