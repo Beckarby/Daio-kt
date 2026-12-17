@@ -29,7 +29,11 @@ interface IntegrationsRepository {
     suspend fun markNotificationRead(notificationId: String): AppResult<Unit>
     suspend fun markAllNotificationsRead(userId: String): AppResult<Unit>
 
-    suspend fun connectGoogleCalendar(userId: String, authCode: String): AppResult<GoogleIntegrationState>
+    suspend fun connectGoogleCalendar(
+        userId: String,
+        authCode: String,
+        redirectUri: String? = null,
+    ): AppResult<GoogleIntegrationState>
     suspend fun disconnectGoogleCalendar(userId: String): AppResult<Unit>
     suspend fun registerPushToken(userId: String, token: String): AppResult<Unit>
 }

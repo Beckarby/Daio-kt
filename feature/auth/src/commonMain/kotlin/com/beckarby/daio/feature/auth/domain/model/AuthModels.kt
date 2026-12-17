@@ -4,6 +4,7 @@ data class AuthSession(
     val token: String,
     val email: String,
     val fullName: String,
+    val userId: String = "local-user",
 )
 
 data class PasswordValidation(

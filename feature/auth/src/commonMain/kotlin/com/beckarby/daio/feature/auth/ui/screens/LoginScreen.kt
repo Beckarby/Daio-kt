@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.beckarby.daio.core.designsystem.components.DaioBanner
 import com.beckarby.daio.core.designsystem.components.DaioBannerVariant
 import com.beckarby.daio.core.designsystem.components.DaioBrandLogo
+import com.beckarby.daio.core.designsystem.theme.daioBrandFontFamily
 import com.beckarby.daio.core.designsystem.components.DaioButton
 import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.components.DaioCheckbox
@@ -83,7 +84,9 @@ internal fun LoginScreen(
                     Spacer(Modifier.width(DaioSpacing.md))
                     Text(
                         text = "Daio",
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = daioBrandFontFamily(),
+                        ),
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                 }

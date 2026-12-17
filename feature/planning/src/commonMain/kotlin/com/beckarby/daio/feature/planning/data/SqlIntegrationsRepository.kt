@@ -195,9 +195,17 @@ class SqlIntegrationsRepository(
     override suspend fun connectGoogleCalendar(
         userId: String,
         authCode: String,
+        redirectUri: String?,
     ): AppResult<GoogleIntegrationState> {
         val current = observeGoogleIntegration(userId).first()
-        val remote = apiClient?.connectGoogleIntegration(authCode)
+        val remote = if (authCode != "oauth-local-demo") {
+            apiClient?.connectGoogleIntegration(authCode, redirectUri)
+        } else {
+            null
+        }
+        if (remote is AppResult.Failure) {
+            return remote
+        }
         val now = clock.nowMillis()
         val scope = if (remote is AppResult.Success) {
             remote.value.scope ?: "https://www.googleapis.com/auth/calendar.events"

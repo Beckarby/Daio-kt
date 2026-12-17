@@ -21,10 +21,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.beckarby.daio.core.designsystem.components.DaioBrandLogo
 import com.beckarby.daio.core.designsystem.components.DaioButton
 import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.daioBrandFontFamily
 
 /**
  * 01_Inicio: Rendered in Monochrome Light via AuthFlow.
@@ -36,6 +38,7 @@ internal fun WelcomeScreen(
     onContinueOfflineClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val brandFont = daioBrandFontFamily()
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -55,7 +58,11 @@ internal fun WelcomeScreen(
                     Spacer(Modifier.height(DaioSpacing.lg))
                     Text(
                         text = "Daio",
-                        style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontFamily = brandFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 40.sp,
+                        ),
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Spacer(Modifier.height(DaioSpacing.xs))
@@ -70,17 +77,25 @@ internal fun WelcomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    DaioButton(
-                        text = "Crear cuenta",
-                        onClick = onCreateAccountClick,
-                        variant = DaioButtonVariant.Primary,
-                    )
-                    Spacer(Modifier.height(DaioSpacing.md))
-                    DaioButton(
-                        text = "Iniciar sesión",
-                        onClick = onLoginClick,
-                        variant = DaioButtonVariant.Secondary,
-                    )
+                    MaterialTheme(
+                        typography = MaterialTheme.typography.copy(
+                            labelLarge = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = brandFont,
+                            ),
+                        ),
+                    ) {
+                        DaioButton(
+                            text = "Crear cuenta",
+                            onClick = onCreateAccountClick,
+                            variant = DaioButtonVariant.Primary,
+                        )
+                        Spacer(Modifier.height(DaioSpacing.md))
+                        DaioButton(
+                            text = "Iniciar sesión",
+                            onClick = onLoginClick,
+                            variant = DaioButtonVariant.Secondary,
+                        )
+                    }
                     Spacer(Modifier.height(DaioSpacing.sm))
                     androidx.compose.material3.TextButton(
                         onClick = onContinueOfflineClick,

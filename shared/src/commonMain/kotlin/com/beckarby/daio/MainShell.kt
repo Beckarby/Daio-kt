@@ -5,14 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import com.beckarby.daio.core.common.ActivePeriod
 import com.beckarby.daio.core.common.ActivePeriodStore
+import com.beckarby.daio.core.common.AppResult
 import com.beckarby.daio.core.common.DaioClock
 import com.beckarby.daio.core.designsystem.components.DaioBanner
 import com.beckarby.daio.core.designsystem.components.DaioBannerVariant
@@ -40,10 +44,13 @@ import com.beckarby.daio.core.designsystem.theme.daioTabTransitionSpec
 import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
+import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
+import com.beckarby.daio.core.network.GoogleOAuthConfig
 import com.beckarby.daio.core.platform.ConnectivityMonitor
+import com.beckarby.daio.core.platform.createPlatformExternalBrowser
 import com.beckarby.daio.core.sync.SyncStatus
 import com.beckarby.daio.feature.academic.domain.repository.AcademicRepository
 import com.beckarby.daio.feature.academic.domain.repository.AcademicSummaryRepository
@@ -106,6 +113,11 @@ internal fun MainShell(
     var overlay by remember { mutableStateOf(MainOverlay.None) }
     var settingsStartDestination by remember { mutableStateOf<SettingsDestination>(SettingsDestination.Home) }
     var pendingSubjectDetailId by remember { mutableStateOf<String?>(null) }
+    var showGoogleConnectDialog by remember { mutableStateOf(false) }
+    var googleAuthInput by remember { mutableStateOf("") }
+    var googleConnectError by remember { mutableStateOf<String?>(null) }
+    var googleConnecting by remember { mutableStateOf(false) }
+    val externalBrowser = remember { createPlatformExternalBrowser() }
     val scope = rememberCoroutineScope()
     val googleState by integrationsRepository.observeGoogleIntegration(userId).collectAsState(
         initial = com.beckarby.daio.feature.planning.domain.model.GoogleIntegrationState(),
@@ -292,10 +304,12 @@ internal fun MainShell(
                             syncStatus = syncStatus,
                             googleConnected = googleState.connected,
                             onToggleGoogleCalendar = { connect ->
-                                scope.launch {
-                                    if (connect) {
-                                        integrationsRepository.connectGoogleCalendar(userId, "oauth-local-demo")
-                                    } else {
+                                if (connect) {
+                                    googleAuthInput = ""
+                                    googleConnectError = null
+                                    showGoogleConnectDialog = true
+                                } else {
+                                    scope.launch {
                                         integrationsRepository.disconnectGoogleCalendar(userId)
                                     }
                                 }
@@ -313,6 +327,109 @@ internal fun MainShell(
     }
             }
         }
+    }
+
+    if (showGoogleConnectDialog) {
+        val isEnglish = DaioTheme.strings.tabSettings == "Settings"
+        AlertDialog(
+            onDismissRequest = { if (!googleConnecting) showGoogleConnectDialog = false },
+            title = {
+                Text(if (isEnglish) "Connect Google Calendar" else "Conectar Google Calendar")
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
+                    Text(
+                        text = if (isEnglish) {
+                            "1. Authorize DAIO in your browser.\n2. Copy the redirect URL (http://localhost:9080/?code=...) or code and paste it below."
+                        } else {
+                            "1. Autoriza DAIO en tu navegador.\n2. Copia la URL de redirección (http://localhost:9080/?code=...) o el código y pégalo aquí."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    DaioButton(
+                        text = if (isEnglish) "Authorize with Google" else "Autorizar con Google",
+                        onClick = { externalBrowser.openUrl(GoogleOAuthConfig.buildAuthorizationUrl()) },
+                        variant = DaioButtonVariant.Secondary,
+                    )
+                    DaioTextField(
+                        value = googleAuthInput,
+                        onValueChange = {
+                            googleAuthInput = it
+                            googleConnectError = null
+                        },
+                        label = if (isEnglish) "Redirect URL or code" else "URL de redirección o código",
+                        placeholder = "http://localhost:9080/?code=...",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (googleConnectError != null) {
+                        Text(
+                            text = googleConnectError.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            scope.launch {
+                                googleConnecting = true
+                                integrationsRepository.connectGoogleCalendar(userId, "oauth-local-demo")
+                                googleConnecting = false
+                                showGoogleConnectDialog = false
+                            }
+                        },
+                        enabled = !googleConnecting,
+                    ) {
+                        Text(if (isEnglish) "Use local offline mode" else "Usar modo local sin servidor")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !googleConnecting,
+                    onClick = {
+                        val code = GoogleOAuthConfig.extractAuthCode(googleAuthInput)
+                        if (code == null) {
+                            googleConnectError = if (isEnglish) {
+                                "Paste a valid Google authorization code or redirect URL."
+                            } else {
+                                "Pega un código de autorización o URL de redirección válida."
+                            }
+                            return@TextButton
+                        }
+                        scope.launch {
+                            googleConnecting = true
+                            val result = integrationsRepository.connectGoogleCalendar(
+                                userId = userId,
+                                authCode = code,
+                                redirectUri = GoogleOAuthConfig.REDIRECT_URI,
+                            )
+                            googleConnecting = false
+                            when (result) {
+                                is AppResult.Success -> showGoogleConnectDialog = false
+                                is AppResult.Failure -> {
+                                    googleConnectError = if (isEnglish) {
+                                        "Could not link with backend. Check server connection and try again."
+                                    } else {
+                                        "No se pudo vincular con el backend. Verifica que el servidor esté activo."
+                                    }
+                                }
+                            }
+                        }
+                    },
+                ) {
+                    Text(if (isEnglish) "Connect" else "Vincular")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !googleConnecting,
+                    onClick = { showGoogleConnectDialog = false },
+                ) {
+                    Text(DaioTheme.strings.cancelLabel)
+                }
+            },
+        )
     }
 }
 

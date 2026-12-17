@@ -23,7 +23,8 @@ fun DaioTheme(
         DaioThemeMode.Auto -> isSystemInDarkTheme()
     }
     val spec = DaioThemes.of(themeId = themeId, darkTheme = darkTheme)
-    val typography = if (fontScale == 1f) DaioTypography else daioTypography(fontScale)
+    val interFontFamily = daioInterFontFamily()
+    val typography = daioTypography(scale = fontScale, fontFamily = interFontFamily)
     val strings = daioStringsFor(languageCode)
 
     CompositionLocalProvider(

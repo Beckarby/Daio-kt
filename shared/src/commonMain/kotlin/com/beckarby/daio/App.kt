@@ -2,6 +2,7 @@ package com.beckarby.daio
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -17,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.beckarby.daio.core.common.ActivePeriod
+import com.beckarby.daio.core.common.AppResult
 import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.common.SystemDaioClock
 import com.beckarby.daio.core.common.UuidIdGenerator
@@ -33,6 +35,7 @@ import com.beckarby.daio.core.network.createDaioApiClient
 import com.beckarby.daio.core.platform.InMemoryNotifier
 import com.beckarby.daio.core.platform.MutableConnectivityMonitor
 import com.beckarby.daio.core.platform.createPersistentSecureStorage
+import com.beckarby.daio.core.sync.HttpRemoteSyncGateway
 import com.beckarby.daio.core.sync.InMemoryAcademicSyncGateway
 import com.beckarby.daio.core.sync.InMemoryEventSyncGateway
 import com.beckarby.daio.core.sync.InMemoryPlanningSyncGateway
@@ -58,7 +61,7 @@ import kotlinx.coroutines.launch
 @Composable
 @Preview
 fun App() {
-    val activeUserId = "local-user"
+    var activeUserId by remember { mutableStateOf("local-user") }
     val secureStorage = remember { createPersistentSecureStorage() }
     val sessionExpiryBus = remember { SessionExpiryBus() }
     val apiClient = remember { createDaioApiClient(secureStorage, sessionExpiryBus) }
@@ -86,6 +89,10 @@ fun App() {
             academicGateway = InMemoryAcademicSyncGateway(),
             planningGateway = InMemoryPlanningSyncGateway(),
             eventGateway = InMemoryEventSyncGateway(),
+            remoteSyncGateway = HttpRemoteSyncGateway(
+                apiClient = apiClient,
+                secureStorage = secureStorage,
+            ),
         )
     }
     val academicRepository = remember {
@@ -169,10 +176,17 @@ fun App() {
             if (activePeriodStore.activePeriod.value == null) {
                 authRepository.logout()
             }
+        } else if (!initialToken.isNullOrBlank() && !initialToken.startsWith("daio-token-")) {
+            when (val me = apiClient.getCurrentUser()) {
+                is AppResult.Success -> {
+                    activeUserId = me.value.users_id.ifBlank { "local-user" }
+                }
+                is AppResult.Failure -> Unit
+            }
         }
     }
 
-    LaunchedEffect(isAuthenticated) {
+    LaunchedEffect(isAuthenticated, activeUserId) {
         if (isAuthenticated) {
             onboardingStore.loadActivePeriod(activeUserId)
             periodLoaded = true
@@ -195,7 +209,8 @@ fun App() {
     ) {
         Scaffold(
             snackbarHost = { DaioSnackbarHost(snackbarHostState) },
-        ) { innerPadding ->
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        ) { _ ->
             val currentPeriod = activePeriod
             val rootState: RootScreenState = when {
                 !isAuthenticated -> RootScreenState.Auth
@@ -213,10 +228,12 @@ fun App() {
                     RootScreenState.Auth -> AuthFlow(
                         repository = authRepository,
                         onAuthenticated = { session ->
+                            val resolvedUserId = session.userId.ifBlank { "local-user" }
+                            activeUserId = resolvedUserId
                             scope.launch {
-                                val current = settingsRepository.observeProfile(activeUserId).first()
+                                val current = settingsRepository.observeProfile(resolvedUserId).first()
                                 settingsRepository.saveProfile(
-                                    userId = activeUserId,
+                                    userId = resolvedUserId,
                                     profile = current.copy(
                                         fullName = session.fullName.ifBlank { current.fullName },
                                         email = session.email.ifBlank { current.email },
@@ -227,7 +244,7 @@ fun App() {
                         initialDestination = AuthDestination.Welcome,
                     )
 
-                    RootScreenState.LoadingPeriod -> Box(Modifier.fillMaxSize().padding(innerPadding))
+                    RootScreenState.LoadingPeriod -> Box(Modifier.fillMaxSize())
 
                     RootScreenState.FirstUse -> FirstUseScreen(
                         onComplete = { program, curriculum, period, totalWeeks, currentWeek ->
@@ -250,7 +267,6 @@ fun App() {
                                 )
                             }
                         },
-                        modifier = Modifier.padding(innerPadding),
                     )
 
                     is RootScreenState.Main -> MainShell(
@@ -271,14 +287,19 @@ fun App() {
                         clock = clock,
                         syncStatus = syncStatus,
                         onSyncNowClick = { scope.launch { syncEngine.syncNow(activeUserId) } },
-                        onLogoutClick = { scope.launch { authRepository.logout() } },
+                        onLogoutClick = {
+                            scope.launch {
+                                authRepository.logout()
+                                activeUserId = "local-user"
+                            }
+                        },
                         onAccountDeleted = {
                             scope.launch {
                                 activePeriodStore.set(null)
                                 authRepository.logout()
+                                activeUserId = "local-user"
                             }
                         },
-                        modifier = Modifier.padding(innerPadding),
                     )
                 }
             }

@@ -35,6 +35,7 @@ class RemoteAuthRepository(
                         token = dto.token,
                         email = dto.user.users_username,
                         fullName = "${dto.user.users_first_name} ${dto.user.users_last_name}".trim(),
+                        userId = dto.user.users_id.ifBlank { "local-user" },
                     ),
                 )
             }
@@ -63,6 +64,7 @@ class RemoteAuthRepository(
                         token = dto.token,
                         email = dto.user.users_username,
                         fullName = "${dto.user.users_first_name} ${dto.user.users_last_name}".trim(),
+                        userId = dto.user.users_id.ifBlank { "local-user" },
                     ),
                 )
             }

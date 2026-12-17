@@ -4,6 +4,7 @@ import com.beckarby.daio.core.common.AppError
 import com.beckarby.daio.core.common.AppResult
 import com.beckarby.daio.core.platform.SecureStorage
 import com.beckarby.daio.core.network.dto.AuthResponseDto
+import com.beckarby.daio.core.network.dto.AuthUserDto
 import com.beckarby.daio.core.network.dto.CreateLabelRequestDto
 import com.beckarby.daio.core.network.dto.GoogleConnectRequestDto
 import com.beckarby.daio.core.network.dto.GoogleIntegrationStatusDto
@@ -11,6 +12,8 @@ import com.beckarby.daio.core.network.dto.LabelDto
 import com.beckarby.daio.core.network.dto.LoginRequestDto
 import com.beckarby.daio.core.network.dto.RegisterRequestDto
 import com.beckarby.daio.core.network.dto.SearchHitDto
+import com.beckarby.daio.core.network.dto.SyncPayloadDto
+import com.beckarby.daio.core.network.dto.SyncResponseDto
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
@@ -69,6 +72,31 @@ class DaioApiClient(
     suspend fun logout(): AppResult<Unit> = safeCall {
         httpClient.post("auth/logout")
         AppResult.Success(Unit)
+    }
+
+    suspend fun getCurrentUser(): AppResult<AuthUserDto> = safeCall {
+        val response = httpClient.get("auth/me")
+        if (response.status == HttpStatusCode.Unauthorized) {
+            return AppResult.Failure(AppError.Unauthorized)
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        }
+        AppResult.Success(response.body<AuthUserDto>())
+    }
+
+    suspend fun sync(payload: SyncPayloadDto): AppResult<SyncResponseDto> = safeCall {
+        val response = httpClient.post("sync") {
+            contentType(ContentType.Application.Json)
+            setBody(payload)
+        }
+        if (response.status == HttpStatusCode.Unauthorized) {
+            return AppResult.Failure(AppError.Unauthorized)
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("Sync error ${response.status.value}"))
+        }
+        AppResult.Success(response.body<SyncResponseDto>())
     }
 
     suspend fun getGoogleIntegration(): AppResult<GoogleIntegrationStatusDto> = safeCall {

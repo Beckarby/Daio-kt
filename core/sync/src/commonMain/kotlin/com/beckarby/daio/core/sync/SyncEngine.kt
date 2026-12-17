@@ -1,5 +1,7 @@
 package com.beckarby.daio.core.sync
 
+import com.beckarby.daio.core.common.AppError
+import com.beckarby.daio.core.common.AppResult
 import com.beckarby.daio.core.common.DaioClock
 import com.beckarby.daio.core.database.DaioDatabase
 import com.beckarby.daio.core.network.dto.EvaluationSyncDto
@@ -8,6 +10,13 @@ import com.beckarby.daio.core.network.dto.EventSyncDto
 import com.beckarby.daio.core.network.dto.EventTopicSyncDto
 import com.beckarby.daio.core.network.dto.ScheduleBlockSyncDto
 import com.beckarby.daio.core.network.dto.SubjectSyncDto
+import com.beckarby.daio.core.network.dto.SyncChangesDto
+import com.beckarby.daio.core.network.dto.SyncEvaluationDto
+import com.beckarby.daio.core.network.dto.SyncEventDto
+import com.beckarby.daio.core.network.dto.SyncPayloadDto
+import com.beckarby.daio.core.network.dto.SyncScheduleDto
+import com.beckarby.daio.core.network.dto.SyncTaskDto
+import com.beckarby.daio.core.network.dto.SyncUserSubjectDto
 import com.beckarby.daio.core.network.dto.TaskAttachmentSyncDto
 import com.beckarby.daio.core.network.dto.TaskCriterionSyncDto
 import com.beckarby.daio.core.network.dto.TaskSyncDto
@@ -29,11 +38,13 @@ class SyncEngine(
     private val academicGateway: AcademicSyncGateway = InMemoryAcademicSyncGateway(),
     private val planningGateway: PlanningSyncGateway = InMemoryPlanningSyncGateway(),
     private val eventGateway: EventSyncGateway = InMemoryEventSyncGateway(),
+    private val remoteSyncGateway: RemoteSyncGateway? = null,
 ) {
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Synced)
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
 
     private var lastSyncedAtMillis: Long = 0L
+    private var lastSyncAtIso: String? = null
 
     fun refreshPendingStatus(userId: String) {
         val pendingCount = countPending(userId)
@@ -66,6 +77,105 @@ class SyncEngine(
 
         _status.value = SyncStatus.Syncing
         try {
+            if (remoteSyncGateway != null && remoteSyncGateway.isRemoteSessionActive()) {
+                val payload = SyncPayloadDto(
+                    last_sync_at = lastSyncAtIso,
+                    changes = SyncChangesDto(
+                        user_subjects = pendingSubjects.map {
+                            SyncUserSubjectDto(
+                                users_subject_id = it.id,
+                                fk_subject_id = it.id,
+                                fk_period_id = it.period_id,
+                                updated_at = epochMillisToIsoUtc(it.updated_at),
+                                deleted_at = it.deleted_at?.let(::epochMillisToIsoUtc),
+                            )
+                        },
+                        evaluations = pendingEvaluations.map {
+                            SyncEvaluationDto(
+                                evaluation_id = it.id,
+                                fk_users_subject_id = it.subject_id,
+                                evaluation_name = it.name,
+                                evaluation_weight = it.weight_percent,
+                                evaluation_grade = it.grade,
+                                evaluation_date = it.date_label
+                                    ?.takeIf { d -> Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(d) }
+                                    ?.let { d -> "${d}T00:00:00" },
+                                updated_at = epochMillisToIsoUtc(it.updated_at),
+                                deleted_at = it.deleted_at?.let(::epochMillisToIsoUtc),
+                            )
+                        },
+                        schedules = pendingBlocks.map {
+                            SyncScheduleDto(
+                                schedule_id = it.id,
+                                fk_users_subject_id = it.subject_id,
+                                schedule_start_time = normalizeTime(it.start_time),
+                                schedule_finish_time = normalizeTime(it.end_time),
+                                schedule_day = parseScheduleDay(it.days_csv),
+                                updated_at = epochMillisToIsoUtc(it.updated_at),
+                                deleted_at = it.deleted_at?.let(::epochMillisToIsoUtc),
+                            )
+                        },
+                        events = pendingEvents.map {
+                            SyncEventDto(
+                                event_id = it.id,
+                                event_title = it.title,
+                                event_time_start = "${it.event_date}T${normalizeTime(it.start_time)}",
+                                event_time_finish = "${it.event_date}T${normalizeTime(it.end_time)}",
+                                updated_at = epochMillisToIsoUtc(it.updated_at),
+                                deleted_at = it.deleted_at?.let(::epochMillisToIsoUtc),
+                            )
+                        },
+                        tasks = pendingTasks.map {
+                            SyncTaskDto(
+                                task_id = it.id,
+                                task_title = it.title,
+                                fk_users_subject_id = it.subject_id,
+                                task_description = it.description,
+                                task_priority = when (it.priority.lowercase()) {
+                                    "high" -> 3
+                                    "medium" -> 2
+                                    else -> 1
+                                },
+                                task_due_date = it.due_date?.let { d ->
+                                    "${d}T${normalizeTime(it.due_time ?: "23:59")}Z"
+                                },
+                                task_status = it.status.lowercase(),
+                                task_is_goal = false,
+                                updated_at = epochMillisToIsoUtc(it.updated_at),
+                                deleted_at = it.deleted_at?.let(::epochMillisToIsoUtc),
+                            )
+                        },
+                    ),
+                )
+                when (val remoteResult = remoteSyncGateway.sync(payload)) {
+                    is AppResult.Success -> {
+                        lastSyncAtIso = remoteResult.value.server_time
+                        lastSyncedAtMillis = clock.nowMillis()
+                        database.transaction {
+                            pendingTeachers.forEach { database.teacherQueries.markSynced(it.id, it.updated_at) }
+                            pendingSubjects.forEach { database.subjectQueries.markSubjectSynced(it.id, it.updated_at) }
+                            pendingBlocks.forEach { database.subjectQueries.markScheduleBlockSynced(it.id, it.updated_at) }
+                            pendingEvaluations.forEach { database.subjectQueries.markEvaluationSynced(it.id, it.updated_at) }
+                            pendingTasks.forEach { database.taskQueries.markTaskSynced(it.id, it.updated_at) }
+                            pendingCriteria.forEach { database.taskQueries.markTaskCriterionSynced(it.id, it.updated_at) }
+                            pendingAttachments.forEach { database.taskQueries.markTaskAttachmentSynced(it.id, it.updated_at) }
+                            pendingEvents.forEach { database.eventQueries.markEventSynced(it.id, it.updated_at) }
+                            pendingTopics.forEach { database.eventQueries.markEventTopicSynced(it.id, it.updated_at) }
+                            pendingRequirements.forEach { database.eventQueries.markEventRequirementSynced(it.id, it.updated_at) }
+                        }
+                        val remaining = countPending(userId)
+                        _status.value = if (remaining > 0) SyncStatus.Pending(remaining) else SyncStatus.Synced
+                    }
+                    is AppResult.Failure -> {
+                        _status.value = when (remoteResult.error) {
+                            is AppError.Network ->
+                                if (totalPending > 0) SyncStatus.Pending(totalPending) else SyncStatus.Offline
+                            else -> SyncStatus.Error("Error de sincronización con el servidor")
+                        }
+                    }
+                }
+                return
+            }
             // 1. Push parents first: teachers -> subjects -> schedule blocks & evaluations
             if (pendingTeachers.isNotEmpty()) {
                 val payload = pendingTeachers.map {
@@ -461,4 +571,55 @@ class SyncEngine(
             database.eventQueries.selectPendingEvents(userId).executeAsList().size +
             database.eventQueries.selectPendingEventTopics(userId).executeAsList().size +
             database.eventQueries.selectPendingEventRequirements(userId).executeAsList().size
+
+    private fun normalizeTime(raw: String): String {
+        val parts = raw.trim().split(':')
+        val hh = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23)?.toString()?.padStart(2, '0') ?: "00"
+        val mm = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59)?.toString()?.padStart(2, '0') ?: "00"
+        val ss = parts.getOrNull(2)?.toIntOrNull()?.coerceIn(0, 59)?.toString()?.padStart(2, '0') ?: "00"
+        return "$hh:$mm:$ss"
+    }
+
+    private fun parseScheduleDay(daysCsv: String): Int {
+        val first = daysCsv.split(',').firstOrNull()?.trim()?.lowercase().orEmpty()
+        return first.toIntOrNull()?.coerceIn(1, 7) ?: when {
+            first.startsWith("lun") || first.startsWith("mon") -> 1
+            first.startsWith("mar") || first.startsWith("tue") -> 2
+            first.startsWith("mie") || first.startsWith("mié") || first.startsWith("wed") -> 3
+            first.startsWith("jue") || first.startsWith("thu") -> 4
+            first.startsWith("vie") || first.startsWith("fri") -> 5
+            first.startsWith("sab") || first.startsWith("sáb") || first.startsWith("sat") -> 6
+            first.startsWith("dom") || first.startsWith("sun") -> 7
+            else -> 1
+        }
+    }
+
+    private fun epochMillisToIsoUtc(millis: Long): String {
+        val totalSeconds = millis.floorDiv(1000L)
+        val daysSinceEpoch = totalSeconds.floorDiv(86_400L)
+        val secsOfDay = totalSeconds.mod(86_400L).toInt()
+        val hour = secsOfDay / 3600
+        val minute = (secsOfDay % 3600) / 60
+        val second = secsOfDay % 60
+        val (year, month, day) = civilFromDays(daysSinceEpoch)
+        return "${year.toString().padStart(4, '0')}-" +
+            "${month.toString().padStart(2, '0')}-" +
+            "${day.toString().padStart(2, '0')}T" +
+            "${hour.toString().padStart(2, '0')}:" +
+            "${minute.toString().padStart(2, '0')}:" +
+            "${second.toString().padStart(2, '0')}Z"
+    }
+
+    private fun civilFromDays(zIn: Long): Triple<Int, Int, Int> {
+        val z = zIn + 719_468L
+        val era = (if (z >= 0) z else z - 146_096L) / 146_097L
+        val doe = (z - era * 146_097L).toInt()
+        val yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365
+        val y = (yoe + era * 400L).toInt()
+        val doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+        val mp = (5 * doy + 2) / 153
+        val d = doy - (153 * mp + 2) / 5 + 1
+        val m = mp + (if (mp < 10) 3 else -9)
+        return Triple(y + (if (m <= 2) 1 else 0), m, d)
+    }
 }
