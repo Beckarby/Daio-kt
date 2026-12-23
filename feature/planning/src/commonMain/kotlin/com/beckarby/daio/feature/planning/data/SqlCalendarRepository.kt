@@ -27,6 +27,8 @@ import com.beckarby.daio.feature.planning.domain.repository.SaveEventInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 
 class SqlCalendarRepository(
     private val database: DaioDatabase,
@@ -83,7 +85,7 @@ class SqlCalendarRepository(
                 }
                 mapEvent(it, subject, eval, topics, requirements)
             }
-        }
+        }.flowOn(Dispatchers.Default)
 
     override fun observeScheduleSlots(userId: String, periodId: String): Flow<List<ScheduleSlot>> =
         combine(
@@ -130,7 +132,12 @@ class SqlCalendarRepository(
                 }
         }
 
-    override suspend fun saveEvent(userId: String, input: SaveEventInput): AppResult<String> {
+    override suspend fun saveEvent(userId: String, input: SaveEventInput): AppResult<String> =
+        withContext(Dispatchers.Default) {
+            saveEventInternal(userId, input)
+        }
+
+    private suspend fun saveEventInternal(userId: String, input: SaveEventInput): AppResult<String> {
         val trimmedTitle = input.title.trim()
         if (trimmedTitle.length < 2) {
             return AppResult.Failure(
@@ -206,23 +213,23 @@ class SqlCalendarRepository(
         userId: String,
         topicId: String,
         isReviewed: Boolean,
-    ): AppResult<Unit> {
+    ): AppResult<Unit> = withContext(Dispatchers.Default) {
         database.eventQueries.toggleTopicReviewed(
             is_reviewed = if (isReviewed) 1L else 0L,
             updated_at = clock.nowMillis(),
             id = topicId,
         )
         syncEngine?.refreshPendingStatus(userId)
-        return AppResult.Success(Unit)
+        AppResult.Success(Unit)
     }
 
     override suspend fun updateReminder(
         userId: String,
         eventId: String,
         reminderMinutes: Int,
-    ): AppResult<Unit> {
+    ): AppResult<Unit> = withContext(Dispatchers.Default) {
         val current = database.eventQueries.selectEventById(eventId).executeAsOneOrNull()
-            ?: return AppResult.Failure(AppError.Unknown("Evento no encontrado"))
+            ?: return@withContext AppResult.Failure(AppError.Unknown("Evento no encontrado"))
         database.eventQueries.upsertEventLocal(
             id = current.id,
             user_id = current.user_id,
@@ -244,10 +251,15 @@ class SqlCalendarRepository(
             updated_at = clock.nowMillis(),
         )
         syncEngine?.refreshPendingStatus(userId)
-        return AppResult.Success(Unit)
+        AppResult.Success(Unit)
     }
 
-    override suspend fun deleteEvent(userId: String, eventId: String): AppResult<Unit> {
+    override suspend fun deleteEvent(userId: String, eventId: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            deleteEventInternal(userId, eventId)
+        }
+
+    private suspend fun deleteEventInternal(userId: String, eventId: String): AppResult<Unit> {
         val now = clock.nowMillis()
         database.transaction {
             database.eventQueries.softDeleteTopicsByEvent(

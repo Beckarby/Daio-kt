@@ -23,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 class SqlSettingsRepository(
@@ -51,7 +52,12 @@ class SqlSettingsRepository(
                 rows.firstOrNull()?.toDomain() ?: UserPreferences()
             }
 
-    override suspend fun saveProfile(userId: String, profile: UserProfile): AppResult<Unit> {
+    override suspend fun saveProfile(userId: String, profile: UserProfile): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            saveProfileInternal(userId, profile)
+        }
+
+    private suspend fun saveProfileInternal(userId: String, profile: UserProfile): AppResult<Unit> {
         val trimmedName = profile.fullName.trim()
         val trimmedEmail = profile.email.trim()
         if (trimmedName.length < 2) {
@@ -75,15 +81,16 @@ class SqlSettingsRepository(
         return AppResult.Success(Unit)
     }
 
-    override suspend fun verifyEmail(userId: String): AppResult<Unit> {
-        val current = observeProfile(userId).first()
-        return saveProfile(userId, current.copy(emailVerified = true))
-    }
+    override suspend fun verifyEmail(userId: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            val current = observeProfile(userId).first()
+            saveProfileInternal(userId, current.copy(emailVerified = true))
+        }
 
     override suspend fun updatePreferences(
         userId: String,
         transform: (UserPreferences) -> UserPreferences,
-    ): AppResult<Unit> {
+    ): AppResult<Unit> = withContext(Dispatchers.Default) {
         val current = observePreferences(userId).first()
         val updated = transform(current)
         database.userSettingsQueries.upsertPreferences(
@@ -97,10 +104,15 @@ class SqlSettingsRepository(
             calendar_initial_view = updated.calendarInitialView.name,
             updated_at = clock.nowMillis(),
         )
-        return AppResult.Success(Unit)
+        AppResult.Success(Unit)
     }
 
-    override suspend fun exportBackupJson(userId: String): AppResult<String> {
+    override suspend fun exportBackupJson(userId: String): AppResult<String> =
+        withContext(Dispatchers.Default) {
+            exportBackupJsonInternal(userId)
+        }
+
+    private suspend fun exportBackupJsonInternal(userId: String): AppResult<String> {
         val profile = observeProfile(userId).first()
         val prefs = observePreferences(userId).first()
         val subjectsCount = database.subjectQueries.selectAllActiveSubjectsByUser(userId).executeAsList().size
@@ -145,7 +157,12 @@ class SqlSettingsRepository(
         return AppResult.Success(json.encodeToString(DaioBackupPayload.serializer(), payload))
     }
 
-    override suspend fun restoreBackupJson(userId: String, rawJson: String): AppResult<Int> {
+    override suspend fun restoreBackupJson(userId: String, rawJson: String): AppResult<Int> =
+        withContext(Dispatchers.Default) {
+            restoreBackupJsonInternal(userId, rawJson)
+        }
+
+    private suspend fun restoreBackupJsonInternal(userId: String, rawJson: String): AppResult<Int> {
         val payload = runCatching {
             json.decodeFromString(DaioBackupPayload.serializer(), rawJson)
         }.getOrElse {
@@ -184,7 +201,12 @@ class SqlSettingsRepository(
         return AppResult.Success(1)
     }
 
-    override suspend fun deleteAccount(userId: String): AppResult<Unit> {
+    override suspend fun deleteAccount(userId: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            deleteAccountInternal(userId)
+        }
+
+    private suspend fun deleteAccountInternal(userId: String): AppResult<Unit> {
         database.transaction {
             val q = database.userSettingsQueries
             q.deleteNotificationsByUser(userId)

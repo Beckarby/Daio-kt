@@ -22,9 +22,13 @@ import com.beckarby.daio.core.network.dto.TaskCriterionSyncDto
 import com.beckarby.daio.core.network.dto.TaskSyncDto
 import com.beckarby.daio.core.network.dto.TeacherSyncDto
 import com.beckarby.daio.core.platform.ConnectivityMonitor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Offline-first sync engine coordinating local SQLite changes with remote gateways.
@@ -43,6 +47,7 @@ class SyncEngine(
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Synced)
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
 
+    private val syncMutex = Mutex()
     private var lastSyncedAtMillis: Long = 0L
     private var lastSyncAtIso: String? = null
 
@@ -56,6 +61,14 @@ class SyncEngine(
     }
 
     suspend fun syncNow(userId: String) {
+        syncMutex.withLock {
+            withContext(Dispatchers.Default) {
+                syncNowInternal(userId)
+            }
+        }
+    }
+
+    private suspend fun syncNowInternal(userId: String) {
         val pendingTeachers = database.teacherQueries.selectPendingSync(userId).executeAsList()
         val pendingSubjects = database.subjectQueries.selectPendingSubjects(userId).executeAsList()
         val pendingBlocks = database.subjectQueries.selectPendingScheduleBlocks(userId).executeAsList()

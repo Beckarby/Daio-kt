@@ -26,7 +26,9 @@ import com.beckarby.daio.feature.planning.domain.usecase.TaskStateMachine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 class SqlPlanningRepository(
     private val database: DaioDatabase,
@@ -82,9 +84,14 @@ class SqlPlanningRepository(
                 }
                 mapTask(it, subject, criteria, attachments)
             }
+        }.flowOn(Dispatchers.Default)
+
+    override suspend fun saveTask(userId: String, input: SaveTaskInput): AppResult<String> =
+        withContext(Dispatchers.Default) {
+            saveTaskInternal(userId, input)
         }
 
-    override suspend fun saveTask(userId: String, input: SaveTaskInput): AppResult<String> {
+    private suspend fun saveTaskInternal(userId: String, input: SaveTaskInput): AppResult<String> {
         val trimmedTitle = input.title.trim()
         val errors = buildMap {
             if (trimmedTitle.length < 2) put("title", "Ingresa el título de la tarea")
@@ -180,12 +187,12 @@ class SqlPlanningRepository(
         taskId: String,
         targetStatus: TaskStatus,
         grade: Double?,
-    ): AppResult<Unit> {
+    ): AppResult<Unit> = withContext(Dispatchers.Default) {
         val currentRow = database.taskQueries.selectTaskById(taskId).executeAsOneOrNull()
-            ?: return AppResult.Failure(AppError.Unknown("Tarea no encontrada"))
+            ?: return@withContext AppResult.Failure(AppError.Unknown("Tarea no encontrada"))
         val currentStatus = TaskStatus.fromStorage(currentRow.status)
         if (!TaskStateMachine.canTransition(currentStatus, targetStatus)) {
-            return AppResult.Failure(
+            return@withContext AppResult.Failure(
                 AppError.Validation(message = "Transición de estado no válida"),
             )
         }
@@ -203,31 +210,32 @@ class SqlPlanningRepository(
             id = taskId,
         )
         syncEngine?.refreshPendingStatus(userId)
-        return AppResult.Success(Unit)
+        AppResult.Success(Unit)
     }
 
-    override suspend fun deleteTask(userId: String, taskId: String): AppResult<Unit> {
-        val now = clock.nowMillis()
-        database.transaction {
-            database.taskQueries.softDeleteCriteriaByTask(
-                deleted_at = now,
-                updated_at = now,
-                task_id = taskId,
-            )
-            database.taskQueries.softDeleteAttachmentsByTask(
-                deleted_at = now,
-                updated_at = now,
-                task_id = taskId,
-            )
-            database.taskQueries.softDeleteTask(
-                deleted_at = now,
-                updated_at = now,
-                id = taskId,
-            )
+    override suspend fun deleteTask(userId: String, taskId: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            val now = clock.nowMillis()
+            database.transaction {
+                database.taskQueries.softDeleteCriteriaByTask(
+                    deleted_at = now,
+                    updated_at = now,
+                    task_id = taskId,
+                )
+                database.taskQueries.softDeleteAttachmentsByTask(
+                    deleted_at = now,
+                    updated_at = now,
+                    task_id = taskId,
+                )
+                database.taskQueries.softDeleteTask(
+                    deleted_at = now,
+                    updated_at = now,
+                    id = taskId,
+                )
+            }
+            syncEngine?.refreshPendingStatus(userId)
+            AppResult.Success(Unit)
         }
-        syncEngine?.refreshPendingStatus(userId)
-        return AppResult.Success(Unit)
-    }
 
     private fun mapTask(
         task: DbTask,

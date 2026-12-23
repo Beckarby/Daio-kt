@@ -13,6 +13,7 @@ import com.beckarby.daio.feature.academic.domain.repository.PeriodSummaryInfo
 import com.beckarby.daio.feature.academic.domain.repository.UpcomingEventSummary
 import com.beckarby.daio.feature.academic.domain.usecase.AcademicStatsCalculator
 import com.beckarby.daio.feature.academic.domain.usecase.GradeCalculator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -104,7 +106,7 @@ class SummaryViewModel(
                 )
             }
         }
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SummaryUiState(),
@@ -218,7 +220,7 @@ class StatisticsViewModel(
             simulationMessage = simMessage,
             isGoalAchievable = sim.isAchievable,
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = StatisticsUiState(),

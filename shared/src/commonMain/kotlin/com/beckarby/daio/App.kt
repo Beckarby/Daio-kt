@@ -1,10 +1,17 @@
 package com.beckarby.daio
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.beckarby.daio.core.designsystem.components.DaioBrandLogo
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -69,7 +76,15 @@ fun App() {
     }
     val db = database
     if (db == null) {
-        Box(Modifier.fillMaxSize())
+        val bgColor = if (isSystemInDarkTheme()) Color(0xFF0E0F0F) else Color(0xFFFAF9F7)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(bgColor),
+            contentAlignment = Alignment.Center,
+        ) {
+            DaioBrandLogo(size = 80.dp, contentDescription = "Daio")
+        }
     } else {
         AppContent(db)
     }
@@ -187,7 +202,9 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
     LaunchedEffect(Unit) {
         val initialToken = secureStorage.getToken()
         if (initialToken == "daio-offline-session") {
-            onboardingStore.loadActivePeriod(activeUserId)
+            withContext(Dispatchers.Default) {
+                onboardingStore.loadActivePeriod(activeUserId)
+            }
             if (activePeriodStore.activePeriod.value == null) {
                 authRepository.logout()
             }
@@ -203,7 +220,9 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
 
     LaunchedEffect(isAuthenticated, activeUserId) {
         if (isAuthenticated) {
-            onboardingStore.loadActivePeriod(activeUserId)
+            withContext(Dispatchers.Default) {
+                onboardingStore.loadActivePeriod(activeUserId)
+            }
             periodLoaded = true
         } else {
             periodLoaded = false
@@ -216,23 +235,32 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
         }
     }
 
+    val systemDark = isSystemInDarkTheme()
+    val effectiveDarkTheme = when (userPreferences.themeMode) {
+        DaioThemeMode.Light -> false
+        DaioThemeMode.Dark -> true
+        DaioThemeMode.Auto -> systemDark
+    }
     DaioTheme(
         themeId = userPreferences.themeId,
         themeMode = userPreferences.themeMode,
         fontScale = userPreferences.fontScalePreset.scale,
         languageCode = userPreferences.language.code,
     ) {
+        val currentPeriod = activePeriod
+        val rootState: RootScreenState = when {
+            !isAuthenticated -> RootScreenState.Auth
+            !periodLoaded -> RootScreenState.LoadingPeriod
+            currentPeriod == null -> RootScreenState.FirstUse
+            else -> RootScreenState.Main(currentPeriod)
+        }
+        val barsDark = if (rootState is RootScreenState.Auth) false else effectiveDarkTheme
+        SystemBarsAppearance(darkTheme = barsDark)
+
         Scaffold(
             snackbarHost = { DaioSnackbarHost(snackbarHostState) },
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
         ) { _ ->
-            val currentPeriod = activePeriod
-            val rootState: RootScreenState = when {
-                !isAuthenticated -> RootScreenState.Auth
-                !periodLoaded -> RootScreenState.LoadingPeriod
-                currentPeriod == null -> RootScreenState.FirstUse
-                else -> RootScreenState.Main(currentPeriod)
-            }
             AnimatedContent(
                 targetState = rootState,
                 transitionSpec = { daioTabTransitionSpec() },
@@ -259,19 +287,28 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         initialDestination = AuthDestination.Welcome,
                     )
 
-                    RootScreenState.LoadingPeriod -> Box(Modifier.fillMaxSize())
+                    RootScreenState.LoadingPeriod -> Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        DaioBrandLogo(size = 80.dp, contentDescription = "Daio")
+                    }
 
                     RootScreenState.FirstUse -> FirstUseScreen(
                         onComplete = { program, curriculum, period, totalWeeks, currentWeek ->
-                            onboardingStore.completeFirstUse(
-                                userId = activeUserId,
-                                programName = program,
-                                curriculumName = curriculum,
-                                periodName = period,
-                                totalWeeks = totalWeeks,
-                                currentWeek = currentWeek,
-                            )
                             scope.launch {
+                                withContext(Dispatchers.Default) {
+                                    onboardingStore.completeFirstUse(
+                                        userId = activeUserId,
+                                        programName = program,
+                                        curriculumName = curriculum,
+                                        periodName = period,
+                                        totalWeeks = totalWeeks,
+                                        currentWeek = currentWeek,
+                                    )
+                                }
                                 val current = settingsRepository.observeProfile(activeUserId).first()
                                 settingsRepository.saveProfile(
                                     userId = activeUserId,

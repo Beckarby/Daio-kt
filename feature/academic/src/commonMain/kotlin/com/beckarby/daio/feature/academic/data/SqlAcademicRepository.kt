@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 class SqlAcademicRepository(
     private val database: DaioDatabase,
@@ -78,7 +79,12 @@ class SqlAcademicRepository(
             subject?.let { mapSubject(it, blocks, evaluations) }
         }
 
-    override suspend fun saveSubject(userId: String, input: SaveSubjectInput): AppResult<String> {
+    override suspend fun saveSubject(userId: String, input: SaveSubjectInput): AppResult<String> =
+        withContext(Dispatchers.Default) {
+            saveSubjectInternal(userId, input)
+        }
+
+    private suspend fun saveSubjectInternal(userId: String, input: SaveSubjectInput): AppResult<String> {
         val trimmedName = input.name.trim()
         val trimmedCode = input.code.trim()
         val errors = buildMap {
@@ -202,30 +208,36 @@ class SqlAcademicRepository(
         return AppResult.Success(subjectId)
     }
 
-    override suspend fun deleteSubject(userId: String, subjectId: String): AppResult<Unit> {
-        val now = clock.nowMillis()
-        database.transaction {
-            database.subjectQueries.softDeleteEvaluationsBySubject(
-                deleted_at = now,
-                updated_at = now,
-                subject_id = subjectId,
-            )
-            database.subjectQueries.softDeleteBlocksBySubject(
-                deleted_at = now,
-                updated_at = now,
-                subject_id = subjectId,
-            )
-            database.subjectQueries.softDeleteSubject(
-                deleted_at = now,
-                updated_at = now,
-                id = subjectId,
-            )
+    override suspend fun deleteSubject(userId: String, subjectId: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            val now = clock.nowMillis()
+            database.transaction {
+                database.subjectQueries.softDeleteEvaluationsBySubject(
+                    deleted_at = now,
+                    updated_at = now,
+                    subject_id = subjectId,
+                )
+                database.subjectQueries.softDeleteBlocksBySubject(
+                    deleted_at = now,
+                    updated_at = now,
+                    subject_id = subjectId,
+                )
+                database.subjectQueries.softDeleteSubject(
+                    deleted_at = now,
+                    updated_at = now,
+                    id = subjectId,
+                )
+            }
+            syncEngine?.refreshPendingStatus(userId)
+            AppResult.Success(Unit)
         }
-        syncEngine?.refreshPendingStatus(userId)
-        return AppResult.Success(Unit)
-    }
 
-    override suspend fun saveEvaluation(userId: String, input: SaveEvaluationInput): AppResult<Unit> {
+    override suspend fun saveEvaluation(userId: String, input: SaveEvaluationInput): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            saveEvaluationInternal(userId, input)
+        }
+
+    private suspend fun saveEvaluationInternal(userId: String, input: SaveEvaluationInput): AppResult<Unit> {
         val trimmedName = input.name.trim()
         if (trimmedName.isBlank()) {
             return AppResult.Failure(
@@ -265,16 +277,17 @@ class SqlAcademicRepository(
         return AppResult.Success(Unit)
     }
 
-    override suspend fun deleteEvaluation(userId: String, evaluationId: String): AppResult<Unit> {
-        val now = clock.nowMillis()
-        database.subjectQueries.softDeleteEvaluationById(
-            deleted_at = now,
-            updated_at = now,
-            id = evaluationId,
-        )
-        syncEngine?.refreshPendingStatus(userId)
-        return AppResult.Success(Unit)
-    }
+    override suspend fun deleteEvaluation(userId: String, evaluationId: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            val now = clock.nowMillis()
+            database.subjectQueries.softDeleteEvaluationById(
+                deleted_at = now,
+                updated_at = now,
+                id = evaluationId,
+            )
+            syncEngine?.refreshPendingStatus(userId)
+            AppResult.Success(Unit)
+        }
 
     private fun resolveTeacherId(
         userId: String,

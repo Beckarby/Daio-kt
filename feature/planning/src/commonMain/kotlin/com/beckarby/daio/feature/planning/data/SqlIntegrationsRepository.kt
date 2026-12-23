@@ -23,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 class SqlIntegrationsRepository(
     private val database: DaioDatabase,
@@ -79,7 +80,12 @@ class SqlIntegrationsRepository(
                 }
             }
 
-    override suspend fun searchUnified(userId: String, query: String): List<SearchHit> {
+    override suspend fun searchUnified(userId: String, query: String): List<SearchHit> =
+        withContext(Dispatchers.Default) {
+            searchUnifiedInternal(userId, query)
+        }
+
+    private suspend fun searchUnifiedInternal(userId: String, query: String): List<SearchHit> {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return emptyList()
         val remote = apiClient?.searchUnified(trimmed)
@@ -113,7 +119,12 @@ class SqlIntegrationsRepository(
         }
     }
 
-    override suspend fun createLabel(userId: String, name: String, colorHex: String): AppResult<String> {
+    override suspend fun createLabel(userId: String, name: String, colorHex: String): AppResult<String> =
+        withContext(Dispatchers.Default) {
+            createLabelInternal(userId, name, colorHex)
+        }
+
+    private suspend fun createLabelInternal(userId: String, name: String, colorHex: String): AppResult<String> {
         val trimmedName = name.trim()
         val trimmedColor = colorHex.trim().ifBlank { "#059669" }
         if (trimmedName.isBlank()) {
@@ -132,15 +143,27 @@ class SqlIntegrationsRepository(
         return AppResult.Success(id)
     }
 
-    override suspend fun deleteLabel(userId: String, labelId: String): AppResult<Unit> {
-        apiClient?.deleteLabel(labelId)
-        val now = clock.nowMillis()
-        database.integrationsQueries.softDeleteLabel(now, now, labelId)
-        syncEngine?.refreshPendingStatus(userId)
-        return AppResult.Success(Unit)
-    }
+    override suspend fun deleteLabel(userId: String, labelId: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            apiClient?.deleteLabel(labelId)
+            val now = clock.nowMillis()
+            database.integrationsQueries.softDeleteLabel(now, now, labelId)
+            syncEngine?.refreshPendingStatus(userId)
+            AppResult.Success(Unit)
+        }
 
     override suspend fun scheduleLocalReminder(
+        userId: String,
+        reminderId: String?,
+        title: String,
+        body: String,
+        triggerAtMillis: Long,
+        relatedId: String?,
+    ): AppResult<String> = withContext(Dispatchers.Default) {
+        scheduleLocalReminderInternal(userId, reminderId, title, body, triggerAtMillis, relatedId)
+    }
+
+    private suspend fun scheduleLocalReminderInternal(
         userId: String,
         reminderId: String?,
         title: String,
@@ -182,17 +205,27 @@ class SqlIntegrationsRepository(
         return AppResult.Success(id)
     }
 
-    override suspend fun markNotificationRead(notificationId: String): AppResult<Unit> {
-        database.integrationsQueries.markNotificationRead(notificationId)
-        return AppResult.Success(Unit)
-    }
+    override suspend fun markNotificationRead(notificationId: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            database.integrationsQueries.markNotificationRead(notificationId)
+            AppResult.Success(Unit)
+        }
 
-    override suspend fun markAllNotificationsRead(userId: String): AppResult<Unit> {
-        database.integrationsQueries.markAllNotificationsRead(userId)
-        return AppResult.Success(Unit)
-    }
+    override suspend fun markAllNotificationsRead(userId: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            database.integrationsQueries.markAllNotificationsRead(userId)
+            AppResult.Success(Unit)
+        }
 
     override suspend fun connectGoogleCalendar(
+        userId: String,
+        authCode: String,
+        redirectUri: String?,
+    ): AppResult<GoogleIntegrationState> = withContext(Dispatchers.Default) {
+        connectGoogleCalendarInternal(userId, authCode, redirectUri)
+    }
+
+    private suspend fun connectGoogleCalendarInternal(
         userId: String,
         authCode: String,
         redirectUri: String?,
@@ -242,34 +275,36 @@ class SqlIntegrationsRepository(
         )
     }
 
-    override suspend fun disconnectGoogleCalendar(userId: String): AppResult<Unit> {
-        apiClient?.disconnectGoogleIntegration()
-        val current = observeGoogleIntegration(userId).first()
-        database.integrationsQueries.upsertGoogleIntegration(
-            user_id = userId,
-            connected = 0L,
-            provider = "google_calendar",
-            scope = null,
-            push_token = current.pushToken,
-            updated_at = clock.nowMillis(),
-        )
-        return AppResult.Success(Unit)
-    }
-
-    override suspend fun registerPushToken(userId: String, token: String): AppResult<Unit> {
-        val trimmed = token.trim()
-        if (trimmed.isBlank()) {
-            return AppResult.Failure(AppError.Validation(message = "Token push vacío"))
+    override suspend fun disconnectGoogleCalendar(userId: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            apiClient?.disconnectGoogleIntegration()
+            val current = observeGoogleIntegration(userId).first()
+            database.integrationsQueries.upsertGoogleIntegration(
+                user_id = userId,
+                connected = 0L,
+                provider = "google_calendar",
+                scope = null,
+                push_token = current.pushToken,
+                updated_at = clock.nowMillis(),
+            )
+            AppResult.Success(Unit)
         }
-        val current = observeGoogleIntegration(userId).first()
-        database.integrationsQueries.upsertGoogleIntegration(
-            user_id = userId,
-            connected = if (current.connected) 1L else 0L,
-            provider = current.provider,
-            scope = current.scope,
-            push_token = trimmed,
-            updated_at = clock.nowMillis(),
-        )
-        return AppResult.Success(Unit)
-    }
+
+    override suspend fun registerPushToken(userId: String, token: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            val trimmed = token.trim()
+            if (trimmed.isBlank()) {
+                return@withContext AppResult.Failure(AppError.Validation(message = "Token push vacío"))
+            }
+            val current = observeGoogleIntegration(userId).first()
+            database.integrationsQueries.upsertGoogleIntegration(
+                user_id = userId,
+                connected = if (current.connected) 1L else 0L,
+                provider = current.provider,
+                scope = current.scope,
+                push_token = trimmed,
+                updated_at = clock.nowMillis(),
+            )
+            AppResult.Success(Unit)
+        }
 }

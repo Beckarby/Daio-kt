@@ -19,6 +19,7 @@ import com.beckarby.daio.feature.academic.domain.repository.SaveDocumentInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 class SqlDocumentRepository(
     private val database: DaioDatabase,
@@ -34,6 +35,14 @@ class SqlDocumentRepository(
             .map { rows -> rows.map { it.toDomain() } }
 
     override suspend fun enqueueDocumentUpload(
+        userId: String,
+        input: SaveDocumentInput,
+        isOnline: Boolean,
+    ): AppResult<String> = withContext(Dispatchers.Default) {
+        enqueueDocumentUploadInternal(userId, input, isOnline)
+    }
+
+    private suspend fun enqueueDocumentUploadInternal(
         userId: String,
         input: SaveDocumentInput,
         isOnline: Boolean,
@@ -83,7 +92,12 @@ class SqlDocumentRepository(
         return AppResult.Success(id)
     }
 
-    override suspend fun processUploadQueue(userId: String, isOnline: Boolean): AppResult<Int> {
+    override suspend fun processUploadQueue(userId: String, isOnline: Boolean): AppResult<Int> =
+        withContext(Dispatchers.Default) {
+            processUploadQueueInternal(userId, isOnline)
+        }
+
+    private suspend fun processUploadQueueInternal(userId: String, isOnline: Boolean): AppResult<Int> {
         if (!isOnline) return AppResult.Success(0)
         val pending = database.documentQueries.selectPendingUploadDocuments(userId).executeAsList()
         if (pending.isEmpty()) return AppResult.Success(0)
@@ -105,6 +119,14 @@ class SqlDocumentRepository(
     }
 
     override suspend fun retryUpload(
+        userId: String,
+        documentId: String,
+        isOnline: Boolean,
+    ): AppResult<Unit> = withContext(Dispatchers.Default) {
+        retryUploadInternal(userId, documentId, isOnline)
+    }
+
+    private suspend fun retryUploadInternal(
         userId: String,
         documentId: String,
         isOnline: Boolean,
@@ -138,6 +160,14 @@ class SqlDocumentRepository(
         userId: String,
         documentId: String,
         isOnline: Boolean,
+    ): AppResult<Unit> = withContext(Dispatchers.Default) {
+        downloadDocumentInternal(userId, documentId, isOnline)
+    }
+
+    private suspend fun downloadDocumentInternal(
+        userId: String,
+        documentId: String,
+        isOnline: Boolean,
     ): AppResult<Unit> {
         val row = database.documentQueries.selectDocumentById(documentId).executeAsOneOrNull()
             ?: return AppResult.Failure(AppError.Unknown("Documento no encontrado"))
@@ -152,16 +182,17 @@ class SqlDocumentRepository(
         return AppResult.Success(Unit)
     }
 
-    override suspend fun deleteDocument(userId: String, documentId: String): AppResult<Unit> {
-        val now = clock.nowMillis()
-        database.documentQueries.softDeleteDocument(
-            deleted_at = now,
-            updated_at = now,
-            id = documentId,
-        )
-        syncEngine?.refreshPendingStatus(userId)
-        return AppResult.Success(Unit)
-    }
+    override suspend fun deleteDocument(userId: String, documentId: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            val now = clock.nowMillis()
+            database.documentQueries.softDeleteDocument(
+                deleted_at = now,
+                updated_at = now,
+                id = documentId,
+            )
+            syncEngine?.refreshPendingStatus(userId)
+            AppResult.Success(Unit)
+        }
 }
 
 private fun Document.toDomain(): AcademicDocument = AcademicDocument(

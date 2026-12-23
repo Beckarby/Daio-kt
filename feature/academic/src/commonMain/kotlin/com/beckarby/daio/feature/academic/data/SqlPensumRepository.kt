@@ -25,7 +25,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SqlPensumRepository(
@@ -109,11 +111,19 @@ class SqlPensumRepository(
                             programName = active.program,
                             semesters = domainSemesters,
                         )
-                    }
+                    }.flowOn(Dispatchers.Default)
                 }
             }
 
     override suspend fun createCurriculum(
+        userId: String,
+        programName: String,
+        curriculumName: String,
+    ): AppResult<String> = withContext(Dispatchers.Default) {
+        createCurriculumInternal(userId, programName, curriculumName)
+    }
+
+    private suspend fun createCurriculumInternal(
         userId: String,
         programName: String,
         curriculumName: String,
@@ -154,6 +164,16 @@ class SqlPensumRepository(
         name: String,
         semesterNumber: Int,
         isProjected: Boolean,
+    ): AppResult<String> = withContext(Dispatchers.Default) {
+        addSemesterInternal(userId, curriculumId, name, semesterNumber, isProjected)
+    }
+
+    private suspend fun addSemesterInternal(
+        userId: String,
+        curriculumId: String,
+        name: String,
+        semesterNumber: Int,
+        isProjected: Boolean,
     ): AppResult<String> {
         val trimmed = name.trim()
         if (trimmed.isBlank()) {
@@ -180,6 +200,15 @@ class SqlPensumRepository(
         curriculumId: String,
         semesterId: String,
         moveUp: Boolean,
+    ): AppResult<Unit> = withContext(Dispatchers.Default) {
+        moveProjectedSemesterInternal(userId, curriculumId, semesterId, moveUp)
+    }
+
+    private suspend fun moveProjectedSemesterInternal(
+        userId: String,
+        curriculumId: String,
+        semesterId: String,
+        moveUp: Boolean,
     ): AppResult<Unit> {
         val semesters = database.pensumQueries.selectSemestersByCurriculum(curriculumId)
             .executeAsList()
@@ -202,7 +231,12 @@ class SqlPensumRepository(
         return AppResult.Success(Unit)
     }
 
-    override suspend fun saveCourse(userId: String, input: SavePensumCourseInput): AppResult<String> {
+    override suspend fun saveCourse(userId: String, input: SavePensumCourseInput): AppResult<String> =
+        withContext(Dispatchers.Default) {
+            saveCourseInternal(userId, input)
+        }
+
+    private suspend fun saveCourseInternal(userId: String, input: SavePensumCourseInput): AppResult<String> {
         val trimmedCode = input.code.trim().uppercase()
         val trimmedName = input.name.trim()
         if (trimmedCode.isBlank() || trimmedName.length < 2) {
@@ -259,6 +293,16 @@ class SqlPensumRepository(
     }
 
     override suspend fun updateCourseStatus(
+        userId: String,
+        courseId: String,
+        status: CurriculumCourseStatus,
+        finalGrade: Double?,
+        activePeriodId: String?,
+    ): AppResult<Unit> = withContext(Dispatchers.Default) {
+        updateCourseStatusInternal(userId, courseId, status, finalGrade, activePeriodId)
+    }
+
+    private suspend fun updateCourseStatusInternal(
         userId: String,
         courseId: String,
         status: CurriculumCourseStatus,
@@ -324,32 +368,40 @@ class SqlPensumRepository(
         )
     }
 
-    override suspend fun deleteCourse(userId: String, courseId: String): AppResult<Unit> {
-        val now = clock.nowMillis()
-        database.transaction {
-            database.pensumQueries.softDeletePrelationsByCourse(now, now, courseId)
-            database.pensumQueries.softDeleteCourse(now, now, courseId)
+    override suspend fun deleteCourse(userId: String, courseId: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            val now = clock.nowMillis()
+            database.transaction {
+                database.pensumQueries.softDeletePrelationsByCourse(now, now, courseId)
+                database.pensumQueries.softDeleteCourse(now, now, courseId)
+            }
+            syncEngine?.refreshPendingStatus(userId)
+            AppResult.Success(Unit)
         }
-        syncEngine?.refreshPendingStatus(userId)
-        return AppResult.Success(Unit)
-    }
 
     override suspend fun exportSnapshot(
         userId: String,
         includeTeacherEmails: Boolean,
-    ): AppResult<PensumSnapshot> {
+    ): AppResult<PensumSnapshot> = withContext(Dispatchers.Default) {
         val overview = observeCurriculum(userId).first()
-            ?: return AppResult.Failure(AppError.Unknown("No hay pensum activo"))
+            ?: return@withContext AppResult.Failure(AppError.Unknown("No hay pensum activo"))
         val code = "DAIO-${idGenerator.nextId().take(6).uppercase()}"
         val snapshot = PensumSnapshotSerializer.export(
             overview = overview,
             shareCode = code,
             includeTeacherEmails = includeTeacherEmails,
         )
-        return AppResult.Success(snapshot)
+        AppResult.Success(snapshot)
     }
 
     override suspend fun importSnapshot(
+        userId: String,
+        snapshot: PensumSnapshot,
+    ): AppResult<String> = withContext(Dispatchers.Default) {
+        importSnapshotInternal(userId, snapshot)
+    }
+
+    private suspend fun importSnapshotInternal(
         userId: String,
         snapshot: PensumSnapshot,
     ): AppResult<String> {

@@ -16,6 +16,7 @@ import com.beckarby.daio.feature.planning.domain.repository.CalendarRepository
 import com.beckarby.daio.feature.planning.domain.repository.PlanningRepository
 import com.beckarby.daio.feature.planning.domain.repository.SaveEventInput
 import com.beckarby.daio.feature.planning.domain.usecase.CalendarEngine
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -109,12 +111,12 @@ class CalendarViewModel(
             viewMode = mode,
             monthTitle = CalendarEngine.formatMonthTitle(year, month),
             selectedDateIso = selectedIso,
-            selectedDateTitle = "Actividades del $selectedIso",
+            selectedDateTitle = "Actividades del ${CalendarEngine.formatReadableDate(selectedIso)}",
             monthCells = monthCells,
             weekCells = weekCells,
             agendaItems = agenda,
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = CalendarUiState(),

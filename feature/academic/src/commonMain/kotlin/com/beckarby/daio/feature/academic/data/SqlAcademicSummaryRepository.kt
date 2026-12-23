@@ -15,6 +15,7 @@ import com.beckarby.daio.feature.academic.domain.repository.UpcomingEventSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
 
 class SqlAcademicSummaryRepository(
     private val database: DaioDatabase,
@@ -93,12 +94,14 @@ class SqlAcademicSummaryRepository(
         }
 
     override suspend fun markTaskCompleted(userId: String, taskId: String) {
-        database.taskQueries.updateTaskStatusLocal(
-            status = "Delivered",
-            grade = null,
-            updated_at = clock.nowMillis(),
-            id = taskId,
-        )
-        syncEngine?.refreshPendingStatus(userId)
+        withContext(Dispatchers.Default) {
+            database.taskQueries.updateTaskStatusLocal(
+                status = "Delivered",
+                grade = null,
+                updated_at = clock.nowMillis(),
+                id = taskId,
+            )
+            syncEngine?.refreshPendingStatus(userId)
+        }
     }
 }
