@@ -7,7 +7,9 @@ import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.common.AppError
 import com.beckarby.daio.core.common.AppResult
 import com.beckarby.daio.core.platform.ConnectivityMonitor
+import com.beckarby.daio.core.platform.DocumentPlatformActions
 import com.beckarby.daio.core.platform.PickedFile
+import com.beckarby.daio.core.platform.createPlatformDocumentActions
 import com.beckarby.daio.feature.academic.domain.model.AcademicDocument
 import com.beckarby.daio.feature.academic.domain.model.DocumentCategory
 import com.beckarby.daio.feature.academic.domain.model.DocumentDownloadStatus
@@ -74,6 +76,7 @@ class DocumentsViewModel(
     private val activePeriodStore: ActivePeriodStore,
     private val connectivityMonitor: ConnectivityMonitor,
     initialSubjectId: String? = null,
+    private val documentActions: DocumentPlatformActions = createPlatformDocumentActions(),
 ) : ViewModel() {
 
     private val selectedSubjectId = MutableStateFlow(initialSubjectId)
@@ -253,9 +256,19 @@ class DocumentsViewModel(
         _uploadDialog.update { current -> current?.let(transform) }
     }
 
-    fun applyPickedFile(pickedFile: PickedFile) {
+    fun applyPickedFile(
+        pickedFile: PickedFile,
+        sourceType: DocumentSourceType = DocumentSourceType.LocalFile,
+    ) {
         _uploadDialog.update { current ->
-            val base = current ?: UploadDocumentDialogState(subjectId = selectedSubjectId.value)
+            val base = current ?: UploadDocumentDialogState(
+                subjectId = selectedSubjectId.value,
+                category = if (sourceType == DocumentSourceType.CameraScan) {
+                    DocumentCategory.ClassNotes
+                } else {
+                    DocumentCategory.StudyGuide
+                },
+            )
             val suggestedTitle = base.title.ifBlank {
                 pickedFile.name.substringBeforeLast('.', missingDelimiterValue = pickedFile.name)
             }
@@ -264,7 +277,7 @@ class DocumentsViewModel(
                 fileName = pickedFile.name,
                 sizeBytes = pickedFile.sizeBytes,
                 localPath = pickedFile.uriOrPath,
-                sourceType = DocumentSourceType.LocalFile,
+                sourceType = sourceType,
                 error = null,
             )
         }
@@ -344,12 +357,38 @@ class DocumentsViewModel(
     fun downloadDocument(documentId: String) {
         viewModelScope.launch {
             downloadingIds.update { it + documentId }
+            val doc = uiState.value.documents.firstOrNull { it.id == documentId }
+            val savedPath = if (doc?.localPath != null) {
+                documentActions.saveCopyToDownloads(doc.localPath, doc.fileName)
+            } else {
+                null
+            }
             val res = documentRepository.downloadDocument(userId, documentId, connectivityMonitor.isOnline.value)
             downloadingIds.update { it - documentId }
             when (res) {
-                is AppResult.Success -> statusMessage.value = "Archivo listo para ver sin conexión."
+                is AppResult.Success -> {
+                    statusMessage.value = if (savedPath != null) {
+                        "Copia guardada en $savedPath"
+                    } else if (doc?.localPath == null) {
+                        "Este archivo aún no tiene copia local en el dispositivo."
+                    } else {
+                        "No se pudo guardar la copia en Descargas."
+                    }
+                }
                 is AppResult.Failure -> statusMessage.value = res.error.readableMessage()
             }
+        }
+    }
+
+    fun openDocument(doc: AcademicDocument) {
+        val path = doc.localPath
+        if (path.isNullOrBlank()) {
+            statusMessage.value = "Este documento no tiene copia local para abrir."
+            return
+        }
+        val opened = documentActions.openDocument(path, doc.fileName)
+        if (!opened) {
+            statusMessage.value = "No se encontró una aplicación compatible para abrir ${doc.fileName}."
         }
     }
 
@@ -360,8 +399,16 @@ class DocumentsViewModel(
     }
 
     fun shareDocument(doc: AcademicDocument) {
-        val link = doc.remoteUrl ?: doc.localPath ?: doc.fileName
-        statusMessage.value = "Enlace listo para compartir: $link"
+        val fallback = doc.remoteUrl ?: doc.localPath ?: doc.fileName
+        val shared = documentActions.shareDocument(
+            localPath = doc.localPath,
+            title = doc.title,
+            fileName = doc.fileName,
+            fallbackText = fallback,
+        )
+        if (!shared) {
+            statusMessage.value = "Enlace listo para compartir: $fallback"
+        }
     }
 }
 

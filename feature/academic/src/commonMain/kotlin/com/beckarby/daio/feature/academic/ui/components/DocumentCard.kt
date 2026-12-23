@@ -39,10 +39,8 @@ import com.beckarby.daio.feature.academic.domain.model.DocumentUploadStatus
 @Composable
 internal fun DocumentCard(
     document: AcademicDocument,
-    isDownloading: Boolean,
     onOpenViewer: () -> Unit,
     onShareClick: () -> Unit,
-    onDownloadClick: () -> Unit,
     onRetryUploadClick: () -> Unit,
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -86,7 +84,7 @@ internal fun DocumentCard(
                 Text(
                     text = document.title,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
@@ -138,28 +136,6 @@ internal fun DocumentCard(
                             contentDescription = "Compartir documento",
                             modifier = Modifier.size(18.dp),
                         )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    if (isDownloading) {
-                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        }
-                    } else {
-                        IconButton(onClick = onDownloadClick, modifier = Modifier.size(48.dp)) {
-                            Icon(
-                                imageVector = DaioIcons.Download,
-                                contentDescription = "Descargar",
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
                     }
                 }
 

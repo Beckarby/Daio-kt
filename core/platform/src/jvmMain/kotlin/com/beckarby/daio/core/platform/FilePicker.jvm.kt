@@ -8,7 +8,7 @@ import java.io.File
 import javax.swing.SwingUtilities
 
 private class JvmFilePicker : FilePicker {
-    override suspend fun pickFile(): PickedFile? = withContext(Dispatchers.IO) {
+    override suspend fun pickFile(mimeTypes: List<String>): PickedFile? = withContext(Dispatchers.IO) {
         var selected: PickedFile? = null
         SwingUtilities.invokeAndWait {
             val dialog = FileDialog(null as Frame?, "Seleccionar archivo", FileDialog.LOAD)

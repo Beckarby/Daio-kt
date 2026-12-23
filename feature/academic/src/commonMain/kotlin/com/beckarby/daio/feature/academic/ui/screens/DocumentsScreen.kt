@@ -1,9 +1,9 @@
 package com.beckarby.daio.feature.academic.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,9 +16,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,16 +33,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.beckarby.daio.core.designsystem.components.DaioBanner
 import com.beckarby.daio.core.designsystem.components.DaioBannerVariant
-import com.beckarby.daio.core.designsystem.components.DaioButton
-import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.components.DaioCard
 import com.beckarby.daio.core.designsystem.components.DaioCardVariant
-import com.beckarby.daio.core.designsystem.components.DaioEmptyState
 import com.beckarby.daio.core.designsystem.components.DaioFab
 import com.beckarby.daio.core.designsystem.components.DaioFilterChip
 import com.beckarby.daio.core.designsystem.components.DaioIcons
@@ -50,7 +54,6 @@ import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.core.platform.PickedFile
-import com.beckarby.daio.core.platform.createPlatformExternalBrowser
 import com.beckarby.daio.core.platform.createPlatformFilePicker
 import com.beckarby.daio.feature.academic.domain.model.AcademicDocument
 import com.beckarby.daio.feature.academic.domain.model.DocumentCategory
@@ -64,7 +67,6 @@ import kotlinx.coroutines.launch
 /**
  * 18_Gestion_de_documentos
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DocumentsScreen(
     state: DocumentsUiState,
@@ -77,7 +79,6 @@ internal fun DocumentsScreen(
     onOpenUploadDialog: (DocumentSourceType) -> Unit,
     onOpenViewer: (String) -> Unit,
     onShareDocument: (AcademicDocument) -> Unit,
-    onDownloadDocument: (String) -> Unit,
     onRetrySingleUpload: (String) -> Unit,
     onRetryQueue: () -> Unit,
     onDeleteDocument: (String) -> Unit,
@@ -85,11 +86,10 @@ internal fun DocumentsScreen(
     onUploadDialogUpdate: ((UploadDocumentDialogState) -> UploadDocumentDialogState) -> Unit,
     onUploadDialogConfirm: () -> Unit,
     onUploadDialogDismiss: () -> Unit,
-    onLocalFilePicked: (PickedFile) -> Unit,
+    onLocalFilePicked: (PickedFile, DocumentSourceType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val filePicker = remember { createPlatformFilePicker() }
-    val externalBrowser = remember { createPlatformExternalBrowser() }
     val scope = rememberCoroutineScope()
     val strings = DaioTheme.strings
 
@@ -218,30 +218,20 @@ internal fun DocumentsScreen(
                     }
                 }
 
-                if (state.documents.isEmpty()) {
-                    item {
-                        DaioEmptyState(
-                            title = "Sin documentos",
-                            description = "Sube guías de estudio, talleres o digitaliza apuntes con el botón +.",
-                            actionLabel = "Subir documento",
-                            onActionClick = { onOpenUploadDialog(DocumentSourceType.LocalFile) },
-                        )
-                    }
-                } else {
+                if (state.documents.isNotEmpty()) {
                     items(state.documents, key = { it.id }) { doc ->
                         DocumentCard(
                             document = doc,
-                            isDownloading = doc.id in state.downloadingIds,
                             onOpenViewer = { onOpenViewer(doc.id) },
                             onShareClick = { onShareDocument(doc) },
-                            onDownloadClick = { onDownloadDocument(doc.id) },
                             onRetryUploadClick = { onRetrySingleUpload(doc.id) },
                             onDeleteClick = { onDeleteDocument(doc.id) },
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
 
-                // "Digitalizar Apuntes" card matching mockup 18
+                // Single upload prompt card ("Subir documentos / apuntes")
                 item {
                     DaioCard(variant = DaioCardVariant.Outlined) {
                         Column(
@@ -249,15 +239,24 @@ internal fun DocumentsScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                         ) {
-                            Icon(
-                                imageVector = DaioIcons.Camera,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(28.dp),
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = DaioIcons.Upload,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
                             Text(
                                 text = strings.digitizeNotesTitle,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                textAlign = TextAlign.Center,
                             )
                             Text(
                                 text = strings.digitizeNotesDesc,
@@ -265,47 +264,68 @@ internal fun DocumentsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
                             )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
-                                verticalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
+                            Spacer(Modifier.height(DaioSpacing.xs))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                             ) {
-                                TextButton(
+                                OutlinedButton(
                                     onClick = {
                                         scope.launch {
-                                            val picked = filePicker.pickFile()
+                                            val picked = filePicker.pickFile(listOf("*/*"))
                                             if (picked != null) {
-                                                onLocalFilePicked(picked)
+                                                onLocalFilePicked(picked, DocumentSourceType.LocalFile)
                                             }
                                         }
                                     },
-                                ) {
-                                    Icon(DaioIcons.Camera, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(strings.scanOrImageLabel)
-                                }
-                                TextButton(
-                                    onClick = {
-                                        externalBrowser.openUrl("https://drive.google.com")
-                                    },
-                                ) {
-                                    Icon(DaioIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(strings.openGoogleDriveLabel)
-                                }
-                                TextButton(
-                                    onClick = {
-                                        scope.launch {
-                                            val picked = filePicker.pickFile()
-                                            if (picked != null) {
-                                                onLocalFilePicked(picked)
-                                            }
-                                        }
-                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = MaterialTheme.shapes.medium,
+                                    contentPadding = PaddingValues(horizontal = DaioSpacing.sm, vertical = 10.dp),
                                 ) {
                                     Icon(DaioIcons.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(strings.localFilesLabel)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = strings.localFilesLabel,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            val picked = filePicker.capturePhoto()
+                                            if (picked != null) {
+                                                onLocalFilePicked(picked, DocumentSourceType.CameraScan)
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = MaterialTheme.shapes.medium,
+                                    contentPadding = PaddingValues(horizontal = DaioSpacing.sm, vertical = 10.dp),
+                                ) {
+                                    Icon(DaioIcons.Camera, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = strings.scanOrImageLabel,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            TextButton(
+                                onClick = {
+                                    scope.launch {
+                                        val picked = filePicker.pickFromGoogleDrive()
+                                        if (picked != null) {
+                                            onLocalFilePicked(picked, DocumentSourceType.GoogleDrive)
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(DaioIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(strings.openGoogleDriveLabel)
                             }
                         }
                     }
@@ -315,50 +335,201 @@ internal fun DocumentsScreen(
     }
 
     if (uploadDialog != null) {
+        val selectedSubjectLabel = state.subjectOptions
+            .firstOrNull { it.id == uploadDialog.subjectId }
+            ?.label
+            ?: state.subjectOptions.firstOrNull()?.label
+            ?: "Sin materia"
+
+        val applyPickedToDialog: (PickedFile, DocumentSourceType) -> Unit = { picked, source ->
+            onUploadDialogUpdate {
+                it.copy(
+                    title = it.title.ifBlank {
+                        picked.name.substringBeforeLast('.', picked.name)
+                    },
+                    fileName = picked.name,
+                    sizeBytes = picked.sizeBytes,
+                    localPath = picked.uriOrPath,
+                    sourceType = source,
+                    category = if (source == DocumentSourceType.CameraScan) {
+                        DocumentCategory.ClassNotes
+                    } else {
+                        it.category
+                    },
+                    error = null,
+                )
+            }
+        }
+
+        val pickLocalToDialog: () -> Unit = {
+            scope.launch {
+                val picked = filePicker.pickFile(listOf("*/*"))
+                if (picked != null) applyPickedToDialog(picked, DocumentSourceType.LocalFile)
+            }
+        }
+
+        val capturePhotoToDialog: () -> Unit = {
+            scope.launch {
+                val picked = filePicker.capturePhoto()
+                if (picked != null) applyPickedToDialog(picked, DocumentSourceType.CameraScan)
+            }
+        }
+
+        val pickDriveToDialog: () -> Unit = {
+            scope.launch {
+                val picked = filePicker.pickFromGoogleDrive()
+                if (picked != null) applyPickedToDialog(picked, DocumentSourceType.GoogleDrive)
+            }
+        }
+
         AlertDialog(
             onDismissRequest = onUploadDialogDismiss,
-            title = { Text("Subir Documento") },
+            title = {
+                Text(
+                    text = strings.digitizeNotesTitle,
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
+                ) {
+                    // File picker / preview card
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        if (uploadDialog.fileName.isBlank()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(DaioSpacing.md),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
+                            ) {
+                                Icon(
+                                    imageVector = DaioIcons.Upload,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                                Text(
+                                    text = "Selecciona un archivo o imagen",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
+                                ) {
+                                    OutlinedButton(
+                                        onClick = pickLocalToDialog,
+                                        modifier = Modifier.weight(1f),
+                                        shape = MaterialTheme.shapes.small,
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                    ) {
+                                        Icon(DaioIcons.Folder, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Archivo", maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = capturePhotoToDialog,
+                                        modifier = Modifier.weight(1f),
+                                        shape = MaterialTheme.shapes.small,
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                    ) {
+                                        Icon(DaioIcons.Camera, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Cámara", maxLines = 1)
+                                    }
+                                }
+                                TextButton(onClick = pickDriveToDialog) {
+                                    Icon(DaioIcons.Upload, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(strings.openGoogleDriveLabel)
+                                }
+                            }
+                        } else {
+                            val ext = uploadDialog.fileName
+                                .substringAfterLast('.', missingDelimiterValue = "DOC")
+                                .uppercase()
+                                .take(5)
+                            val formattedSize = PickedFile(
+                                name = uploadDialog.fileName,
+                                sizeBytes = uploadDialog.sizeBytes.coerceAtLeast(1L),
+                                uriOrPath = uploadDialog.localPath.orEmpty(),
+                            ).formattedSize()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(DaioSpacing.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = ext,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        maxLines = 1,
+                                    )
+                                }
+                                Spacer(Modifier.width(DaioSpacing.sm))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = uploadDialog.fileName,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = formattedSize,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                TextButton(
+                                    onClick = pickLocalToDialog,
+                                ) {
+                                    Text("Cambiar")
+                                }
+                            }
+                        }
+                    }
+
                     DaioTextField(
                         value = uploadDialog.title,
                         onValueChange = { v -> onUploadDialogUpdate { it.copy(title = v, error = null) } },
                         label = "Título del documento",
+                        placeholder = "Ej. Guía de ejercicios Unidad 2",
                     )
-                    DaioTextField(
-                        value = uploadDialog.fileName,
-                        onValueChange = { v -> onUploadDialogUpdate { it.copy(fileName = v, error = null) } },
-                        label = "Nombre de archivo",
-                    )
-                    DaioButton(
-                        text = "Seleccionar archivo local",
-                        onClick = {
-                            scope.launch {
-                                val picked = filePicker.pickFile()
-                                if (picked != null) {
-                                    onUploadDialogUpdate {
-                                        it.copy(
-                                            title = it.title.ifBlank {
-                                                picked.name.substringBeforeLast('.', picked.name)
-                                            },
-                                            fileName = picked.name,
-                                            sizeBytes = picked.sizeBytes,
-                                            localPath = picked.uriOrPath,
-                                            sourceType = DocumentSourceType.LocalFile,
-                                            error = null,
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                        variant = DaioButtonVariant.Secondary,
-                    )
+
+                    if (state.subjectOptions.size > 1) {
+                        DaioSelect(
+                            selectedLabel = selectedSubjectLabel,
+                            options = state.subjectOptions.map { it.id to it.label },
+                            onOptionSelected = { sid -> onUploadDialogUpdate { it.copy(subjectId = sid) } },
+                            label = strings.subjectLabel,
+                        )
+                    }
+
                     DaioSelect(
                         selectedLabel = uploadDialog.category.label,
                         options = DocumentCategory.entries.map { it to it.label },
                         onOptionSelected = { cat -> onUploadDialogUpdate { it.copy(category = cat) } },
                         label = "Categoría",
                     )
+
                     DaioTextField(
                         value = uploadDialog.unitLabel,
                         onValueChange = { v -> onUploadDialogUpdate { it.copy(unitLabel = v) } },
@@ -373,6 +544,7 @@ internal fun DocumentsScreen(
                             "Ej. Unidad 1"
                         },
                     )
+
                     if (uploadDialog.error != null) {
                         Text(
                             text = uploadDialog.error,
@@ -383,10 +555,16 @@ internal fun DocumentsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = onUploadDialogConfirm) { Text("Subir") }
+                Button(
+                    onClick = onUploadDialogConfirm,
+                    enabled = uploadDialog.title.isNotBlank() && uploadDialog.fileName.isNotBlank(),
+                    shape = MaterialTheme.shapes.medium,
+                ) {
+                    Text("Subir")
+                }
             },
             dismissButton = {
-                TextButton(onClick = onUploadDialogDismiss) { Text("Cancelar") }
+                TextButton(onClick = onUploadDialogDismiss) { Text(strings.cancelLabel) }
             },
         )
     }

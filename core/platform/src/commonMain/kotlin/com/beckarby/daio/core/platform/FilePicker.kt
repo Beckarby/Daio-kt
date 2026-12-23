@@ -19,7 +19,9 @@ data class PickedFile(
  * Platform-backed file selector interface.
  */
 interface FilePicker {
-    suspend fun pickFile(): PickedFile?
+    suspend fun pickFile(mimeTypes: List<String> = listOf("*/*")): PickedFile?
+    suspend fun capturePhoto(): PickedFile? = null
+    suspend fun pickFromGoogleDrive(): PickedFile? = pickFile()
 }
 
 expect fun createPlatformFilePicker(): FilePicker

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="documents" path="documents/" />
+    <files-path name="scans" path="scans/" />
+    <files-path name="all_files" path="." />
+    <cache-path name="cache" path="." />
+</paths>

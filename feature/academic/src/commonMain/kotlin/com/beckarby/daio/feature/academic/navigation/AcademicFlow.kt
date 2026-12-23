@@ -50,15 +50,22 @@ fun AcademicFlow(
     activePeriodStore: ActivePeriodStore,
     openSubjectDetailId: String? = null,
     onSubjectDetailConsumed: () -> Unit = {},
+    onBackFromInitialDetail: (() -> Unit)? = null,
     onSubScreenChanged: (Boolean) -> Unit = {},
 ) {
-    val backStack = remember { mutableStateListOf<AcademicDestination>(AcademicDestination.List) }
+    val backStack = remember(openSubjectDetailId, onBackFromInitialDetail) {
+        if (openSubjectDetailId != null && onBackFromInitialDetail != null) {
+            mutableStateListOf<AcademicDestination>(AcademicDestination.Detail(openSubjectDetailId))
+        } else {
+            mutableStateListOf<AcademicDestination>(AcademicDestination.List)
+        }
+    }
     var formNonce by remember { androidx.compose.runtime.mutableStateOf(0) }
     val current = backStack.lastOrNull() ?: AcademicDestination.List
     val activePeriod by activePeriodStore.activePeriod.collectAsState()
 
     LaunchedEffect(openSubjectDetailId) {
-        if (openSubjectDetailId != null) {
+        if (openSubjectDetailId != null && onBackFromInitialDetail == null) {
             backStack.clear()
             backStack.add(AcademicDestination.List)
             backStack.add(AcademicDestination.Detail(openSubjectDetailId))
@@ -77,6 +84,8 @@ fun AcademicFlow(
     fun popBack() {
         if (backStack.size > 1) {
             backStack.removeAt(backStack.lastIndex)
+        } else if (onBackFromInitialDetail != null) {
+            onBackFromInitialDetail()
         }
     }
 
@@ -165,7 +174,6 @@ fun AcademicFlow(
                 onOpenUploadDialog = { source -> viewModel.openUploadDialog(source) },
                 onOpenViewer = { docId -> backStack.add(AcademicDestination.DocumentViewer(docId)) },
                 onShareDocument = viewModel::shareDocument,
-                onDownloadDocument = viewModel::downloadDocument,
                 onRetrySingleUpload = viewModel::retrySingleUpload,
                 onRetryQueue = viewModel::retryQueue,
                 onDeleteDocument = viewModel::deleteDocument,
@@ -196,8 +204,10 @@ fun AcademicFlow(
             DocumentViewerScreen(
                 document = document,
                 subjectName = subjectName,
+                statusMessage = state.statusMessage,
+                onDismissStatusMessage = viewModel::dismissStatusMessage,
                 onBackClick = ::popBack,
-                onDownloadClick = { document?.let { viewModel.downloadDocument(it.id) } },
+                onOpenFileClick = { document?.let { viewModel.openDocument(it) } },
                 onShareClick = { document?.let { viewModel.shareDocument(it) } },
                 onRetryUploadClick = { document?.let { viewModel.retrySingleUpload(it.id) } },
                 onDeleteClick = {

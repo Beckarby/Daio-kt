@@ -25,24 +25,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.beckarby.daio.core.designsystem.components.DaioBanner
+import com.beckarby.daio.core.designsystem.components.DaioBannerVariant
 import com.beckarby.daio.core.designsystem.components.DaioButton
 import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.components.DaioCard
 import com.beckarby.daio.core.designsystem.components.DaioCardVariant
-import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.feature.academic.domain.model.AcademicDocument
 import com.beckarby.daio.feature.academic.domain.model.DocumentUploadStatus
+import com.beckarby.daio.feature.academic.ui.components.DocumentPreviewSurface
 
 @Composable
 internal fun DocumentViewerScreen(
     document: AcademicDocument?,
     subjectName: String?,
+    statusMessage: String? = null,
+    onDismissStatusMessage: () -> Unit = {},
     onBackClick: () -> Unit,
-    onDownloadClick: () -> Unit,
+    onOpenFileClick: () -> Unit = {},
     onShareClick: () -> Unit,
     onRetryUploadClick: () -> Unit,
     onDeleteClick: () -> Unit,
@@ -76,6 +80,15 @@ internal fun DocumentViewerScreen(
                         .padding(DaioSpacing.lg),
                     verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
                 ) {
+                    if (statusMessage != null) {
+                        DaioBanner(
+                            message = statusMessage,
+                            variant = DaioBannerVariant.Info,
+                            actionLabel = "Cerrar",
+                            onActionClick = onDismissStatusMessage,
+                        )
+                    }
+
                     DaioCard(variant = DaioCardVariant.Filled) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
@@ -107,36 +120,10 @@ internal fun DocumentViewerScreen(
 
                     // Preview area
                     DaioCard(variant = DaioCardVariant.Outlined) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(220.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
-                                modifier = Modifier.padding(DaioSpacing.lg),
-                            ) {
-                                Icon(
-                                    imageVector = DaioIcons.Document,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(48.dp),
-                                )
-                                Text(
-                                    text = "Vista previa ${document.fileExtension}",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                )
-                                Text(
-                                    text = document.localPath ?: document.remoteUrl ?: "Archivo listo en DAIO",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+                        DocumentPreviewSurface(
+                            localPath = document.localPath,
+                            fileExtension = document.fileExtension,
+                        )
                     }
 
                     // Metadata & Sync status
@@ -155,22 +142,24 @@ internal fun DocumentViewerScreen(
                     }
 
                     // Actions
+                    if (!document.localPath.isNullOrBlank()) {
+                        DaioButton(
+                            text = "Abrir archivo",
+                            onClick = onOpenFileClick,
+                            variant = DaioButtonVariant.Primary,
+                        )
+                    }
                     if (document.uploadStatus == DocumentUploadStatus.QueuedOffline ||
                         document.uploadStatus == DocumentUploadStatus.Failed
                     ) {
                         DaioButton(
                             text = "Reintentar subida ahora",
                             onClick = onRetryUploadClick,
-                            variant = DaioButtonVariant.Primary,
+                            variant = DaioButtonVariant.Secondary,
                         )
                     }
                     DaioButton(
-                        text = "Descargar copia local",
-                        onClick = onDownloadClick,
-                        variant = DaioButtonVariant.Secondary,
-                    )
-                    DaioButton(
-                        text = "Compartir enlace",
+                        text = "Compartir documento",
                         onClick = onShareClick,
                         variant = DaioButtonVariant.Secondary,
                     )
