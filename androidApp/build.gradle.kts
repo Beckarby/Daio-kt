@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.androidApplication)
+    alias(libs.plugins.baselineprofile)
     alias(libs.plugins.composeCompiler)
 }
 
@@ -15,6 +16,8 @@ dependencies {
     implementation(project(":core:platform"))
 
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
@@ -55,4 +58,9 @@ android {
     buildFeatures {
         compose = true
     }
+}
+
+baselineProfile {
+    mergeIntoMain = true
+    saveInSrc = true
 }
