@@ -41,15 +41,22 @@ fun PlanningFlow(
     clock: DaioClock = SystemDaioClock(),
     openTaskDetailId: String? = null,
     onTaskDetailConsumed: () -> Unit = {},
+    onBackFromInitialDetail: (() -> Unit)? = null,
     filePicker: FilePicker = remember { createPlatformFilePicker() },
     onSubScreenChanged: (Boolean) -> Unit = {},
 ) {
-    val backStack = remember { mutableStateListOf<PlanningDestination>(PlanningDestination.List) }
+    val backStack = remember(openTaskDetailId, onBackFromInitialDetail) {
+        if (openTaskDetailId != null && onBackFromInitialDetail != null) {
+            mutableStateListOf<PlanningDestination>(PlanningDestination.Detail(openTaskDetailId))
+        } else {
+            mutableStateListOf<PlanningDestination>(PlanningDestination.List)
+        }
+    }
     val current = backStack.lastOrNull() ?: PlanningDestination.List
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(openTaskDetailId) {
-        if (openTaskDetailId != null) {
+        if (openTaskDetailId != null && onBackFromInitialDetail == null) {
             backStack.clear()
             backStack.add(PlanningDestination.List)
             backStack.add(PlanningDestination.Detail(openTaskDetailId))
@@ -64,6 +71,8 @@ fun PlanningFlow(
     fun popBack() {
         if (backStack.size > 1) {
             backStack.removeAt(backStack.lastIndex)
+        } else if (onBackFromInitialDetail != null) {
+            onBackFromInitialDetail()
         }
     }
 

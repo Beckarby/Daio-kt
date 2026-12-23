@@ -29,8 +29,22 @@ object CalendarEngine {
         7 to "DOM",
     )
 
+    private val shortMonthNames = listOf(
+        "ene", "feb", "mar", "abr", "may", "jun",
+        "jul", "ago", "sep", "oct", "nov", "dic",
+    )
+
     fun formatMonthTitle(year: Int, month: Int): String =
         "${monthNames.getOrElse(month - 1) { "" }} $year"
+
+    fun formatReadableDate(isoDate: String): String {
+        val parts = isoDate.split('-')
+        val year = parts.getOrNull(0)?.toIntOrNull() ?: return isoDate
+        val month = parts.getOrNull(1)?.toIntOrNull() ?: return isoDate
+        val day = parts.getOrNull(2)?.toIntOrNull() ?: return isoDate
+        val monthLabel = shortMonthNames.getOrNull(month - 1) ?: return isoDate
+        return "$day $monthLabel $year"
+    }
 
     fun todayIso(clock: DaioClock): String {
         val todayEpochDay = clock.nowMillis().floorDiv(86_400_000L)

@@ -1,6 +1,8 @@
 package com.beckarby.daio
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -18,12 +22,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.beckarby.daio.core.platform.Notifier
 import kotlinx.coroutines.launch
@@ -41,7 +48,6 @@ import com.beckarby.daio.core.designsystem.components.DaioBottomBarItem
 import com.beckarby.daio.core.designsystem.components.DaioButton
 import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.theme.daioOverlayTransitionSpec
-import com.beckarby.daio.core.designsystem.theme.daioTabTransitionSpec
 import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
@@ -72,10 +78,12 @@ import com.beckarby.daio.feature.settings.domain.repository.SettingsRepository
 import com.beckarby.daio.feature.settings.navigation.SettingsDestination
 import com.beckarby.daio.feature.settings.navigation.SettingsFlow
 
-enum class MainOverlay {
-    None,
-    Search,
-    Notifications,
+sealed interface MainOverlay {
+    data object None : MainOverlay
+    data object Search : MainOverlay
+    data object Notifications : MainOverlay
+    data class TaskDetail(val taskId: String) : MainOverlay
+    data class SubjectDetail(val subjectId: String) : MainOverlay
 }
 
 enum class MainTab(val id: String, val label: String) {
@@ -110,11 +118,37 @@ internal fun MainShell(
     modifier: Modifier = Modifier,
 ) {
     var selectedTab by remember { mutableStateOf(MainTab.Summary) }
+    val pagerState = rememberPagerState(
+        initialPage = selectedTab.ordinal,
+        pageCount = { MainTab.entries.size },
+    )
     var hideMainChrome by remember { mutableStateOf(false) }
-    var overlay by remember { mutableStateOf(MainOverlay.None) }
+    var overlay by remember { mutableStateOf<MainOverlay>(MainOverlay.None) }
     var settingsStartDestination by remember { mutableStateOf<SettingsDestination>(SettingsDestination.Home) }
-    var pendingSubjectDetailId by remember { mutableStateOf<String?>(null) }
-    var pendingTaskDetailId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(selectedTab) {
+        if (pagerState.currentPage != selectedTab.ordinal) {
+            pagerState.animateScrollToPage(
+                page = selectedTab.ordinal,
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+            )
+        }
+    }
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { page ->
+                val settledTab = MainTab.entries[page]
+                if (settledTab != selectedTab) {
+                    selectedTab = settledTab
+                    if (settledTab == MainTab.Settings) {
+                        settingsStartDestination = SettingsDestination.Home
+                        hideMainChrome = false
+                    }
+                }
+            }
+    }
     var showGoogleConnectDialog by remember { mutableStateOf(false) }
     var googleAuthInput by remember { mutableStateOf("") }
     var googleConnectError by remember { mutableStateOf<String?>(null) }
@@ -158,6 +192,30 @@ internal fun MainShell(
                     onMarkRead = notifVm::markRead,
                     onMarkAllRead = notifVm::markAllRead,
                     modifier = modifier,
+                )
+            }
+
+            is MainOverlay.TaskDetail -> {
+                PlanningFlow(
+                    userId = userId,
+                    repository = planningRepository,
+                    activePeriodStore = activePeriodStore,
+                    clock = clock,
+                    openTaskDetailId = activeOverlay.taskId,
+                    onBackFromInitialDetail = { overlay = MainOverlay.None },
+                )
+            }
+
+            is MainOverlay.SubjectDetail -> {
+                AcademicFlow(
+                    userId = userId,
+                    repository = academicRepository,
+                    pensumRepository = pensumRepository,
+                    documentRepository = documentRepository,
+                    connectivityMonitor = connectivityMonitor,
+                    activePeriodStore = activePeriodStore,
+                    openSubjectDetailId = activeOverlay.subjectId,
+                    onBackFromInitialDetail = { overlay = MainOverlay.None },
                 )
             }
 
@@ -226,13 +284,14 @@ internal fun MainShell(
             if (!hideMainChrome || !isFlowTab) {
                 DaioBottomBar(
                     items = bottomItems,
-                    selectedId = selectedTab.id,
+                    selectedId = MainTab.entries[pagerState.currentPage].id,
                     onItemSelected = { id ->
-                        selectedTab = MainTab.entries.firstOrNull { it.id == id } ?: MainTab.Summary
-                        if (selectedTab == MainTab.Settings) {
+                        val nextTab = MainTab.entries.firstOrNull { it.id == id } ?: MainTab.Summary
+                        if (nextTab == MainTab.Settings) {
                             settingsStartDestination = SettingsDestination.Home
                             hideMainChrome = false
                         }
+                        selectedTab = nextTab
                     },
                 )
             }
@@ -246,17 +305,19 @@ internal fun MainShell(
             color = MaterialTheme.colorScheme.background,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                AnimatedContent(
-                    targetState = selectedTab,
-                    transitionSpec = { daioTabTransitionSpec() },
-                    label = "mainTab",
-                ) { tab ->
+                HorizontalPager(
+                    state = pagerState,
+                    userScrollEnabled = !hideMainChrome,
+                    beyondViewportPageCount = 0,
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    val tab = MainTab.entries[page]
                     when (tab) {
                         MainTab.Summary -> SummaryFlow(
                             userId = userId,
                             summaryRepository = summaryRepository,
                             activePeriodStore = activePeriodStore,
-                            onSubScreenChanged = { hideMainChrome = it },
+                            onSubScreenChanged = { if (selectedTab == tab) hideMainChrome = it },
                         )
 
                         MainTab.Subjects -> AcademicFlow(
@@ -266,9 +327,7 @@ internal fun MainShell(
                             documentRepository = documentRepository,
                             connectivityMonitor = connectivityMonitor,
                             activePeriodStore = activePeriodStore,
-                            openSubjectDetailId = pendingSubjectDetailId,
-                            onSubjectDetailConsumed = { pendingSubjectDetailId = null },
-                            onSubScreenChanged = { hideMainChrome = it },
+                            onSubScreenChanged = { if (selectedTab == tab) hideMainChrome = it },
                         )
 
                         MainTab.Tasks -> PlanningFlow(
@@ -276,9 +335,7 @@ internal fun MainShell(
                             repository = planningRepository,
                             activePeriodStore = activePeriodStore,
                             clock = clock,
-                            openTaskDetailId = pendingTaskDetailId,
-                            onTaskDetailConsumed = { pendingTaskDetailId = null },
-                            onSubScreenChanged = { hideMainChrome = it },
+                            onSubScreenChanged = { if (selectedTab == tab) hideMainChrome = it },
                         )
 
                         MainTab.Calendar -> CalendarFlow(
@@ -291,14 +348,12 @@ internal fun MainShell(
                             initialWeekView = initialCalendarWeekView,
                             onSyncGoogleClick = onSyncNowClick,
                             onOpenTaskDetail = { taskId ->
-                                pendingTaskDetailId = taskId
-                                selectedTab = MainTab.Tasks
+                                overlay = MainOverlay.TaskDetail(taskId)
                             },
                             onOpenSubjectDetail = { subjectId ->
-                                pendingSubjectDetailId = subjectId
-                                selectedTab = MainTab.Subjects
+                                overlay = MainOverlay.SubjectDetail(subjectId)
                             },
-                            onSubScreenChanged = { hideMainChrome = it },
+                            onSubScreenChanged = { if (selectedTab == tab) hideMainChrome = it },
                         )
 
                         MainTab.Settings -> SettingsFlow(
@@ -322,7 +377,7 @@ internal fun MainShell(
                             onLogoutClick = onLogoutClick,
                             onAccountDeleted = onAccountDeleted,
                             initialDestination = settingsStartDestination,
-                            onSubScreenChanged = { hideMainChrome = it },
+                            onSubScreenChanged = { if (selectedTab == tab) hideMainChrome = it },
                         )
                     }
                 }
