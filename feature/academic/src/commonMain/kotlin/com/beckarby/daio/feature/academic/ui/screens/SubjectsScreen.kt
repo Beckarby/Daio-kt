@@ -247,6 +247,7 @@ internal fun SubjectsScreen(
                                     onClick = { onSubjectClick(subject.id) },
                                     onEditClick = { onEditSubjectClick(subject.id) },
                                     onDeleteClick = { pendingDelete = subject },
+                                    modifier = Modifier.animateItem(),
                                 )
                             }
                         }

@@ -138,6 +138,8 @@ fun DaioDayPicker(
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -199,7 +201,7 @@ fun DaioSegmentedControl(
                             softWrap = false,
                             overflow = TextOverflow.Clip,
                             onTextLayout = { result ->
-                                if (result.hasVisualOverflow && activeStyle.fontSize > 9.sp) {
+                                if (result.hasVisualOverflow && activeStyle.fontSize > 10.sp) {
                                     adjustedStyle = activeStyle.copy(fontSize = (activeStyle.fontSize.value - 1f).sp)
                                 }
                             },

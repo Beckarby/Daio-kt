@@ -226,6 +226,7 @@ internal fun CalendarScreen(
                     AgendaItemCard(
                         item = item,
                         onClick = onItemClick,
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }

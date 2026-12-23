@@ -1,5 +1,8 @@
 package com.beckarby.daio.core.designsystem.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +13,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
@@ -23,6 +27,11 @@ fun DaioProgressBar(
     valueText: String? = null,
 ) {
     val clamped = progress.coerceIn(0f, 1f)
+    val animatedProgress by animateFloatAsState(
+        targetValue = clamped,
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        label = "daioProgress",
+    )
 
     Column(modifier = modifier) {
         if (label != null || valueText != null) {
@@ -48,7 +57,7 @@ fun DaioProgressBar(
             Spacer(Modifier.height(DaioSpacing.xs))
         }
         LinearProgressIndicator(
-            progress = { clamped },
+            progress = { animatedProgress },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp)

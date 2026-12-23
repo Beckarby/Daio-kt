@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 
 /**
  * Root theme wrapper for DAIO.
@@ -22,10 +23,12 @@ fun DaioTheme(
         DaioThemeMode.Dark -> true
         DaioThemeMode.Auto -> isSystemInDarkTheme()
     }
-    val spec = DaioThemes.of(themeId = themeId, darkTheme = darkTheme)
+    val spec = remember(themeId, darkTheme) { DaioThemes.of(themeId = themeId, darkTheme = darkTheme) }
     val interFontFamily = daioInterFontFamily()
-    val typography = daioTypography(scale = fontScale, fontFamily = interFontFamily)
-    val strings = daioStringsFor(languageCode)
+    val typography = remember(fontScale, interFontFamily) {
+        daioTypography(scale = fontScale, fontFamily = interFontFamily)
+    }
+    val strings = remember(languageCode) { daioStringsFor(languageCode) }
 
     CompositionLocalProvider(
         LocalDaioColors provides spec.extended,

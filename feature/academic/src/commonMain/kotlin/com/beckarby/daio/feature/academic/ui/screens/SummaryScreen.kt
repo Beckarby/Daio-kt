@@ -162,7 +162,10 @@ internal fun SummaryScreen(
                 }
             } else {
                 items(state.pendingTasks, key = { it.id }) { task ->
-                    DaioCard(variant = DaioCardVariant.Filled) {
+                    DaioCard(
+                        variant = DaioCardVariant.Filled,
+                        modifier = Modifier.animateItem(),
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -207,7 +210,10 @@ internal fun SummaryScreen(
                     )
                 }
                 items(state.upcomingEvents, key = { it.id }) { event ->
-                    DaioCard(variant = DaioCardVariant.Filled) {
+                    DaioCard(
+                        variant = DaioCardVariant.Filled,
+                        modifier = Modifier.animateItem(),
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,

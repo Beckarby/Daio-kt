@@ -2,6 +2,7 @@ package com.beckarby.daio.core.designsystem.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -11,29 +12,31 @@ import daio_kt.core.designsystem.generated.resources.feather_bold
 import daio_kt.core.designsystem.generated.resources.inter_bold
 import daio_kt.core.designsystem.generated.resources.inter_medium
 import daio_kt.core.designsystem.generated.resources.inter_regular
-import daio_kt.core.designsystem.generated.resources.inter_semibold
 import org.jetbrains.compose.resources.Font
 
 /**
  * Inter font family used across the application UI.
  */
 @Composable
-fun daioInterFontFamily(): FontFamily = FontFamily(
-    Font(Res.font.inter_regular, FontWeight.Normal),
-    Font(Res.font.inter_medium, FontWeight.Medium),
-    Font(Res.font.inter_bold, FontWeight.Bold),
-)
+fun daioInterFontFamily(): FontFamily {
+    val regular = Font(Res.font.inter_regular, FontWeight.Normal)
+    val medium = Font(Res.font.inter_medium, FontWeight.Medium)
+    val bold = Font(Res.font.inter_bold, FontWeight.Bold)
+    return remember(regular, medium, bold) {
+        FontFamily(regular, medium, bold)
+    }
+}
 
 /**
  * Feather Bold display font used for the DAIO brand name and Welcome screen.
  */
 @Composable
-fun daioBrandFontFamily(): FontFamily = FontFamily(
-    Font(Res.font.feather_bold, FontWeight.Normal),
-    Font(Res.font.feather_bold, FontWeight.Medium),
-    Font(Res.font.feather_bold, FontWeight.SemiBold),
-    Font(Res.font.feather_bold, FontWeight.Bold),
-)
+fun daioBrandFontFamily(): FontFamily {
+    val bold = Font(Res.font.feather_bold, FontWeight.Bold)
+    return remember(bold) {
+        FontFamily(bold)
+    }
+}
 
 /**
  * Typography scale for DAIO.

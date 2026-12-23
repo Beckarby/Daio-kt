@@ -116,6 +116,7 @@ internal fun TasksScreen(
                             label = filter.label,
                             selected = state.filter == filter,
                             onClick = { onFilterSelected(filter) },
+                            centerLabel = true,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -138,6 +139,7 @@ internal fun TasksScreen(
                         onToggleDone = { onToggleTaskDone(task.id, task.status) },
                         onEditClick = { onEditTaskClick(task.id) },
                         onDeleteClick = { pendingDelete = task },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }

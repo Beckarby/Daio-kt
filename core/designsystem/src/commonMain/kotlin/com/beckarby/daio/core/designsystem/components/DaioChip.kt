@@ -1,5 +1,6 @@
 package com.beckarby.daio.core.designsystem.components
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -9,6 +10,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 
 @Composable
@@ -45,6 +48,7 @@ fun DaioFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    centerLabel: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null,
 ) {
     FilterChip(
@@ -54,6 +58,11 @@ fun DaioFilterChip(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
+                modifier = if (centerLabel) Modifier.fillMaxWidth() else Modifier,
+                textAlign = if (centerLabel) TextAlign.Center else TextAlign.Unspecified,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
         },
         modifier = modifier.heightIn(min = DaioSpacing.minTouchTarget),

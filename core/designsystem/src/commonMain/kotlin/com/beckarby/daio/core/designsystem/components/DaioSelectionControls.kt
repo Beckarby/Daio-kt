@@ -17,6 +17,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 
@@ -28,10 +30,15 @@ fun DaioSwitch(
     label: String? = null,
     enabled: Boolean = true,
 ) {
+    val haptic = LocalHapticFeedback.current
+    val onToggle: (Boolean) -> Unit = { next ->
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onCheckedChange(next)
+    }
     if (label == null) {
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = onToggle,
             modifier = modifier,
             enabled = enabled,
             colors = daioSwitchColors(),
@@ -43,7 +50,7 @@ fun DaioSwitch(
                 .clickable(
                     enabled = enabled,
                     role = Role.Switch,
-                    onClick = { onCheckedChange(!checked) },
+                    onClick = { onToggle(!checked) },
                 )
                 .padding(horizontal = DaioSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
@@ -73,10 +80,15 @@ fun DaioCheckbox(
     label: String? = null,
     enabled: Boolean = true,
 ) {
+    val haptic = LocalHapticFeedback.current
+    val onToggle: (Boolean) -> Unit = { next ->
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onCheckedChange(next)
+    }
     if (label == null) {
         Checkbox(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = onToggle,
             modifier = modifier,
             enabled = enabled,
             colors = daioCheckboxColors(),
@@ -88,7 +100,7 @@ fun DaioCheckbox(
                 .clickable(
                     enabled = enabled,
                     role = Role.Checkbox,
-                    onClick = { onCheckedChange(!checked) },
+                    onClick = { onToggle(!checked) },
                 )
                 .padding(horizontal = DaioSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
