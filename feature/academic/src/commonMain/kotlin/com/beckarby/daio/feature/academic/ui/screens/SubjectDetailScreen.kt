@@ -25,6 +25,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +62,9 @@ internal fun SubjectDetailScreen(
     onBackClick: () -> Unit,
     onEditClick: () -> Unit,
     onOpenDocumentsClick: () -> Unit,
+    onExportPdfClick: (() -> Unit)? = null,
+    isExportingPdf: Boolean = false,
+    onShareSubjectClick: ((String) -> Unit)? = null,
     onAddEvaluationClick: () -> Unit,
     onEditEvaluationClick: (EvaluationItemUi) -> Unit,
     onDeleteEvaluationClick: (String) -> Unit,
@@ -66,6 +73,9 @@ internal fun SubjectDetailScreen(
     onDialogConfirm: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showShareDialog by remember { mutableStateOf(false) }
+    var shareUsername by remember { mutableStateOf("") }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -74,6 +84,11 @@ internal fun SubjectDetailScreen(
                 onBackClick = onBackClick,
                 backContentDescription = "Volver",
                 actions = {
+                    if (onShareSubjectClick != null && detail != null) {
+                        IconButton(onClick = { showShareDialog = true }) {
+                            Icon(DaioIcons.Share, contentDescription = "Compartir materia")
+                        }
+                    }
                     IconButton(onClick = onEditClick) {
                         Icon(DaioIcons.Edit, contentDescription = "Editar materia")
                     }
@@ -289,6 +304,14 @@ internal fun SubjectDetailScreen(
                         onClick = onOpenDocumentsClick,
                         variant = DaioButtonVariant.Primary,
                     )
+                    if (onExportPdfClick != null) {
+                        DaioButton(
+                            text = if (isExportingPdf) "Generando PDF..." else "Exportar resumen PDF",
+                            onClick = onExportPdfClick,
+                            variant = DaioButtonVariant.Secondary,
+                            enabled = !isExportingPdf,
+                        )
+                    }
                 }
             }
         }
@@ -300,6 +323,46 @@ internal fun SubjectDetailScreen(
             onUpdate = onDialogUpdate,
             onDismiss = onDialogDismiss,
             onConfirm = onDialogConfirm,
+        )
+    }
+
+    if (showShareDialog && onShareSubjectClick != null) {
+        AlertDialog(
+            onDismissRequest = { showShareDialog = false },
+            title = { Text("Compartir materia") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
+                    Text(
+                        text = "Envía una invitación de esta materia a otro estudiante de Daio.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    DaioTextField(
+                        value = shareUsername,
+                        onValueChange = { shareUsername = it },
+                        label = "Usuario (@username)",
+                        placeholder = "ej. angel.cueche",
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = shareUsername.isNotBlank(),
+                    onClick = {
+                        val cleaned = shareUsername.trim().removePrefix("@")
+                        if (cleaned.isNotBlank()) {
+                            onShareSubjectClick(cleaned)
+                            shareUsername = ""
+                            showShareDialog = false
+                        }
+                    },
+                ) {
+                    Text("Enviar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showShareDialog = false }) { Text("Cancelar") }
+            },
         )
     }
 }

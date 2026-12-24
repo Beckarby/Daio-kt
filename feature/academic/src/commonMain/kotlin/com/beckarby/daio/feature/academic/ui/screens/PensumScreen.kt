@@ -58,6 +58,12 @@ import com.beckarby.daio.feature.academic.presentation.PensumFilter
 import com.beckarby.daio.feature.academic.presentation.PensumUiState
 import com.beckarby.daio.feature.academic.presentation.SharePensumDialogState
 
+data class RemoteCatalogItemUi(
+    val curriculumId: String,
+    val institutionName: String,
+    val programName: String,
+)
+
 /**
  * 11_Pensum_academico
  */
@@ -73,7 +79,13 @@ internal fun PensumScreen(
     onToggleSemesterCollapsed: (String) -> Unit,
     onManagePensumClick: () -> Unit,
     onShareClick: () -> Unit,
+    onExportPdfClick: (() -> Unit)? = null,
+    isExportingPdf: Boolean = false,
     onImportClick: () -> Unit,
+    remoteCatalog: List<RemoteCatalogItemUi> = emptyList(),
+    isLoadingCatalog: Boolean = false,
+    onLoadRemoteCatalog: (() -> Unit)? = null,
+    onImportRemoteCurriculum: ((RemoteCatalogItemUi) -> Unit)? = null,
     onToggleShareEmails: (Boolean) -> Unit,
     onDismissShare: () -> Unit,
     onImportJsonChange: (String) -> Unit,
@@ -84,6 +96,7 @@ internal fun PensumScreen(
     val overview = state.overview
     val strings = DaioTheme.strings
     var showNewPensumDialog by remember { mutableStateOf(false) }
+    var showCatalogDialog by remember { mutableStateOf(false) }
     var newProgramName by remember { mutableStateOf("") }
     var newCurriculumName by remember { mutableStateOf("") }
     var newGradingScale by remember { mutableStateOf(GradingScale.Scale20) }
@@ -112,6 +125,16 @@ internal fun PensumScreen(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onLoadRemoteCatalog != null) {
+                        TextButton(
+                            onClick = {
+                                showCatalogDialog = true
+                                onLoadRemoteCatalog()
+                            },
+                        ) {
+                            Text("Catálogo")
+                        }
+                    }
                     TextButton(onClick = { showNewPensumDialog = true }) {
                         Text(strings.newShortButton)
                     }
@@ -347,6 +370,14 @@ internal fun PensumScreen(
                         label = "JSON para compartir (cópialo y envíalo)",
                         singleLine = false,
                     )
+                    if (onExportPdfClick != null) {
+                        DaioButton(
+                            text = if (isExportingPdf) "Generando PDF..." else "Exportar pensum PDF",
+                            onClick = onExportPdfClick,
+                            variant = DaioButtonVariant.Secondary,
+                            enabled = !isExportingPdf,
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -445,6 +476,68 @@ internal fun PensumScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showNewPensumDialog = false }) { Text("Cancelar") }
+            },
+        )
+    }
+
+    if (showCatalogDialog && onLoadRemoteCatalog != null) {
+        AlertDialog(
+            onDismissRequest = { showCatalogDialog = false },
+            title = { Text("Catálogo de Pensums") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
+                ) {
+                    when {
+                        isLoadingCatalog -> Text(
+                            text = "Cargando pensums disponibles...",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        remoteCatalog.isEmpty() -> Text(
+                            text = "No hay pensums cargados en el servidor todavía.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        else -> remoteCatalog.forEach { item ->
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(DaioSpacing.md),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = item.programName,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        )
+                                        Text(
+                                            text = item.institutionName,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            showCatalogDialog = false
+                                            onImportRemoteCurriculum?.invoke(item)
+                                        },
+                                    ) {
+                                        Text("Importar")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCatalogDialog = false }) { Text("Cerrar") }
             },
         )
     }

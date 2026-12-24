@@ -11,10 +11,15 @@ import com.beckarby.daio.core.network.dto.CreateLabelRequestDto
 import com.beckarby.daio.core.network.dto.CreatePlanningShareRequestDto
 import com.beckarby.daio.core.network.dto.CreateReminderRequestDto
 import com.beckarby.daio.core.network.dto.CreateTaskLogRequestDto
+import com.beckarby.daio.core.network.dto.CurriculumDto
+import com.beckarby.daio.core.network.dto.CurriculumSubjectDto
 import com.beckarby.daio.core.network.dto.GoogleConnectRequestDto
 import com.beckarby.daio.core.network.dto.GoogleIntegrationStatusDto
+import com.beckarby.daio.core.network.dto.InstitutionDto
+import com.beckarby.daio.core.network.dto.InstitutionProgramDto
 import com.beckarby.daio.core.network.dto.LabelDto
 import com.beckarby.daio.core.network.dto.LoginRequestDto
+import com.beckarby.daio.core.network.dto.ProgramDto
 import com.beckarby.daio.core.network.dto.RegisterRequestDto
 import com.beckarby.daio.core.network.dto.ReminderWithDatesDto
 import com.beckarby.daio.core.network.dto.SearchHitDto
@@ -330,14 +335,35 @@ class DaioApiClient(
         AppResult.Success(Unit)
     }
 
-    suspend fun listInstitutions(): AppResult<JsonElement> = getJson("academic/institutions")
+    suspend fun listInstitutions(): AppResult<List<InstitutionDto>> = safeCall {
+        val response = httpClient.get("academic/institutions")
+        if (!response.status.isSuccess()) return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        AppResult.Success(response.body<List<InstitutionDto>>())
+    }
 
-    suspend fun listPrograms(): AppResult<JsonElement> = getJson("academic/programs")
+    suspend fun listPrograms(): AppResult<List<ProgramDto>> = safeCall {
+        val response = httpClient.get("academic/programs")
+        if (!response.status.isSuccess()) return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        AppResult.Success(response.body<List<ProgramDto>>())
+    }
 
-    suspend fun listCurriculums(): AppResult<JsonElement> = getJson("academic/curriculums")
+    suspend fun listInstitutionPrograms(): AppResult<List<InstitutionProgramDto>> = safeCall {
+        val response = httpClient.get("academic/institution-programs")
+        if (!response.status.isSuccess()) return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        AppResult.Success(response.body<List<InstitutionProgramDto>>())
+    }
 
-    suspend fun listCurriculumSubjects(curriculumId: String): AppResult<JsonElement> =
-        getJson("academic/curriculums/$curriculumId/subjects")
+    suspend fun listCurriculums(): AppResult<List<CurriculumDto>> = safeCall {
+        val response = httpClient.get("academic/curriculums")
+        if (!response.status.isSuccess()) return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        AppResult.Success(response.body<List<CurriculumDto>>())
+    }
+
+    suspend fun listCurriculumSubjects(curriculumId: String): AppResult<List<CurriculumSubjectDto>> = safeCall {
+        val response = httpClient.get("academic/curriculums/$curriculumId/subjects")
+        if (!response.status.isSuccess()) return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        AppResult.Success(response.body<List<CurriculumSubjectDto>>())
+    }
 
     suspend fun getPeriodSummary(periodId: String): AppResult<JsonElement> =
         getJson("academic/summary/periods/$periodId")

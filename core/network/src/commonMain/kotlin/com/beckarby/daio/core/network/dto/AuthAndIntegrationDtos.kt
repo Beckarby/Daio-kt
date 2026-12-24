@@ -194,3 +194,37 @@ data class ShareOfferSummaryDto(
     val from_username: String,
     val created_at: String? = null,
 )
+
+@Serializable
+data class InstitutionDto(
+    val institution_id: String,
+    val institution_name: String,
+)
+
+@Serializable
+data class ProgramDto(
+    val program_id: String,
+    val program_name: String,
+)
+
+@Serializable
+data class InstitutionProgramDto(
+    val institution_program_id: String,
+    val fk_institution_id: String,
+    val fk_program_id: String,
+)
+
+@Serializable
+data class CurriculumDto(
+    val curriculum_id: String,
+    val fk_institution_degree_id: String,
+)
+
+@Serializable
+data class CurriculumSubjectDto(
+    val subject_curriculum_id: String,
+    val fk_curriculum_id: String,
+    val fk_subject_id: String,
+    val subject_name: String,
+    val credits: Int = 0,
+)

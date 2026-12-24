@@ -64,6 +64,7 @@ import com.beckarby.daio.feature.academic.domain.repository.AcademicSummaryRepos
 import com.beckarby.daio.feature.academic.domain.repository.DocumentRepository
 import com.beckarby.daio.feature.academic.domain.repository.PensumRepository
 import com.beckarby.daio.feature.academic.navigation.AcademicFlow
+import com.beckarby.daio.feature.academic.ui.screens.RemoteCatalogItemUi
 import com.beckarby.daio.feature.academic.navigation.SummaryFlow
 import com.beckarby.daio.feature.planning.domain.repository.CalendarRepository
 import com.beckarby.daio.feature.planning.domain.repository.IntegrationsRepository
@@ -72,6 +73,7 @@ import com.beckarby.daio.feature.planning.navigation.CalendarFlow
 import com.beckarby.daio.feature.planning.navigation.PlanningFlow
 import com.beckarby.daio.feature.planning.presentation.NotificationsViewModel
 import com.beckarby.daio.feature.planning.presentation.SearchLabelsViewModel
+import com.beckarby.daio.feature.planning.presentation.ShareOfferUi
 import com.beckarby.daio.feature.planning.ui.screens.NotificationsScreen
 import com.beckarby.daio.feature.planning.ui.screens.UnifiedSearchScreen
 import com.beckarby.daio.feature.settings.domain.repository.SettingsRepository
@@ -113,6 +115,14 @@ internal fun MainShell(
     clock: DaioClock,
     syncStatus: SyncStatus,
     onSyncNowClick: () -> Unit,
+    onExportSubjectPdf: (suspend (subjectId: String, subjectName: String) -> String?)? = null,
+    onExportProgramPdf: (suspend (curriculumId: String, programName: String) -> String?)? = null,
+    onShareSubject: (suspend (subjectId: String, toUsername: String) -> String?)? = null,
+    onLoadRemoteCatalog: (suspend () -> Pair<List<RemoteCatalogItemUi>, String?>)? = null,
+    onImportRemoteCurriculum: (suspend (RemoteCatalogItemUi) -> Pair<String?, String?>)? = null,
+    onLoadIncomingShares: (suspend () -> Pair<List<ShareOfferUi>, String?>)? = null,
+    onAcceptShare: (suspend (String) -> String?)? = null,
+    onRejectShare: (suspend (String) -> String?)? = null,
     onLogoutClick: () -> Unit,
     onAccountDeleted: () -> Unit,
     modifier: Modifier = Modifier,
@@ -125,6 +135,9 @@ internal fun MainShell(
     var hideMainChrome by remember { mutableStateOf(false) }
     var overlay by remember { mutableStateOf<MainOverlay>(MainOverlay.None) }
     var settingsStartDestination by remember { mutableStateOf<SettingsDestination>(SettingsDestination.Home) }
+    var incomingShares by remember { mutableStateOf<List<ShareOfferUi>>(emptyList()) }
+    var isLoadingShares by remember { mutableStateOf(false) }
+    var sharesFeedback by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(selectedTab) {
         if (pagerState.currentPage != selectedTab.ordinal) {
@@ -186,11 +199,62 @@ internal fun MainShell(
                     NotificationsViewModel(userId, integrationsRepository, notifier, clock)
                 }
                 val notifState by notifVm.uiState.collectAsState()
+                val notifScope = rememberCoroutineScope()
+                fun refreshShares() {
+                    val loader = onLoadIncomingShares ?: return
+                    notifScope.launch {
+                        isLoadingShares = true
+                        val (offers, err) = loader()
+                        incomingShares = offers
+                        isLoadingShares = false
+                        if (err != null) sharesFeedback = err
+                    }
+                }
                 NotificationsScreen(
                     state = notifState,
                     onBackClick = { overlay = MainOverlay.None },
                     onMarkRead = notifVm::markRead,
                     onMarkAllRead = notifVm::markAllRead,
+                    onSendTestNotification = {
+                        notifVm.scheduleQuickOfflineReminder(
+                            title = "Recordatorio de prueba",
+                            body = "Las notificaciones locales de Daio están funcionando.",
+                        )
+                    },
+                    incomingShares = incomingShares,
+                    isLoadingShares = isLoadingShares,
+                    sharesFeedback = sharesFeedback,
+                    onRefreshShares = if (onLoadIncomingShares != null) ::refreshShares else null,
+                    onAcceptShare = onAcceptShare?.let { accept ->
+                        { offerId ->
+                            notifScope.launch {
+                                isLoadingShares = true
+                                val err = accept(offerId)
+                                isLoadingShares = false
+                                if (err == null) {
+                                    incomingShares = incomingShares.filterNot { it.offerId == offerId }
+                                    sharesFeedback = "Invitación aceptada. Sincronizando datos..."
+                                } else {
+                                    sharesFeedback = err
+                                }
+                            }
+                        }
+                    },
+                    onRejectShare = onRejectShare?.let { reject ->
+                        { offerId ->
+                            notifScope.launch {
+                                isLoadingShares = true
+                                val err = reject(offerId)
+                                isLoadingShares = false
+                                if (err == null) {
+                                    incomingShares = incomingShares.filterNot { it.offerId == offerId }
+                                } else {
+                                    sharesFeedback = err
+                                }
+                            }
+                        }
+                    },
+                    onDismissSharesFeedback = { sharesFeedback = null },
                     modifier = modifier,
                 )
             }
@@ -216,6 +280,11 @@ internal fun MainShell(
                     activePeriodStore = activePeriodStore,
                     openSubjectDetailId = activeOverlay.subjectId,
                     onBackFromInitialDetail = { overlay = MainOverlay.None },
+                    onExportSubjectPdf = onExportSubjectPdf,
+                    onExportProgramPdf = onExportProgramPdf,
+                    onShareSubject = onShareSubject,
+                    onLoadRemoteCatalog = onLoadRemoteCatalog,
+                    onImportRemoteCurriculum = onImportRemoteCurriculum,
                 )
             }
 
@@ -327,6 +396,11 @@ internal fun MainShell(
                             documentRepository = documentRepository,
                             connectivityMonitor = connectivityMonitor,
                             activePeriodStore = activePeriodStore,
+                            onExportSubjectPdf = onExportSubjectPdf,
+                            onExportProgramPdf = onExportProgramPdf,
+                            onShareSubject = onShareSubject,
+                            onLoadRemoteCatalog = onLoadRemoteCatalog,
+                            onImportRemoteCurriculum = onImportRemoteCurriculum,
                             onSubScreenChanged = { if (selectedTab == tab) hideMainChrome = it },
                         )
 

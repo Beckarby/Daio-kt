@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -26,9 +29,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import com.beckarby.daio.core.designsystem.components.DaioButton
+import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.components.DaioCard
 import com.beckarby.daio.core.designsystem.components.DaioCardVariant
 import com.beckarby.daio.core.designsystem.components.DaioEmptyState
+import com.beckarby.daio.core.designsystem.components.DaioFilterChip
+import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
@@ -37,6 +44,7 @@ import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.planning.domain.model.NotificationItem
 import com.beckarby.daio.feature.planning.domain.usecase.CalendarEngine
 import com.beckarby.daio.feature.planning.presentation.NotificationsUiState
+import com.beckarby.daio.feature.planning.presentation.ShareOfferUi
 
 @Composable
 fun NotificationsScreen(
@@ -44,10 +52,19 @@ fun NotificationsScreen(
     onBackClick: () -> Unit,
     onMarkRead: (String) -> Unit,
     onMarkAllRead: () -> Unit,
+    onSendTestNotification: (() -> Unit)? = null,
+    incomingShares: List<ShareOfferUi> = emptyList(),
+    isLoadingShares: Boolean = false,
+    sharesFeedback: String? = null,
+    onRefreshShares: (() -> Unit)? = null,
+    onAcceptShare: ((String) -> Unit)? = null,
+    onRejectShare: ((String) -> Unit)? = null,
+    onDismissSharesFeedback: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val strings = DaioTheme.strings
     var selectedNotification by remember { mutableStateOf<NotificationItem?>(null) }
+    var showInvitationsTab by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -57,8 +74,17 @@ fun NotificationsScreen(
                 onBackClick = onBackClick,
                 backContentDescription = strings.backLabel,
                 actions = {
-                    if (state.unreadCount > 0) {
-                        TextButton(onClick = onMarkAllRead) { Text(strings.readAllLabel) }
+                    if (showInvitationsTab && onRefreshShares != null) {
+                        IconButton(onClick = onRefreshShares, enabled = !isLoadingShares) {
+                            Icon(DaioIcons.Refresh, contentDescription = "Actualizar invitaciones")
+                        }
+                    } else if (!showInvitationsTab) {
+                        if (onSendTestNotification != null) {
+                            TextButton(onClick = onSendTestNotification) { Text("Probar") }
+                        }
+                        if (state.unreadCount > 0) {
+                            TextButton(onClick = onMarkAllRead) { Text(strings.readAllLabel) }
+                        }
                     }
                 },
             )
@@ -70,58 +96,188 @@ fun NotificationsScreen(
                 .padding(innerPadding),
             color = MaterialTheme.colorScheme.background,
         ) {
-            if (state.notifications.isEmpty()) {
-                DaioEmptyState(
-                    title = strings.noNotificationsTitle,
-                    description = strings.noNotificationsDesc,
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(DaioSpacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
-                ) {
-                    items(state.notifications, key = { it.id }) { item ->
-                        val dateLabel = formatNotificationDate(item.createdAtMillis)
-                        DaioCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (!item.isRead) onMarkRead(item.id)
-                                    selectedNotification = item
-                                },
-                            variant = if (item.isRead) DaioCardVariant.Outlined else DaioCardVariant.Filled,
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (onRefreshShares != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = DaioSpacing.lg, vertical = DaioSpacing.sm),
+                        horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
+                    ) {
+                        val reminderLabel = if (state.unreadCount > 0) {
+                            "Recordatorios (${state.unreadCount})"
+                        } else {
+                            "Recordatorios"
+                        }
+                        val invitesLabel = if (incomingShares.isNotEmpty()) {
+                            "Invitaciones (${incomingShares.size})"
+                        } else {
+                            "Invitaciones"
+                        }
+                        DaioFilterChip(
+                            label = reminderLabel,
+                            selected = !showInvitationsTab,
+                            onClick = { showInvitationsTab = false },
+                            centerLabel = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        DaioFilterChip(
+                            label = invitesLabel,
+                            selected = showInvitationsTab,
+                            onClick = {
+                                if (!showInvitationsTab) {
+                                    showInvitationsTab = true
+                                    onRefreshShares()
+                                }
+                            },
+                            centerLabel = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                if (showInvitationsTab) {
+                    when {
+                        isLoadingShares && incomingShares.isEmpty() -> {
+                            DaioEmptyState(
+                                title = "Cargando invitaciones...",
+                                description = "Consultando invitaciones pendientes en el servidor.",
+                            )
+                        }
+                        incomingShares.isEmpty() -> {
+                            DaioEmptyState(
+                                title = "No tienes invitaciones pendientes",
+                                description = "Cuando un compañero te comparta una materia, documento o tarea aparecerá aquí.",
+                            )
+                        }
+                        else -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(DaioSpacing.lg),
+                                verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
                             ) {
-                                DaioStatusBadge(
-                                    level = if (item.isRead) DaioStatusLevel.Neutral else DaioStatusLevel.Info,
-                                    label = item.kind.label,
+                                items(incomingShares, key = { it.offerId }) { offer ->
+                                    DaioCard(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        variant = DaioCardVariant.Filled,
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            DaioStatusBadge(
+                                                level = DaioStatusLevel.Info,
+                                                label = offer.typeLabel,
+                                            )
+                                            Text(
+                                                text = "@${offer.fromUsername}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        Spacer(Modifier.height(DaioSpacing.xs))
+                                        Text(
+                                            text = offer.title,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        )
+                                        if (!offer.createdAt.isNullOrBlank()) {
+                                            Text(
+                                                text = offer.createdAt.take(10),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        Spacer(Modifier.height(DaioSpacing.sm))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
+                                        ) {
+                                            DaioButton(
+                                                text = "Aceptar",
+                                                onClick = { onAcceptShare?.invoke(offer.offerId) },
+                                                variant = DaioButtonVariant.Primary,
+                                                modifier = Modifier.weight(1f),
+                                                enabled = !isLoadingShares,
+                                            )
+                                            Spacer(Modifier.width(DaioSpacing.xs))
+                                            DaioButton(
+                                                text = "Rechazar",
+                                                onClick = { onRejectShare?.invoke(offer.offerId) },
+                                                variant = DaioButtonVariant.Secondary,
+                                                modifier = Modifier.weight(1f),
+                                                enabled = !isLoadingShares,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (state.notifications.isEmpty()) {
+                    DaioEmptyState(
+                        title = strings.noNotificationsTitle,
+                        description = strings.noNotificationsDesc,
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(DaioSpacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
+                    ) {
+                        items(state.notifications, key = { it.id }) { item ->
+                            val dateLabel = formatNotificationDate(item.createdAtMillis)
+                            DaioCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (!item.isRead) onMarkRead(item.id)
+                                        selectedNotification = item
+                                    },
+                                variant = if (item.isRead) DaioCardVariant.Outlined else DaioCardVariant.Filled,
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    DaioStatusBadge(
+                                        level = if (item.isRead) DaioStatusLevel.Neutral else DaioStatusLevel.Info,
+                                        label = item.kind.label,
+                                    )
+                                    Text(
+                                        text = dateLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Spacer(Modifier.height(DaioSpacing.xs))
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 )
                                 Text(
-                                    text = dateLabel,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = item.body,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Spacer(Modifier.height(DaioSpacing.xs))
-                            Text(
-                                text = item.title,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            )
-                            Text(
-                                text = item.body,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                         }
                     }
                 }
             }
         }
+    }
+
+    if (sharesFeedback != null) {
+        AlertDialog(
+            onDismissRequest = onDismissSharesFeedback,
+            title = { Text("Invitaciones") },
+            text = { Text(sharesFeedback) },
+            confirmButton = {
+                TextButton(onClick = onDismissSharesFeedback) { Text("Cerrar") }
+            },
+        )
     }
 
     val detail = selectedNotification

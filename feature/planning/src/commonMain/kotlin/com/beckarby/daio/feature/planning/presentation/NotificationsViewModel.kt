@@ -16,6 +16,23 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @Immutable
+data class ShareOfferUi(
+    val offerId: String,
+    val domain: String,
+    val resourceType: String,
+    val title: String,
+    val fromUsername: String,
+    val createdAt: String? = null,
+) {
+    val typeLabel: String
+        get() = when {
+            resourceType.equals("document", ignoreCase = true) -> "Documento"
+            domain.equals("planning", ignoreCase = true) -> "Planificación"
+            else -> "Materia"
+        }
+}
+
+@Immutable
 data class NotificationsUiState(
     val notifications: List<NotificationItem> = emptyList(),
     val unreadCount: Int = 0,
@@ -61,7 +78,7 @@ class NotificationsViewModel(
 
     fun scheduleQuickOfflineReminder(title: String, body: String) {
         viewModelScope.launch {
-            val triggerAt = clock.nowMillis() + 60_000L
+            val triggerAt = clock.nowMillis()
             repository.scheduleLocalReminder(
                 userId = userId,
                 reminderId = null,

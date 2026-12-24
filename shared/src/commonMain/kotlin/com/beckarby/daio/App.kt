@@ -42,9 +42,12 @@ import com.beckarby.daio.core.designsystem.theme.DaioThemeMode
 import com.beckarby.daio.core.designsystem.theme.daioTabTransitionSpec
 import com.beckarby.daio.core.network.SessionExpiryBus
 import com.beckarby.daio.core.network.createDaioApiClient
-import com.beckarby.daio.core.platform.InMemoryNotifier
 import com.beckarby.daio.core.platform.MutableConnectivityMonitor
+import com.beckarby.daio.core.platform.NotificationPermissionStatus
+import com.beckarby.daio.core.platform.ReminderScheduler
 import com.beckarby.daio.core.platform.createPersistentSecureStorage
+import com.beckarby.daio.core.platform.createPlatformNotifier
+import kotlinx.coroutines.flow.first
 import com.beckarby.daio.core.sync.HttpRemoteSyncGateway
 import com.beckarby.daio.core.sync.InMemoryAcademicSyncGateway
 import com.beckarby.daio.core.sync.InMemoryEventSyncGateway
@@ -98,7 +101,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
     val apiClient = remember { createDaioApiClient(secureStorage, sessionExpiryBus) }
     val authRepository = remember { RemoteAuthRepository(apiClient, secureStorage) }
     val connectivityMonitor = remember { MutableConnectivityMonitor(initialOnline = true) }
-    val notifier = remember { InMemoryNotifier() }
+    val notifier = remember { createPlatformNotifier() }
     val clock = remember { SystemDaioClock() }
     val idGenerator = remember { UuidIdGenerator() }
     val activePeriodStore = remember { ActivePeriodStore() }
@@ -131,6 +134,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
             idGenerator = idGenerator,
             clock = clock,
             syncEngine = syncEngine,
+            notifier = notifier,
         )
     }
     val summaryRepository = remember {
@@ -164,6 +168,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
             idGenerator = idGenerator,
             clock = clock,
             syncEngine = syncEngine,
+            notifier = notifier,
         )
     }
     val calendarRepository = remember {
@@ -232,6 +237,51 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
             periodLoaded = true
         } else {
             periodLoaded = false
+        }
+    }
+
+    LaunchedEffect(isAuthenticated, activeUserId, activePeriod?.id, userPreferences.pushNotificationsEnabled) {
+        val period = activePeriod ?: return@LaunchedEffect
+        if (!isAuthenticated || !userPreferences.pushNotificationsEnabled) return@LaunchedEffect
+        if (notifier.permissionStatus.first() != NotificationPermissionStatus.Granted) return@LaunchedEffect
+        withContext(Dispatchers.Default) {
+            val now = clock.nowMillis()
+            database.subjectQueries.selectActiveSubjectsByPeriod(activeUserId, period.id)
+                .executeAsList()
+                .forEach { subject ->
+                    val blocks = database.subjectQueries.selectActiveBlocksBySubject(subject.id)
+                        .executeAsList()
+                        .map { it.days_csv to it.start_time }
+                    if (blocks.isNotEmpty()) {
+                        ReminderScheduler.scheduleClassReminders(
+                            notifier = notifier,
+                            subjectId = subject.id,
+                            subjectName = subject.name,
+                            classroom = subject.classroom.ifBlank { null },
+                            blocks = blocks,
+                            nowMillis = now,
+                        )
+                    }
+                }
+            database.taskQueries.selectActiveTasksByPeriod(activeUserId, period.id)
+                .executeAsList()
+                .forEach { task ->
+                    val isActive = task.is_draft == 0L &&
+                        (task.status == "Pending" || task.status == "InProgress")
+                    if (isActive && (task.remind_1d_before != 0L || task.remind_2h_before != 0L)) {
+                        ReminderScheduler.scheduleTaskReminders(
+                            notifier = notifier,
+                            taskId = task.id,
+                            title = task.title,
+                            dueDate = task.due_date,
+                            dueTime = task.due_time,
+                            remind1dBefore = task.remind_1d_before != 0L,
+                            remind2hBefore = task.remind_2h_before != 0L,
+                            isActive = true,
+                            nowMillis = now,
+                        )
+                    }
+                }
         }
     }
 
@@ -327,7 +377,9 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         },
                     )
 
-                    is RootScreenState.Main -> MainShell(
+                    is RootScreenState.Main -> {
+                        val isRemoteAccount = activeUserId != "local-user"
+                        MainShell(
                         userId = activeUserId,
                         activePeriod = state.period,
                         activePeriodStore = activePeriodStore,
@@ -345,6 +397,157 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         clock = clock,
                         syncStatus = syncStatus,
                         onSyncNowClick = { scope.launch { syncEngine.syncNow(activeUserId) } },
+                        onExportSubjectPdf = if (isRemoteAccount) {
+                            { subjectId, subjectName ->
+                                exportPdfHelper(
+                                    fileName = "daio-materia-${sanitizePdfName(subjectName)}.pdf",
+                                    fetch = { apiClient.exportSubjectPdf(subjectId) },
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        onExportProgramPdf = if (isRemoteAccount) {
+                            { curriculumId, programName ->
+                                exportPdfHelper(
+                                    fileName = "daio-pensum-${sanitizePdfName(programName)}.pdf",
+                                    fetch = { apiClient.exportProgramPdf(curriculumId) },
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        onShareSubject = if (isRemoteAccount) {
+                            { subjectId, toUsername ->
+                                when (
+                                    apiClient.shareAcademic(
+                                        toUsername = toUsername,
+                                        resourceType = "subject_bundle",
+                                        resourceId = subjectId,
+                                    )
+                                ) {
+                                    is AppResult.Success -> "Invitación enviada a @$toUsername."
+                                    is AppResult.Failure -> "No se pudo enviar la invitación. Verifica el usuario y tu conexión."
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                        onLoadRemoteCatalog = if (isRemoteAccount) {
+                            {
+                                val instRes = apiClient.listInstitutions()
+                                val progRes = apiClient.listPrograms()
+                                val ipRes = apiClient.listInstitutionPrograms()
+                                val currRes = apiClient.listCurriculums()
+                                if (currRes is AppResult.Success) {
+                                    val instMap = if (instRes is AppResult.Success) {
+                                        instRes.value.associate { it.institution_id to it.institution_name }
+                                    } else emptyMap()
+                                    val progMap = if (progRes is AppResult.Success) {
+                                        progRes.value.associate { it.program_id to it.program_name }
+                                    } else emptyMap()
+                                    val ipMap = if (ipRes is AppResult.Success) {
+                                        ipRes.value.associateBy { it.institution_program_id }
+                                    } else emptyMap()
+                                    currRes.value.map { c ->
+                                        val link = ipMap[c.fk_institution_degree_id]
+                                        com.beckarby.daio.feature.academic.ui.screens.RemoteCatalogItemUi(
+                                            curriculumId = c.curriculum_id,
+                                            institutionName = link?.fk_institution_id?.let { instMap[it] } ?: "Institución",
+                                            programName = link?.fk_program_id?.let { progMap[it] } ?: "Pensum ${c.curriculum_id.take(6)}",
+                                        )
+                                    } to null
+                                } else {
+                                    emptyList<com.beckarby.daio.feature.academic.ui.screens.RemoteCatalogItemUi>() to
+                                        "No se pudo cargar el catálogo. Verifica tu conexión."
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                        onImportRemoteCurriculum = if (isRemoteAccount) {
+                            { item ->
+                                when (val subjectsRes = apiClient.listCurriculumSubjects(item.curriculumId)) {
+                                    is AppResult.Success -> {
+                                        val courses = subjectsRes.value.mapIndexed { idx, s ->
+                                            com.beckarby.daio.feature.academic.domain.usecase.PensumCourseSnapshot(
+                                                code = "MAT-${(idx + 1).toString().padStart(2, '0')}",
+                                                name = s.subject_name,
+                                                credits = s.credits.coerceAtLeast(1),
+                                                isElective = false,
+                                            )
+                                        }
+                                        val snapshot = com.beckarby.daio.feature.academic.domain.usecase.PensumSnapshot(
+                                            shareCode = item.curriculumId.take(8).uppercase(),
+                                            programName = item.programName,
+                                            curriculumName = item.institutionName,
+                                            semesters = listOf(
+                                                com.beckarby.daio.feature.academic.domain.usecase.PensumSemesterSnapshot(
+                                                    name = "Materias importadas",
+                                                    semesterNumber = 1,
+                                                    isProjected = false,
+                                                    courses = courses,
+                                                ),
+                                            ),
+                                            teachers = emptyList(),
+                                        )
+                                        when (val imported = pensumRepository.importSnapshot(activeUserId, snapshot)) {
+                                            is AppResult.Success -> imported.value to null
+                                            is AppResult.Failure -> null to "No se pudo guardar el pensum en local."
+                                        }
+                                    }
+                                    is AppResult.Failure -> null to "No se pudieron descargar las materias del pensum."
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                        onLoadIncomingShares = if (isRemoteAccount) {
+                            {
+                                when (val res = apiClient.listIncomingShares()) {
+                                    is AppResult.Success -> {
+                                        res.value.map {
+                                            com.beckarby.daio.feature.planning.presentation.ShareOfferUi(
+                                                offerId = it.offer_id,
+                                                domain = it.domain,
+                                                resourceType = it.resource_type,
+                                                title = it.title,
+                                                fromUsername = it.from_username,
+                                                createdAt = it.created_at,
+                                            )
+                                        } to null
+                                    }
+                                    is AppResult.Failure ->
+                                        emptyList<com.beckarby.daio.feature.planning.presentation.ShareOfferUi>() to
+                                            "No se pudieron cargar las invitaciones. Verifica tu conexión."
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                        onAcceptShare = if (isRemoteAccount) {
+                            { offerId ->
+                                when (apiClient.acceptShare(offerId, state.period.id)) {
+                                    is AppResult.Success -> {
+                                        syncEngine.syncNow(activeUserId)
+                                        null
+                                    }
+                                    is AppResult.Failure -> "No se pudo aceptar la invitación."
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                        onRejectShare = if (isRemoteAccount) {
+                            { offerId ->
+                                when (apiClient.rejectShare(offerId)) {
+                                    is AppResult.Success -> null
+                                    is AppResult.Failure -> "No se pudo rechazar la invitación."
+                                }
+                            }
+                        } else {
+                            null
+                        },
                         onLogoutClick = {
                             scope.launch {
                                 authRepository.logout()
@@ -359,6 +562,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                             }
                         },
                     )
+                    }
                 }
             }
         }
@@ -370,4 +574,37 @@ private sealed interface RootScreenState {
     data object LoadingPeriod : RootScreenState
     data object FirstUse : RootScreenState
     data class Main(val period: ActivePeriod) : RootScreenState
+}
+
+private fun sanitizePdfName(raw: String): String =
+    raw.trim()
+        .lowercase()
+        .replace(Regex("[^a-z0-9]+"), "-")
+        .trim('-')
+        .ifBlank { "reporte" }
+        .take(40)
+
+private suspend fun exportPdfHelper(
+    fileName: String,
+    fetch: suspend () -> AppResult<ByteArray>,
+): String? {
+    val result = fetch()
+    return when (result) {
+        is AppResult.Success -> {
+            val actions = com.beckarby.daio.core.platform.createPlatformDocumentActions()
+            val savedPath = actions.writeDocumentBytes(fileName, result.value)
+                ?: return "No se pudo guardar el PDF en el dispositivo."
+            val opened = actions.openDocument(savedPath, fileName)
+            if (opened) null else "PDF guardado como $fileName (no se encontró un visor PDF instalado)."
+        }
+        is AppResult.Failure -> when (val err = result.error) {
+            is com.beckarby.daio.core.common.AppError.Network ->
+                "Sin conexión con el servidor para generar el PDF."
+            is com.beckarby.daio.core.common.AppError.Unauthorized ->
+                "Inicia sesión en línea para exportar el PDF."
+            is com.beckarby.daio.core.common.AppError.Validation -> err.message
+            is com.beckarby.daio.core.common.AppError.Unknown ->
+                err.message ?: "El servidor no pudo generar el PDF."
+        }
+    }
 }

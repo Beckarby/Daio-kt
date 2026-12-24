@@ -8,7 +8,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import kotlinx.coroutines.launch
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.designsystem.theme.daioSlideSpec
@@ -24,6 +29,7 @@ import com.beckarby.daio.feature.academic.presentation.SubjectsViewModel
 import com.beckarby.daio.feature.academic.ui.screens.DocumentViewerScreen
 import com.beckarby.daio.feature.academic.ui.screens.DocumentsScreen
 import com.beckarby.daio.feature.academic.ui.screens.ManagePensumScreen
+import com.beckarby.daio.feature.academic.ui.screens.RemoteCatalogItemUi
 import com.beckarby.daio.feature.academic.ui.screens.SubjectDetailScreen
 import com.beckarby.daio.feature.academic.ui.screens.SubjectFormScreen
 import com.beckarby.daio.feature.academic.ui.screens.SubjectsScreen
@@ -51,8 +57,18 @@ fun AcademicFlow(
     openSubjectDetailId: String? = null,
     onSubjectDetailConsumed: () -> Unit = {},
     onBackFromInitialDetail: (() -> Unit)? = null,
+    onExportSubjectPdf: (suspend (subjectId: String, subjectName: String) -> String?)? = null,
+    onExportProgramPdf: (suspend (curriculumId: String, programName: String) -> String?)? = null,
+    onShareSubject: (suspend (subjectId: String, toUsername: String) -> String?)? = null,
+    onLoadRemoteCatalog: (suspend () -> Pair<List<RemoteCatalogItemUi>, String?>)? = null,
+    onImportRemoteCurriculum: (suspend (RemoteCatalogItemUi) -> Pair<String?, String?>)? = null,
     onSubScreenChanged: (Boolean) -> Unit = {},
 ) {
+    val flowScope = rememberCoroutineScope()
+    var isExportingPdf by remember { mutableStateOf(false) }
+    var pdfExportFeedback by remember { mutableStateOf<String?>(null) }
+    var remoteCatalog by remember { mutableStateOf<List<RemoteCatalogItemUi>>(emptyList()) }
+    var isLoadingCatalog by remember { mutableStateOf(false) }
     val backStack = remember(openSubjectDetailId, onBackFromInitialDetail) {
         if (openSubjectDetailId != null && onBackFromInitialDetail != null) {
             mutableStateListOf<AcademicDestination>(AcademicDestination.Detail(openSubjectDetailId))
@@ -128,7 +144,51 @@ fun AcademicFlow(
                 onManagePensumClick = { backStack.add(AcademicDestination.ManagePensum) },
                 onOpenDocumentsClick = { backStack.add(AcademicDestination.Documents(null)) },
                 onSharePensumClick = pensumViewModel::openShareDialog,
+                onExportPensumPdfClick = onExportProgramPdf?.let { export ->
+                    {
+                        val overview = pensumState.overview
+                        if (overview != null && !isExportingPdf) {
+                            isExportingPdf = true
+                            flowScope.launch {
+                                val err = export(overview.curriculumId, overview.programName)
+                                isExportingPdf = false
+                                if (err != null) pdfExportFeedback = err
+                            }
+                        }
+                    }
+                },
+                isExportingPensumPdf = isExportingPdf,
                 onImportPensumClick = pensumViewModel::openImportDialog,
+                remoteCatalog = remoteCatalog,
+                isLoadingCatalog = isLoadingCatalog,
+                onLoadRemoteCatalog = onLoadRemoteCatalog?.let { loader ->
+                    {
+                        if (!isLoadingCatalog) {
+                            isLoadingCatalog = true
+                            flowScope.launch {
+                                val (items, err) = loader()
+                                remoteCatalog = items
+                                isLoadingCatalog = false
+                                if (err != null) pdfExportFeedback = err
+                            }
+                        }
+                    }
+                },
+                onImportRemoteCurriculum = onImportRemoteCurriculum?.let { importer ->
+                    { item ->
+                        flowScope.launch {
+                            isLoadingCatalog = true
+                            val (importedId, err) = importer(item)
+                            isLoadingCatalog = false
+                            if (importedId != null) {
+                                pensumViewModel.selectCurriculum(importedId)
+                                pdfExportFeedback = "Pensum importado correctamente."
+                            } else if (err != null) {
+                                pdfExportFeedback = err
+                            }
+                        }
+                    }
+                },
                 onToggleShareEmails = pensumViewModel::toggleShareTeacherEmails,
                 onDismissShare = pensumViewModel::dismissShareDialog,
                 onImportJsonChange = pensumViewModel::onImportJsonChange,
@@ -231,6 +291,26 @@ fun AcademicFlow(
                 onBackClick = ::popBack,
                 onEditClick = { backStack.add(AcademicDestination.Form(dest.subjectId)) },
                 onOpenDocumentsClick = { backStack.add(AcademicDestination.Documents(dest.subjectId)) },
+                onExportPdfClick = onExportSubjectPdf?.let { export ->
+                    {
+                        if (!isExportingPdf) {
+                            isExportingPdf = true
+                            flowScope.launch {
+                                val err = export(dest.subjectId, detail?.name ?: "materia")
+                                isExportingPdf = false
+                                if (err != null) pdfExportFeedback = err
+                            }
+                        }
+                    }
+                },
+                isExportingPdf = isExportingPdf,
+                onShareSubjectClick = onShareSubject?.let { share ->
+                    { toUsername ->
+                        flowScope.launch {
+                            pdfExportFeedback = share(dest.subjectId, toUsername)
+                        }
+                    }
+                },
                 onAddEvaluationClick = viewModel::openAddEvaluationDialog,
                 onEditEvaluationClick = viewModel::openEditEvaluationDialog,
                 onDeleteEvaluationClick = viewModel::deleteEvaluation,
@@ -276,5 +356,17 @@ fun AcademicFlow(
             )
         }
     }
+    }
+
+    val feedback = pdfExportFeedback
+    if (feedback != null) {
+        AlertDialog(
+            onDismissRequest = { pdfExportFeedback = null },
+            title = { Text("Aviso") },
+            text = { Text(feedback) },
+            confirmButton = {
+                TextButton(onClick = { pdfExportFeedback = null }) { Text("Cerrar") }
+            },
+        )
     }
 }
