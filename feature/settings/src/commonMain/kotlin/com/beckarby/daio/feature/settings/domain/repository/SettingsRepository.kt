@@ -12,7 +12,11 @@ interface SettingsRepository {
 
     suspend fun saveProfile(userId: String, profile: UserProfile): AppResult<Unit>
 
-    suspend fun verifyEmail(userId: String): AppResult<Unit>
+    suspend fun changePassword(currentPassword: String, newPassword: String): AppResult<Unit> =
+        AppResult.Success(Unit)
+
+    suspend fun uploadProfilePhoto(userId: String, localPath: String, fileName: String): AppResult<String?> =
+        AppResult.Success(localPath)
 
     suspend fun updatePreferences(
         userId: String,

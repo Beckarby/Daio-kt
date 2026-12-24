@@ -39,7 +39,6 @@ data class UserProfile(
     val userId: String = "local-user",
     val fullName: String = "Estudiante DAIO",
     val email: String = "estudiante@daio.app",
-    val emailVerified: Boolean = false,
     val phone: String = "",
     val photoPath: String? = null,
     val programName: String = "Ingeniería de Sistemas",
@@ -72,7 +71,7 @@ data class DaioBackupPayload(
 data class BackupProfile(
     val fullName: String,
     val email: String,
-    val emailVerified: Boolean,
+    val emailVerified: Boolean = false,
     val phone: String,
     val programName: String,
     val currentSemesterLabel: String,

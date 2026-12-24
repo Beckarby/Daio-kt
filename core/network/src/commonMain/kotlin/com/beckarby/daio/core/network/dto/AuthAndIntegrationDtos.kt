@@ -26,7 +26,6 @@ data class AuthUserDto(
     val photo_path: String? = null,
     val program_name: String? = null,
     val current_semester_label: String? = null,
-    val email_verified: Boolean = false,
 )
 
 @Serializable
@@ -37,7 +36,12 @@ data class UpdateProfileRequestDto(
     val photo_path: String? = null,
     val program_name: String? = null,
     val current_semester_label: String? = null,
-    val email_verified: Boolean? = null,
+)
+
+@Serializable
+data class ChangePasswordRequestDto(
+    val current_password: String,
+    val new_password: String,
 )
 
 @Serializable

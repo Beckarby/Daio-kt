@@ -94,7 +94,7 @@ fun SettingsFlow(
             onSyncNowClick = onSyncNowClick,
             onBackClick = { destination = SettingsDestination.Home },
             onUpdateDraft = viewModel::updateProfileDraft,
-            onVerifyEmailClick = viewModel::verifyEmail,
+            onUploadPhoto = viewModel::uploadProfilePhoto,
             onChangePasswordClick = { destination = SettingsDestination.ChangePassword },
             onSaveClick = {
                 viewModel.saveProfile()
@@ -108,7 +108,12 @@ fun SettingsFlow(
 
         SettingsDestination.ChangePassword -> ChangePasswordScreen(
             onBackClick = { destination = SettingsDestination.Profile },
-            onPasswordUpdated = { destination = SettingsDestination.Profile },
+            onSubmitPassword = { current, new, onResult ->
+                viewModel.changePassword(current, new) { err ->
+                    onResult(err)
+                    if (err == null) destination = SettingsDestination.Profile
+                }
+            },
         )
 
         SettingsDestination.Themes -> ThemePresetsScreen(

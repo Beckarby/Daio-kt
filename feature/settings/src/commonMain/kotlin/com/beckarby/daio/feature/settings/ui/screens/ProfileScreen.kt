@@ -61,7 +61,7 @@ internal fun ProfileScreen(
     onSyncNowClick: () -> Unit,
     onBackClick: () -> Unit,
     onUpdateDraft: ((UserProfile) -> UserProfile) -> Unit,
-    onVerifyEmailClick: () -> Unit,
+    onUploadPhoto: ((localPath: String, fileName: String) -> Unit)? = null,
     onChangePasswordClick: () -> Unit,
     onSaveClick: () -> Unit,
     onLogoutClick: () -> Unit,
@@ -133,6 +133,7 @@ internal fun ProfileScreen(
                                             val picked = filePicker.pickFile()
                                             if (picked != null) {
                                                 onUpdateDraft { it.copy(photoPath = picked.uriOrPath) }
+                                                onUploadPhoto?.invoke(picked.uriOrPath, picked.name)
                                             }
                                         }
                                     },
@@ -175,23 +176,10 @@ internal fun ProfileScreen(
                         label = "Nombres y Apellidos",
                     )
                     Spacer(Modifier.height(DaioSpacing.sm))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Correo Electrónico", style = MaterialTheme.typography.labelMedium)
-                        if (draft.emailVerified) {
-                            DaioStatusBadge(DaioStatusLevel.Success, "Verificado")
-                        } else {
-                            TextButton(onClick = onVerifyEmailClick) {
-                                Text("Verificar correo")
-                            }
-                        }
-                    }
                     DaioTextField(
                         value = draft.email,
-                        onValueChange = { v -> onUpdateDraft { it.copy(email = v, emailVerified = false) } },
+                        onValueChange = { v -> onUpdateDraft { it.copy(email = v) } },
+                        label = "Correo Electrónico",
                         placeholder = "correo@ejemplo.com",
                     )
                     Spacer(Modifier.height(DaioSpacing.sm))

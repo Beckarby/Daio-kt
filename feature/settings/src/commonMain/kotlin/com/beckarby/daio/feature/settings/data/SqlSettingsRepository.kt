@@ -13,6 +13,8 @@ import com.beckarby.daio.core.designsystem.theme.DaioThemeMode
 import com.beckarby.daio.core.network.DaioApiClient
 import com.beckarby.daio.core.network.dto.UpdatePreferencesRequestDto
 import com.beckarby.daio.core.network.dto.UpdateProfileRequestDto
+import com.beckarby.daio.core.platform.DocumentPlatformActions
+import com.beckarby.daio.core.platform.createPlatformDocumentActions
 import com.beckarby.daio.feature.settings.domain.model.AppLanguage
 import com.beckarby.daio.feature.settings.domain.model.BackupPreferences
 import com.beckarby.daio.feature.settings.domain.model.BackupProfile
@@ -33,6 +35,7 @@ class SqlSettingsRepository(
     private val database: DaioDatabase,
     private val clock: DaioClock,
     private val apiClient: DaioApiClient? = null,
+    private val documentActions: DocumentPlatformActions = createPlatformDocumentActions(),
 ) : SettingsRepository {
 
     private val json = Json {
@@ -75,7 +78,7 @@ class SqlSettingsRepository(
             user_id = userId,
             full_name = trimmedName,
             email = trimmedEmail,
-            email_verified = if (profile.emailVerified) 1L else 0L,
+            email_verified = 0L,
             phone = profile.phone.trim(),
             photo_path = profile.photoPath,
             program_name = profile.programName.trim(),
@@ -91,17 +94,54 @@ class SqlSettingsRepository(
                 photo_path = profile.photoPath,
                 program_name = profile.programName.trim().ifBlank { null },
                 current_semester_label = profile.currentSemesterLabel.trim().ifBlank { null },
-                email_verified = profile.emailVerified,
             ),
         )
         return AppResult.Success(Unit)
     }
 
-    override suspend fun verifyEmail(userId: String): AppResult<Unit> =
+    override suspend fun changePassword(currentPassword: String, newPassword: String): AppResult<Unit> =
         withContext(Dispatchers.Default) {
-            val current = observeProfile(userId).first()
-            saveProfileInternal(userId, current.copy(emailVerified = true))
+            val client = apiClient
+                ?: return@withContext AppResult.Failure(
+                    AppError.Validation(message = "Inicia sesión con tu cuenta para cambiar la contraseña."),
+                )
+            client.changePassword(currentPassword, newPassword)
         }
+
+    override suspend fun uploadProfilePhoto(
+        userId: String,
+        localPath: String,
+        fileName: String,
+    ): AppResult<String?> = withContext(Dispatchers.Default) {
+        val current = observeProfile(userId).first()
+        val client = apiClient
+        val bytes = documentActions.readDocumentBytes(localPath)
+        val mime = when (fileName.substringAfterLast('.', "").lowercase()) {
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            else -> "image/jpeg"
+        }
+        val remotePhotoPath = if (client != null && bytes != null) {
+            when (val res = client.uploadProfilePhoto(fileName, bytes, mime)) {
+                is AppResult.Success -> res.value.photo_path ?: localPath
+                is AppResult.Failure -> return@withContext res
+            }
+        } else {
+            localPath
+        }
+        database.userSettingsQueries.upsertProfile(
+            user_id = userId,
+            full_name = current.fullName,
+            email = current.email,
+            email_verified = 0L,
+            phone = current.phone,
+            photo_path = remotePhotoPath,
+            program_name = current.programName,
+            current_semester_label = current.currentSemesterLabel,
+            updated_at = clock.nowMillis(),
+        )
+        AppResult.Success(remotePhotoPath)
+    }
 
     override suspend fun updatePreferences(
         userId: String,
@@ -148,7 +188,7 @@ class SqlSettingsRepository(
                         user_id = userId,
                         full_name = fullName,
                         email = remote.users_username,
-                        email_verified = if (remote.email_verified) 1L else 0L,
+                        email_verified = 0L,
                         phone = remote.phone.orEmpty(),
                         photo_path = remote.photo_path,
                         program_name = remote.program_name.orEmpty(),
@@ -219,7 +259,6 @@ class SqlSettingsRepository(
             profile = BackupProfile(
                 fullName = profile.fullName,
                 email = profile.email,
-                emailVerified = profile.emailVerified,
                 phone = profile.phone,
                 programName = profile.programName,
                 currentSemesterLabel = profile.currentSemesterLabel,
@@ -264,7 +303,6 @@ class SqlSettingsRepository(
                 userId = userId,
                 fullName = payload.profile.fullName,
                 email = payload.profile.email,
-                emailVerified = payload.profile.emailVerified,
                 phone = payload.profile.phone,
                 photoPath = null,
                 programName = payload.profile.programName,
@@ -291,6 +329,12 @@ class SqlSettingsRepository(
         }
 
     private suspend fun deleteAccountInternal(userId: String): AppResult<Unit> {
+        if (userId != "local-user" && apiClient != null) {
+            when (val res = apiClient.deleteAccount()) {
+                is AppResult.Success -> Unit
+                is AppResult.Failure -> return res
+            }
+        }
         database.transaction {
             val q = database.userSettingsQueries
             q.deleteNotificationsByUser(userId)
@@ -323,7 +367,6 @@ private fun User_profile.toDomain(): UserProfile = UserProfile(
     userId = user_id,
     fullName = full_name,
     email = email,
-    emailVerified = email_verified != 0L,
     phone = phone,
     photoPath = photo_path,
     programName = program_name,

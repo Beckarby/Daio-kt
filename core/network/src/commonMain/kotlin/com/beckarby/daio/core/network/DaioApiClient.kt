@@ -6,6 +6,7 @@ import com.beckarby.daio.core.platform.SecureStorage
 import com.beckarby.daio.core.network.dto.AcceptShareRequestDto
 import com.beckarby.daio.core.network.dto.AuthResponseDto
 import com.beckarby.daio.core.network.dto.AuthUserDto
+import com.beckarby.daio.core.network.dto.ChangePasswordRequestDto
 import com.beckarby.daio.core.network.dto.CreateAcademicShareRequestDto
 import com.beckarby.daio.core.network.dto.CreateLabelRequestDto
 import com.beckarby.daio.core.network.dto.CreatePlanningShareRequestDto
@@ -123,6 +124,65 @@ class DaioApiClient(
         }
         AppResult.Success(response.body<AuthUserDto>())
     }
+
+    suspend fun changePassword(currentPassword: String, newPassword: String): AppResult<Unit> = safeCall {
+        val response = httpClient.post("auth/change-password") {
+            contentType(ContentType.Application.Json)
+            setBody(
+                ChangePasswordRequestDto(
+                    current_password = currentPassword,
+                    new_password = newPassword,
+                ),
+            )
+        }
+        if (response.status == HttpStatusCode.Unauthorized) {
+            return AppResult.Failure(AppError.Validation(message = "La contraseña actual es incorrecta."))
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Validation(message = "No se pudo cambiar la contraseña (${response.status.value})"))
+        }
+        AppResult.Success(Unit)
+    }
+
+    suspend fun deleteAccount(): AppResult<Unit> = safeCall {
+        val response = httpClient.delete("auth/me")
+        if (response.status == HttpStatusCode.Unauthorized) {
+            return AppResult.Failure(AppError.Unauthorized)
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("No se pudo eliminar la cuenta (${response.status.value})"))
+        }
+        AppResult.Success(Unit)
+    }
+
+    suspend fun uploadProfilePhoto(
+        fileName: String,
+        bytes: ByteArray,
+        mimeType: String = "image/jpeg",
+    ): AppResult<AuthUserDto> = safeCall {
+        val response = httpClient.submitFormWithBinaryData(
+            url = "auth/me/photo",
+            formData = formData {
+                append(
+                    key = "file",
+                    value = bytes,
+                    headers = Headers.build {
+                        append(HttpHeaders.ContentType, mimeType)
+                        append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                    },
+                )
+            },
+        )
+        if (response.status == HttpStatusCode.Unauthorized) {
+            return AppResult.Failure(AppError.Unauthorized)
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("No se pudo subir la foto de perfil (${response.status.value})"))
+        }
+        AppResult.Success(response.body<AuthUserDto>())
+    }
+
+    suspend fun downloadProfilePhoto(): AppResult<ByteArray> = getBytes("auth/me/photo")
 
     suspend fun getPreferences(): AppResult<UserPreferencesDto> = safeCall {
         val response = httpClient.get("auth/preferences")

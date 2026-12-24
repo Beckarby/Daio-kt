@@ -97,11 +97,31 @@ class SettingsViewModel(
         }
     }
 
-    fun verifyEmail() {
+    fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+        onResult: (String?) -> Unit,
+    ) {
         viewModelScope.launch {
-            repository.verifyEmail(userId)
-            _profileDraft.update { it?.copy(emailVerified = true) }
-            statusMessage.value = "Correo verificado."
+            when (val res = repository.changePassword(currentPassword, newPassword)) {
+                is AppResult.Success -> {
+                    statusMessage.value = "Contraseña actualizada correctamente."
+                    onResult(null)
+                }
+                is AppResult.Failure -> onResult(res.error.readableMessage())
+            }
+        }
+    }
+
+    fun uploadProfilePhoto(localPath: String, fileName: String) {
+        viewModelScope.launch {
+            when (val res = repository.uploadProfilePhoto(userId, localPath, fileName)) {
+                is AppResult.Success -> {
+                    _profileDraft.update { it?.copy(photoPath = res.value) }
+                    statusMessage.value = "Foto de perfil actualizada."
+                }
+                is AppResult.Failure -> statusMessage.value = res.error.readableMessage()
+            }
         }
     }
 

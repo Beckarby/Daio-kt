@@ -42,7 +42,7 @@ import com.beckarby.daio.core.designsystem.theme.DaioTheme
 @Composable
 internal fun ChangePasswordScreen(
     onBackClick: () -> Unit,
-    onPasswordUpdated: () -> Unit,
+    onSubmitPassword: (currentPassword: String, newPassword: String, onResult: (String?) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = DaioTheme.strings
@@ -50,6 +50,7 @@ internal fun ChangePasswordScreen(
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
 
     val hasMinLength = newPassword.length >= 8
     val hasUppercase = newPassword.any { it.isUpperCase() }
@@ -144,12 +145,21 @@ internal fun ChangePasswordScreen(
 
                 Spacer(Modifier.height(DaioSpacing.sm))
                 DaioButton(
-                    text = strings.saveChangesButton,
+                    text = if (isSubmitting) "Actualizando..." else strings.saveChangesButton,
+                    enabled = !isSubmitting,
                     onClick = {
                         when {
+                            currentPassword.isBlank() -> errorText = "Ingresa tu contraseña actual"
                             !allRequirementsMet -> errorText = "La contraseña no cumple todos los requisitos"
                             newPassword != confirmPassword -> errorText = "Las contraseñas no coinciden"
-                            else -> onPasswordUpdated()
+                            else -> {
+                                isSubmitting = true
+                                errorText = null
+                                onSubmitPassword(currentPassword, newPassword) { err ->
+                                    isSubmitting = false
+                                    if (err != null) errorText = err
+                                }
+                            }
                         }
                     },
                     variant = DaioButtonVariant.Primary,
