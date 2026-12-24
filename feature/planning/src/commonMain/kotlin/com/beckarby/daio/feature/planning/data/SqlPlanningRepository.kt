@@ -12,6 +12,8 @@ import com.beckarby.daio.core.database.Subject as DbSubject
 import com.beckarby.daio.core.database.Task as DbTask
 import com.beckarby.daio.core.database.Task_attachment as DbAttachment
 import com.beckarby.daio.core.database.Task_criterion as DbCriterion
+import com.beckarby.daio.core.platform.Notifier
+import com.beckarby.daio.core.platform.ReminderScheduler
 import com.beckarby.daio.core.sync.SyncEngine
 import com.beckarby.daio.feature.planning.domain.model.SubjectOption
 import com.beckarby.daio.feature.planning.domain.model.Task
@@ -22,6 +24,7 @@ import com.beckarby.daio.feature.planning.domain.model.TaskPriority
 import com.beckarby.daio.feature.planning.domain.model.TaskStatus
 import com.beckarby.daio.feature.planning.domain.repository.PlanningRepository
 import com.beckarby.daio.feature.planning.domain.repository.SaveTaskInput
+import com.beckarby.daio.feature.planning.domain.repository.TaskLogEntry
 import com.beckarby.daio.feature.planning.domain.usecase.TaskStateMachine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +38,7 @@ class SqlPlanningRepository(
     private val idGenerator: IdGenerator,
     private val clock: DaioClock,
     private val syncEngine: SyncEngine? = null,
+    private val notifier: Notifier? = null,
 ) : PlanningRepository {
 
     override fun observeSubjectOptions(userId: String, periodId: String): Flow<List<SubjectOption>> =
@@ -179,6 +183,21 @@ class SqlPlanningRepository(
         }
 
         syncEngine?.refreshPendingStatus(userId)
+        notifier?.let { n ->
+            val isActive = !input.isDraft &&
+                (resolvedStatus == TaskStatus.Pending || resolvedStatus == TaskStatus.InProgress)
+            ReminderScheduler.scheduleTaskReminders(
+                notifier = n,
+                taskId = taskId,
+                title = input.title.trim(),
+                dueDate = input.dueDate.trim(),
+                dueTime = input.dueTime.trim(),
+                remind1dBefore = input.remind1dBefore,
+                remind2hBefore = input.remind2hBefore,
+                isActive = isActive,
+                nowMillis = now,
+            )
+        }
         return AppResult.Success(taskId)
     }
 
@@ -209,6 +228,21 @@ class SqlPlanningRepository(
             updated_at = clock.nowMillis(),
             id = taskId,
         )
+        notifier?.let { n ->
+            val isActive = currentRow.is_draft == 0L &&
+                (targetStatus == TaskStatus.Pending || targetStatus == TaskStatus.InProgress)
+            ReminderScheduler.scheduleTaskReminders(
+                notifier = n,
+                taskId = taskId,
+                title = currentRow.title,
+                dueDate = currentRow.due_date,
+                dueTime = currentRow.due_time,
+                remind1dBefore = currentRow.remind_1d_before != 0L,
+                remind2hBefore = currentRow.remind_2h_before != 0L,
+                isActive = isActive,
+                nowMillis = clock.nowMillis(),
+            )
+        }
         syncEngine?.refreshPendingStatus(userId)
         AppResult.Success(Unit)
     }
@@ -233,6 +267,50 @@ class SqlPlanningRepository(
                     id = taskId,
                 )
             }
+            notifier?.let { ReminderScheduler.cancelTaskReminders(it, taskId) }
+            syncEngine?.refreshPendingStatus(userId)
+            AppResult.Success(Unit)
+        }
+
+    override fun observeTaskLogs(userId: String, taskId: String): Flow<List<TaskLogEntry>> =
+        database.taskQueries.selectLogsByTask(userId, taskId)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { rows ->
+                rows.map {
+                    TaskLogEntry(
+                        id = it.id,
+                        taskId = it.task_id,
+                        logDate = it.log_date,
+                        doneAt = it.done_at,
+                    )
+                }
+            }
+
+    override suspend fun addTaskLog(
+        userId: String,
+        taskId: String,
+        logDate: String,
+        doneAt: String?,
+    ): AppResult<String> = withContext(Dispatchers.Default) {
+        val id = idGenerator.nextId()
+        val now = clock.nowMillis()
+        database.taskQueries.upsertTaskLogLocal(
+            id = id,
+            user_id = userId,
+            task_id = taskId,
+            log_date = logDate,
+            done_at = doneAt,
+            updated_at = now,
+        )
+        syncEngine?.refreshPendingStatus(userId)
+        AppResult.Success(id)
+    }
+
+    override suspend fun deleteTaskLog(userId: String, logId: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            val now = clock.nowMillis()
+            database.taskQueries.softDeleteTaskLog(now, now, logId)
             syncEngine?.refreshPendingStatus(userId)
             AppResult.Success(Unit)
         }

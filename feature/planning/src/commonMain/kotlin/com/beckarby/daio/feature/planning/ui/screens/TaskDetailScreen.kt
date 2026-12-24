@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -47,6 +48,7 @@ import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.planning.domain.model.TaskStatus
+import com.beckarby.daio.feature.planning.domain.repository.TaskLogEntry
 import com.beckarby.daio.feature.planning.presentation.GradeDialogState
 import com.beckarby.daio.feature.planning.presentation.TaskDetailUi
 
@@ -67,6 +69,9 @@ internal fun TaskDetailScreen(
     onGradeTextChange: (String) -> Unit,
     onGradeDismiss: () -> Unit,
     onGradeConfirm: () -> Unit,
+    taskLogs: List<TaskLogEntry> = emptyList(),
+    onAddTaskLogClick: (() -> Unit)? = null,
+    onDeleteTaskLogClick: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -223,6 +228,80 @@ internal fun TaskDetailScreen(
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+
+                    // Task Logs (Historial de cumplimiento)
+                    val canLogProgress = onAddTaskLogClick != null &&
+                        (detail.status == TaskStatus.Pending || detail.status == TaskStatus.InProgress)
+                    if (canLogProgress || taskLogs.isNotEmpty()) {
+                        DaioCard(variant = DaioCardVariant.Filled) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Historial de cumplimiento", style = MaterialTheme.typography.titleMedium)
+                                DaioStatusBadge(
+                                    level = if (taskLogs.isEmpty()) DaioStatusLevel.Neutral else DaioStatusLevel.Success,
+                                    label = "${taskLogs.size}",
+                                )
+                            }
+                            Spacer(Modifier.height(DaioSpacing.sm))
+                            if (taskLogs.isEmpty()) {
+                                Text(
+                                    text = "Aún no registras avances en esta tarea.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.xs)) {
+                                    taskLogs.forEach { log ->
+                                        Surface(
+                                            shape = MaterialTheme.shapes.medium,
+                                            color = MaterialTheme.colorScheme.surfaceContainer,
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = DaioSpacing.md, vertical = DaioSpacing.xs),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = log.logDate.replace('T', ' ').take(16),
+                                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    )
+                                                    if (log.doneAt != null) {
+                                                        Text(
+                                                            text = "Registrado",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.primary,
+                                                        )
+                                                    }
+                                                }
+                                                if (onDeleteTaskLogClick != null) {
+                                                    IconButton(onClick = { onDeleteTaskLogClick(log.id) }) {
+                                                        Icon(
+                                                            imageVector = DaioIcons.Delete,
+                                                            contentDescription = "Eliminar registro",
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (canLogProgress) {
+                                Spacer(Modifier.height(DaioSpacing.sm))
+                                DaioButton(
+                                    text = "Registrar avance",
+                                    onClick = onAddTaskLogClick,
+                                    variant = DaioButtonVariant.Secondary,
+                                )
                             }
                         }
                     }

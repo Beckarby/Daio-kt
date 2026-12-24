@@ -16,6 +16,7 @@ import com.beckarby.daio.core.network.dto.SyncEventDto
 import com.beckarby.daio.core.network.dto.SyncPayloadDto
 import com.beckarby.daio.core.network.dto.SyncScheduleDto
 import com.beckarby.daio.core.network.dto.SyncTaskDto
+import com.beckarby.daio.core.network.dto.SyncTaskLogDto
 import com.beckarby.daio.core.network.dto.SyncTeacherRemoteDto
 import com.beckarby.daio.core.network.dto.SyncUserSubjectDto
 import com.beckarby.daio.core.network.dto.TaskAttachmentSyncDto
@@ -75,6 +76,7 @@ class SyncEngine(
         val pendingBlocks = database.subjectQueries.selectPendingScheduleBlocks(userId).executeAsList()
         val pendingEvaluations = database.subjectQueries.selectPendingEvaluations(userId).executeAsList()
         val pendingTasks = database.taskQueries.selectPendingTasks(userId).executeAsList()
+        val pendingTaskLogs = database.taskQueries.selectPendingTaskLogs(userId).executeAsList()
         val pendingCriteria = database.taskQueries.selectPendingTaskCriteria(userId).executeAsList()
         val pendingAttachments = database.taskQueries.selectPendingTaskAttachments(userId).executeAsList()
         val pendingEvents = database.eventQueries.selectPendingEvents(userId).executeAsList()
@@ -82,7 +84,7 @@ class SyncEngine(
         val pendingRequirements = database.eventQueries.selectPendingEventRequirements(userId).executeAsList()
 
         val totalPending = pendingTeachers.size + pendingSubjects.size + pendingBlocks.size +
-            pendingEvaluations.size + pendingTasks.size + pendingCriteria.size + pendingAttachments.size +
+            pendingEvaluations.size + pendingTasks.size + pendingTaskLogs.size + pendingCriteria.size + pendingAttachments.size +
             pendingEvents.size + pendingTopics.size + pendingRequirements.size
         if (!connectivityMonitor.isOnline.value) {
             _status.value = if (totalPending > 0) SyncStatus.Pending(totalPending) else SyncStatus.Offline
@@ -168,6 +170,16 @@ class SyncEngine(
                                 deleted_at = it.deleted_at?.let(::epochMillisToIsoUtc),
                             )
                         },
+                        task_logs = pendingTaskLogs.map {
+                            SyncTaskLogDto(
+                                task_log_id = it.id,
+                                fk_task_id = it.task_id,
+                                task_log_date = it.log_date,
+                                task_log_done = it.done_at,
+                                updated_at = epochMillisToIsoUtc(it.updated_at),
+                                deleted_at = it.deleted_at?.let(::epochMillisToIsoUtc),
+                            )
+                        },
                     ),
                 )
                 when (val remoteResult = remoteSyncGateway.sync(payload)) {
@@ -181,6 +193,7 @@ class SyncEngine(
                             pendingBlocks.forEach { database.subjectQueries.markScheduleBlockSynced(it.id, it.updated_at) }
                             pendingEvaluations.forEach { database.subjectQueries.markEvaluationSynced(it.id, it.updated_at) }
                             pendingTasks.forEach { database.taskQueries.markTaskSynced(it.id, it.updated_at) }
+                            pendingTaskLogs.forEach { database.taskQueries.markTaskLogSynced(it.id, it.updated_at) }
                             pendingCriteria.forEach { database.taskQueries.markTaskCriterionSynced(it.id, it.updated_at) }
                             pendingAttachments.forEach { database.taskQueries.markTaskAttachmentSynced(it.id, it.updated_at) }
                             pendingEvents.forEach { database.eventQueries.markEventSynced(it.id, it.updated_at) }
@@ -350,6 +363,21 @@ class SyncEngine(
                                     )
                                 } else {
                                     database.taskQueries.softDeleteTask(pullNow, pullNow, tk.task_id)
+                                }
+                            }
+                            serverChanges.task_logs.forEach { log ->
+                                if (log.deleted_at == null) {
+                                    database.taskQueries.upsertTaskLogFromServer(
+                                        id = log.task_log_id,
+                                        user_id = userId,
+                                        task_id = log.fk_task_id,
+                                        log_date = log.task_log_date,
+                                        done_at = log.task_log_done,
+                                        updated_at = pullNow,
+                                        deleted_at = null,
+                                    )
+                                } else {
+                                    database.taskQueries.softDeleteTaskLog(pullNow, pullNow, log.task_log_id)
                                 }
                             }
                             serverChanges.reminders.forEach { r ->

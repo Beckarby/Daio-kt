@@ -43,6 +43,29 @@ actual class DatabaseDriverFactory actual constructor() {
             DaioDatabase.Schema.migrate(driver, currentVersion, targetVersion)
             driver.execute(null, "PRAGMA user_version = $targetVersion", 0)
         }
+        if (!hasTable(driver, "task_log")) {
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS task_log (
+                    id          TEXT NOT NULL PRIMARY KEY,
+                    user_id     TEXT NOT NULL,
+                    task_id     TEXT NOT NULL,
+                    log_date    TEXT NOT NULL,
+                    done_at     TEXT,
+                    updated_at  INTEGER NOT NULL,
+                    deleted_at  INTEGER,
+                    sync_state  INTEGER NOT NULL DEFAULT 1
+                )
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                "CREATE INDEX IF NOT EXISTS idx_task_log_task ON task_log(task_id, log_date DESC) WHERE deleted_at IS NULL",
+                0,
+            )
+        }
         return driver
     }
 

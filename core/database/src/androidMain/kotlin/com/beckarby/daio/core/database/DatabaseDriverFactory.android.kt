@@ -21,6 +21,27 @@ actual class DatabaseDriverFactory actual constructor() {
                     db.enableWriteAheadLogging()
                     db.execSQL("PRAGMA synchronous = NORMAL")
                 }
+
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    super.onOpen(db)
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS task_log (
+                            id          TEXT NOT NULL PRIMARY KEY,
+                            user_id     TEXT NOT NULL,
+                            task_id     TEXT NOT NULL,
+                            log_date    TEXT NOT NULL,
+                            done_at     TEXT,
+                            updated_at  INTEGER NOT NULL,
+                            deleted_at  INTEGER,
+                            sync_state  INTEGER NOT NULL DEFAULT 1
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS idx_task_log_task ON task_log(task_id, log_date DESC) WHERE deleted_at IS NULL",
+                    )
+                }
             },
         )
     }

@@ -16,6 +16,7 @@ import com.beckarby.daio.core.designsystem.theme.daioSlideSpec
 import com.beckarby.daio.core.platform.FilePicker
 import com.beckarby.daio.core.platform.createPlatformFilePicker
 import com.beckarby.daio.feature.planning.domain.repository.PlanningRepository
+import com.beckarby.daio.feature.planning.domain.usecase.CalendarEngine
 import kotlinx.coroutines.launch
 import com.beckarby.daio.feature.planning.presentation.TaskDetailViewModel
 import com.beckarby.daio.feature.planning.presentation.TaskFormViewModel
@@ -106,6 +107,9 @@ fun PlanningFlow(
             }
             val detail by viewModel.detailState.collectAsState()
             val gradeDialog by viewModel.gradeDialog.collectAsState()
+            val taskLogs by remember(userId, dest.taskId) {
+                repository.observeTaskLogs(userId, dest.taskId)
+            }.collectAsState(initial = emptyList())
 
             LaunchedEffect(viewModel) {
                 viewModel.deletedEvents.collect {
@@ -125,6 +129,24 @@ fun PlanningFlow(
                 onGradeTextChange = viewModel::onGradeTextChange,
                 onGradeDismiss = viewModel::dismissGradeDialog,
                 onGradeConfirm = viewModel::submitGrade,
+                taskLogs = taskLogs,
+                onAddTaskLogClick = {
+                    val millis = clock.nowMillis()
+                    val epochDays = millis.floorDiv(86_400_000L)
+                    val (y, m, d) = CalendarEngine.fromEpochDays(epochDays)
+                    val secs = ((millis % 86_400_000L) + 86_400_000L) % 86_400_000L / 1000L
+                    val hh = (secs / 3600L).toInt().toString().padStart(2, '0')
+                    val mm = ((secs % 3600L) / 60L).toInt().toString().padStart(2, '0')
+                    val iso = "${CalendarEngine.formatIso(y, m, d)}T$hh:$mm:00"
+                    scope.launch {
+                        repository.addTaskLog(userId, dest.taskId, iso, iso)
+                    }
+                },
+                onDeleteTaskLogClick = { logId ->
+                    scope.launch {
+                        repository.deleteTaskLog(userId, logId)
+                    }
+                },
             )
         }
 
