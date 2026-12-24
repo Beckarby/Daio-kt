@@ -11,6 +11,8 @@ import com.beckarby.daio.core.database.DaioDatabase
 import com.beckarby.daio.core.database.Evaluation as DbEvaluation
 import com.beckarby.daio.core.database.Schedule_block as DbScheduleBlock
 import com.beckarby.daio.core.database.Subject as DbSubject
+import com.beckarby.daio.core.platform.Notifier
+import com.beckarby.daio.core.platform.ReminderScheduler
 import com.beckarby.daio.core.sync.SyncEngine
 import com.beckarby.daio.feature.academic.domain.model.Evaluation
 import com.beckarby.daio.feature.academic.domain.model.GradingScale
@@ -33,6 +35,7 @@ class SqlAcademicRepository(
     private val idGenerator: IdGenerator,
     private val clock: DaioClock,
     private val syncEngine: SyncEngine? = null,
+    private val notifier: Notifier? = null,
 ) : AcademicRepository {
 
     override fun observeTeachers(userId: String): Flow<List<Teacher>> =
@@ -100,6 +103,9 @@ class SqlAcademicRepository(
 
         val now = clock.nowMillis()
         val subjectId = input.subjectId ?: idGenerator.nextId()
+        val previousBlocks = database.subjectQueries.selectActiveBlocksBySubject(subjectId)
+            .executeAsList()
+            .map { it.days_csv to it.start_time }
 
         database.transaction {
             val resolvedTeacherId = resolveTeacherId(
@@ -205,12 +211,27 @@ class SqlAcademicRepository(
         }
 
         syncEngine?.refreshPendingStatus(userId)
+        val n = notifier
+        if (n != null) {
+            ReminderScheduler.cancelClassRemindersForBlocks(n, subjectId, previousBlocks)
+            ReminderScheduler.scheduleClassReminders(
+                notifier = n,
+                subjectId = subjectId,
+                subjectName = trimmedName,
+                classroom = input.classroom.trim().ifBlank { null },
+                blocks = input.scheduleBlocks.map { it.days.joinToString(",") to it.startTime.trim() },
+                nowMillis = now,
+            )
+        }
         return AppResult.Success(subjectId)
     }
 
     override suspend fun deleteSubject(userId: String, subjectId: String): AppResult<Unit> =
         withContext(Dispatchers.Default) {
             val now = clock.nowMillis()
+            val previousBlocks = database.subjectQueries.selectActiveBlocksBySubject(subjectId)
+                .executeAsList()
+                .map { it.days_csv to it.start_time }
             database.transaction {
                 database.subjectQueries.softDeleteEvaluationsBySubject(
                     deleted_at = now,
@@ -227,6 +248,9 @@ class SqlAcademicRepository(
                     updated_at = now,
                     id = subjectId,
                 )
+            }
+            notifier?.let {
+                ReminderScheduler.cancelClassRemindersForBlocks(it, subjectId, previousBlocks)
             }
             syncEngine?.refreshPendingStatus(userId)
             AppResult.Success(Unit)

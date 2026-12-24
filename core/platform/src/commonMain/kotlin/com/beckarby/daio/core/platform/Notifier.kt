@@ -54,3 +54,5 @@ class InMemoryNotifier(
 
     override suspend fun scheduledReminderIds(): Set<String> = scheduled.keys.toSet()
 }
+
+expect fun createPlatformNotifier(): Notifier

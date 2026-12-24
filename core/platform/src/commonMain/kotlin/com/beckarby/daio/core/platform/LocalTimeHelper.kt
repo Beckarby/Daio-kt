@@ -1,0 +1,194 @@
+package com.beckarby.daio.core.platform
+
+data class LocalDateTimeParts(
+    val year: Int,
+    val month: Int,
+    val day: Int,
+    /** 1 = Monday .. 7 = Sunday */
+    val dayOfWeekIso: Int,
+    val hour: Int,
+    val minute: Int,
+)
+
+expect fun currentLocalDateTime(): LocalDateTimeParts
+
+expect fun localDateTimeToEpochMillis(
+    year: Int,
+    month: Int,
+    day: Int,
+    hour: Int,
+    minute: Int,
+): Long
+
+/**
+ * Shared local reminder scheduler for tasks and recurring class schedule blocks.
+ * Respects device local timezone and avoids exact-alarm permissions.
+ */
+object ReminderScheduler {
+    const val CLASS_LEAD_MINUTES = 15
+
+    fun taskReminderId1d(taskId: String): String = "task-1d:$taskId"
+    fun taskReminderId2h(taskId: String): String = "task-2h:$taskId"
+    fun classReminderId(subjectId: String, dayOfWeekIso: Int, startTime: String): String =
+        "class:$subjectId:$dayOfWeekIso:${startTime.trim().take(5)}"
+
+    suspend fun scheduleTaskReminders(
+        notifier: Notifier,
+        taskId: String,
+        title: String,
+        dueDate: String,
+        dueTime: String,
+        remind1dBefore: Boolean,
+        remind2hBefore: Boolean,
+        isActive: Boolean,
+        nowMillis: Long,
+    ) {
+        val id1d = taskReminderId1d(taskId)
+        val id2h = taskReminderId2h(taskId)
+        if (!isActive || dueDate.isBlank()) {
+            notifier.cancelReminder(id1d)
+            notifier.cancelReminder(id2h)
+            return
+        }
+        val dueMillis = parseLocalIsoDateTimeToMillis(dueDate, dueTime.ifBlank { "23:59" })
+        if (dueMillis == null) {
+            notifier.cancelReminder(id1d)
+            notifier.cancelReminder(id2h)
+            return
+        }
+
+        if (remind1dBefore) {
+            val trigger = dueMillis - 86_400_000L
+            if (trigger > nowMillis + 5_000L) {
+                notifier.scheduleReminder(
+                    LocalReminderNotification(
+                        id = id1d,
+                        title = "Mañana vence: $title",
+                        body = "Entrega programada para el $dueDate a las ${dueTime.ifBlank { "23:59" }.take(5)}.",
+                        triggerAtMillis = trigger,
+                    ),
+                )
+            } else {
+                notifier.cancelReminder(id1d)
+            }
+        } else {
+            notifier.cancelReminder(id1d)
+        }
+
+        if (remind2hBefore) {
+            val trigger = dueMillis - 7_200_000L
+            if (trigger > nowMillis + 5_000L) {
+                notifier.scheduleReminder(
+                    LocalReminderNotification(
+                        id = id2h,
+                        title = "En 2 horas vence: $title",
+                        body = "Recuerda entregar antes de las ${dueTime.ifBlank { "23:59" }.take(5)}.",
+                        triggerAtMillis = trigger,
+                    ),
+                )
+            } else {
+                notifier.cancelReminder(id2h)
+            }
+        } else {
+            notifier.cancelReminder(id2h)
+        }
+    }
+
+    suspend fun cancelTaskReminders(notifier: Notifier, taskId: String) {
+        notifier.cancelReminder(taskReminderId1d(taskId))
+        notifier.cancelReminder(taskReminderId2h(taskId))
+    }
+
+    suspend fun scheduleClassReminders(
+        notifier: Notifier,
+        subjectId: String,
+        subjectName: String,
+        classroom: String?,
+        blocks: List<Pair<String, String>>, // (daysCsv, startTime)
+        nowMillis: Long,
+        leadMinutes: Int = CLASS_LEAD_MINUTES,
+    ) {
+        val nowLocal = currentLocalDateTime()
+        val roomSuffix = classroom?.trim()?.takeIf { it.isNotBlank() }?.let { " · Aula $it" }.orEmpty()
+
+        blocks.forEach { (daysCsv, startTime) ->
+            val (hour, minute) = parseTime(startTime) ?: return@forEach
+            val days = parseDayTokens(daysCsv)
+            days.forEach { targetDow ->
+                val daysAhead = ((targetDow - nowLocal.dayOfWeekIso) + 7) % 7
+                var triggerMillis = localDateTimeToEpochMillis(
+                    year = nowLocal.year,
+                    month = nowLocal.month,
+                    day = nowLocal.day + daysAhead,
+                    hour = hour,
+                    minute = minute,
+                ) - leadMinutes * 60_000L
+
+                // If today's class alarm already passed, schedule for next week
+                if (triggerMillis <= nowMillis + 5_000L) {
+                    triggerMillis += 7L * 86_400_000L
+                }
+
+                notifier.scheduleReminder(
+                    LocalReminderNotification(
+                        id = classReminderId(subjectId, targetDow, startTime),
+                        title = "Clase próxima: $subjectName",
+                        body = "Inicia a las ${startTime.trim().take(5)}$roomSuffix.",
+                        triggerAtMillis = triggerMillis,
+                    ),
+                )
+            }
+        }
+    }
+
+    suspend fun cancelClassRemindersForBlocks(
+        notifier: Notifier,
+        subjectId: String,
+        blocks: List<Pair<String, String>>,
+    ) {
+        blocks.forEach { (daysCsv, startTime) ->
+            parseDayTokens(daysCsv).forEach { targetDow ->
+                notifier.cancelReminder(classReminderId(subjectId, targetDow, startTime))
+            }
+        }
+    }
+
+    private fun parseLocalIsoDateTimeToMillis(dateIso: String, timeHm: String): Long? {
+        val dParts = dateIso.trim().split('-')
+        if (dParts.size != 3) return null
+        val y = dParts[0].toIntOrNull() ?: return null
+        val m = dParts[1].toIntOrNull()?.takeIf { it in 1..12 } ?: return null
+        val d = dParts[2].toIntOrNull()?.takeIf { it in 1..31 } ?: return null
+        val (hh, mm) = parseTime(timeHm) ?: (23 to 59)
+        return localDateTimeToEpochMillis(y, m, d, hh, mm)
+    }
+
+    private fun parseTime(raw: String): Pair<Int, Int>? {
+        val parts = raw.trim().split(':')
+        if (parts.size < 2) return null
+        val h = parts[0].toIntOrNull()?.takeIf { it in 0..23 } ?: return null
+        val m = parts[1].toIntOrNull()?.takeIf { it in 0..59 } ?: return null
+        return h to m
+    }
+
+    private fun parseDayTokens(daysCsv: String): Set<Int> {
+        val result = linkedSetOf<Int>()
+        daysCsv.split(',').forEach { raw ->
+            val token = raw.trim().lowercase()
+                .replace('é', 'e')
+                .replace('á', 'a')
+            val isoDay = token.toIntOrNull()?.takeIf { it in 1..7 } ?: when {
+                token.startsWith("lun") || token.startsWith("mon") -> 1
+                token.startsWith("mar") || token.startsWith("tue") -> 2
+                token.startsWith("mie") || token.startsWith("wed") -> 3
+                token.startsWith("jue") || token.startsWith("thu") -> 4
+                token.startsWith("vie") || token.startsWith("fri") -> 5
+                token.startsWith("sab") || token.startsWith("sat") -> 6
+                token.startsWith("dom") || token.startsWith("sun") -> 7
+                else -> null
+            }
+            if (isoDay != null) result.add(isoDay)
+        }
+        return result
+    }
+}

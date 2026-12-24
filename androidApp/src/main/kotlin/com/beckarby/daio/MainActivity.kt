@@ -1,5 +1,6 @@
 package com.beckarby.daio
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -15,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.FileProvider
 import com.beckarby.daio.core.platform.AndroidFilePickerBridge
+import com.beckarby.daio.core.platform.AndroidNotificationBridge
 import com.beckarby.daio.core.platform.PickedFile
 import com.beckarby.daio.core.platform.PlatformContextHolder
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +35,12 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         handlePickedUri(uri)
+    }
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted: Boolean ->
+        AndroidNotificationBridge.deliverPermissionResult(granted)
     }
 
     private val googleDriveLauncher = registerForActivityResult(
@@ -182,6 +190,20 @@ class MainActivity : ComponentActivity() {
             capturePhotoLauncher = ::launchCameraCapture,
             googleDriveLauncher = ::launchGoogleDrivePicker,
         )
+        AndroidNotificationBridge.register(
+            owner = this,
+            requestPermissionLauncher = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    runCatching {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }.onFailure {
+                        AndroidNotificationBridge.deliverPermissionResult(false)
+                    }
+                } else {
+                    AndroidNotificationBridge.deliverPermissionResult(true)
+                }
+            },
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -202,6 +224,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         AndroidFilePickerBridge.unregister(this)
+        AndroidNotificationBridge.unregister(this)
         super.onDestroy()
         activityScope.cancel()
     }
