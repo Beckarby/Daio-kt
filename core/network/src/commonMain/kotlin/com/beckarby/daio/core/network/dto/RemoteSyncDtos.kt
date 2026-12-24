@@ -3,6 +3,15 @@ package com.beckarby.daio.core.network.dto
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class SyncTeacherRemoteDto(
+    val teacher_id: String,
+    val teacher_name: String,
+    val teacher_email: String? = null,
+    val updated_at: String,
+    val deleted_at: String? = null,
+)
+
+@Serializable
 data class SyncUserSubjectDto(
     val users_subject_id: String,
     val fk_subject_id: String,
@@ -124,6 +133,7 @@ data class SyncReminderDateDto(
 
 @Serializable
 data class SyncChangesDto(
+    val teachers: List<SyncTeacherRemoteDto> = emptyList(),
     val user_subjects: List<SyncUserSubjectDto> = emptyList(),
     val evaluations: List<SyncEvaluationDto> = emptyList(),
     val schedules: List<SyncScheduleDto> = emptyList(),

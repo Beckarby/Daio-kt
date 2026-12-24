@@ -16,6 +16,7 @@ import com.beckarby.daio.core.network.dto.SyncEventDto
 import com.beckarby.daio.core.network.dto.SyncPayloadDto
 import com.beckarby.daio.core.network.dto.SyncScheduleDto
 import com.beckarby.daio.core.network.dto.SyncTaskDto
+import com.beckarby.daio.core.network.dto.SyncTeacherRemoteDto
 import com.beckarby.daio.core.network.dto.SyncUserSubjectDto
 import com.beckarby.daio.core.network.dto.TaskAttachmentSyncDto
 import com.beckarby.daio.core.network.dto.TaskCriterionSyncDto
@@ -94,6 +95,15 @@ class SyncEngine(
                 val payload = SyncPayloadDto(
                     last_sync_at = lastSyncAtIso,
                     changes = SyncChangesDto(
+                        teachers = pendingTeachers.map {
+                            SyncTeacherRemoteDto(
+                                teacher_id = it.id,
+                                teacher_name = it.name,
+                                teacher_email = it.email,
+                                updated_at = epochMillisToIsoUtc(it.updated_at),
+                                deleted_at = it.deleted_at?.let(::epochMillisToIsoUtc),
+                            )
+                        },
                         user_subjects = pendingSubjects.map {
                             SyncUserSubjectDto(
                                 users_subject_id = it.id,
@@ -164,6 +174,7 @@ class SyncEngine(
                     is AppResult.Success -> {
                         lastSyncAtIso = remoteResult.value.server_time
                         lastSyncedAtMillis = clock.nowMillis()
+                        val serverChanges = remoteResult.value.changes
                         database.transaction {
                             pendingTeachers.forEach { database.teacherQueries.markSynced(it.id, it.updated_at) }
                             pendingSubjects.forEach { database.subjectQueries.markSubjectSynced(it.id, it.updated_at) }
@@ -175,6 +186,187 @@ class SyncEngine(
                             pendingEvents.forEach { database.eventQueries.markEventSynced(it.id, it.updated_at) }
                             pendingTopics.forEach { database.eventQueries.markEventTopicSynced(it.id, it.updated_at) }
                             pendingRequirements.forEach { database.eventQueries.markEventRequirementSynced(it.id, it.updated_at) }
+
+                            val pullNow = lastSyncedAtMillis
+                            serverChanges.teachers.forEach { t ->
+                                if (t.deleted_at == null) {
+                                    database.teacherQueries.upsertFromServer(
+                                        id = t.teacher_id,
+                                        user_id = userId,
+                                        name = t.teacher_name,
+                                        email = t.teacher_email,
+                                        updated_at = pullNow,
+                                        deleted_at = null,
+                                    )
+                                } else {
+                                    database.teacherQueries.softDelete(pullNow, pullNow, t.teacher_id)
+                                }
+                            }
+                            serverChanges.labels.forEach { l ->
+                                if (l.deleted_at == null) {
+                                    database.integrationsQueries.upsertLabelLocal(
+                                        id = l.label_id,
+                                        user_id = userId,
+                                        label_name = l.label_name,
+                                        label_color = l.label_color,
+                                        updated_at = pullNow,
+                                    )
+                                } else {
+                                    database.integrationsQueries.softDeleteLabel(pullNow, pullNow, l.label_id)
+                                }
+                            }
+                            serverChanges.schedules.forEachIndexed { idx, s ->
+                                if (s.deleted_at == null) {
+                                    database.subjectQueries.upsertScheduleBlockFromServer(
+                                        id = s.schedule_id,
+                                        user_id = userId,
+                                        subject_id = s.fk_users_subject_id,
+                                        days_csv = formatScheduleDay(s.schedule_day),
+                                        start_time = s.schedule_start_time.take(5),
+                                        end_time = s.schedule_finish_time.take(5),
+                                        block_type = "Lecture",
+                                        classroom = "",
+                                        position = idx.toLong(),
+                                        updated_at = pullNow,
+                                        deleted_at = null,
+                                    )
+                                } else {
+                                    database.subjectQueries.softDeleteBlockById(pullNow, pullNow, s.schedule_id)
+                                }
+                            }
+                            serverChanges.evaluations.forEachIndexed { idx, e ->
+                                if (e.deleted_at == null) {
+                                    database.subjectQueries.upsertEvaluationFromServer(
+                                        id = e.evaluation_id,
+                                        user_id = userId,
+                                        subject_id = e.fk_users_subject_id,
+                                        name = e.evaluation_name,
+                                        weight_percent = e.evaluation_weight,
+                                        grade = e.evaluation_grade,
+                                        date_label = e.evaluation_date?.take(10),
+                                        position = idx.toLong(),
+                                        updated_at = pullNow,
+                                        deleted_at = null,
+                                    )
+                                } else {
+                                    database.subjectQueries.softDeleteEvaluationById(pullNow, pullNow, e.evaluation_id)
+                                }
+                            }
+                            serverChanges.documents.forEach { d ->
+                                if (d.deleted_at == null) {
+                                    val existing = database.documentQueries.selectDocumentById(d.document_id).executeAsOneOrNull()
+                                    val fileName = d.document_name?.takeIf { it.isNotBlank() }
+                                        ?: d.document_url.substringAfterLast('/').ifBlank { "documento.pdf" }
+                                    val ext = fileName.substringAfterLast('.', "PDF").uppercase().take(6)
+                                    database.documentQueries.upsertDocumentLocal(
+                                        id = d.document_id,
+                                        user_id = userId,
+                                        subject_id = d.fk_users_subject_id,
+                                        title = existing?.title ?: fileName.substringBeforeLast('.').ifBlank { fileName },
+                                        file_name = fileName,
+                                        file_extension = ext,
+                                        size_bytes = (d.size_bytes ?: existing?.size_bytes ?: 1L).coerceAtLeast(1L),
+                                        category = existing?.category ?: "Notes",
+                                        unit_label = existing?.unit_label ?: "",
+                                        local_path = existing?.local_path,
+                                        remote_url = d.document_url,
+                                        upload_status = "Uploaded",
+                                        download_status = if (existing?.local_path != null) "Downloaded" else "RemoteOnly",
+                                        source_type = existing?.source_type ?: "LocalFile",
+                                        updated_at = pullNow,
+                                        sync_state = 0L,
+                                    )
+                                } else {
+                                    database.documentQueries.softDeleteDocument(pullNow, pullNow, d.document_id)
+                                }
+                            }
+                            serverChanges.events.forEach { ev ->
+                                if (ev.deleted_at == null) {
+                                    val existing = database.eventQueries.selectEventById(ev.event_id).executeAsOneOrNull()
+                                    val eventDate = ev.event_time_start.take(10)
+                                    val startTime = ev.event_time_start.substringAfter('T', "08:00").take(5)
+                                    val endTime = ev.event_time_finish.substringAfter('T', "09:00").take(5)
+                                    database.eventQueries.upsertEventFromServer(
+                                        id = ev.event_id,
+                                        user_id = userId,
+                                        period_id = existing?.period_id ?: "",
+                                        subject_id = existing?.subject_id,
+                                        evaluation_id = existing?.evaluation_id,
+                                        event_type = existing?.event_type ?: "Academic",
+                                        title = ev.event_title,
+                                        description = existing?.description ?: "",
+                                        event_date = eventDate,
+                                        start_time = startTime,
+                                        end_time = endTime,
+                                        is_all_day = existing?.is_all_day ?: 0L,
+                                        repeat_weekly = existing?.repeat_weekly ?: 0L,
+                                        attendance_modality = existing?.attendance_modality ?: "InPerson",
+                                        location = existing?.location ?: "",
+                                        sync_google_calendar = existing?.sync_google_calendar ?: 1L,
+                                        reminder_minutes = existing?.reminder_minutes ?: 60L,
+                                        updated_at = pullNow,
+                                        deleted_at = null,
+                                    )
+                                } else {
+                                    database.eventQueries.softDeleteEvent(pullNow, pullNow, ev.event_id)
+                                }
+                            }
+                            serverChanges.tasks.forEach { tk ->
+                                if (tk.deleted_at == null) {
+                                    val existing = database.taskQueries.selectTaskById(tk.task_id).executeAsOneOrNull()
+                                    val dueDate = tk.task_due_date?.take(10)
+                                    val dueTime = tk.task_due_date?.substringAfter('T', "")?.take(5)?.takeIf { it.isNotBlank() }
+                                    val priority = when (tk.task_priority) {
+                                        3 -> "High"
+                                        2 -> "Medium"
+                                        1 -> "Low"
+                                        else -> existing?.priority ?: "Medium"
+                                    }
+                                    val status = when (tk.task_status.lowercase()) {
+                                        "done", "completed" -> "Completed"
+                                        "in_progress", "inprogress" -> "InProgress"
+                                        else -> "Pending"
+                                    }
+                                    database.taskQueries.upsertTaskFromServer(
+                                        id = tk.task_id,
+                                        user_id = userId,
+                                        period_id = existing?.period_id ?: "",
+                                        subject_id = tk.fk_users_subject_id ?: existing?.subject_id,
+                                        title = tk.task_title,
+                                        description = tk.task_description ?: existing?.description ?: "",
+                                        modality = existing?.modality ?: "Individual",
+                                        team_size = existing?.team_size ?: 1L,
+                                        due_date = dueDate ?: existing?.due_date ?: "",
+                                        due_time = dueTime ?: existing?.due_time ?: "23:59",
+                                        weight_percent = existing?.weight_percent ?: 0.0,
+                                        priority = priority,
+                                        status = status,
+                                        grade = existing?.grade,
+                                        is_draft = existing?.is_draft ?: 0L,
+                                        remind_1d_before = existing?.remind_1d_before ?: 0L,
+                                        remind_2h_before = existing?.remind_2h_before ?: 0L,
+                                        updated_at = pullNow,
+                                        deleted_at = null,
+                                    )
+                                } else {
+                                    database.taskQueries.softDeleteTask(pullNow, pullNow, tk.task_id)
+                                }
+                            }
+                            serverChanges.reminders.forEach { r ->
+                                if (r.deleted_at == null) {
+                                    database.integrationsQueries.upsertNotification(
+                                        id = r.reminder_id,
+                                        user_id = userId,
+                                        title = r.reminder_title,
+                                        body = "Recordatorio sincronizado",
+                                        kind = "Reminder",
+                                        related_id = r.fk_task_id ?: r.fk_event_id,
+                                        is_read = 0L,
+                                        scheduled_at = pullNow,
+                                        created_at = pullNow,
+                                    )
+                                }
+                            }
                         }
                         val remaining = countPending(userId)
                         _status.value = if (remaining > 0) SyncStatus.Pending(remaining) else SyncStatus.Synced
@@ -582,6 +774,16 @@ class SyncEngine(
         val mm = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59)?.toString()?.padStart(2, '0') ?: "00"
         val ss = parts.getOrNull(2)?.toIntOrNull()?.coerceIn(0, 59)?.toString()?.padStart(2, '0') ?: "00"
         return "$hh:$mm:$ss"
+    }
+
+    private fun formatScheduleDay(day: Int): String = when (day.coerceIn(1, 7)) {
+        1 -> "Lun"
+        2 -> "Mar"
+        3 -> "Mie"
+        4 -> "Jue"
+        5 -> "Vie"
+        6 -> "Sab"
+        else -> "Dom"
     }
 
     private fun parseScheduleDay(daysCsv: String): Int {

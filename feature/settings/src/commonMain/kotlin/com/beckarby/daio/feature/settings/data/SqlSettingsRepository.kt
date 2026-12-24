@@ -10,6 +10,9 @@ import com.beckarby.daio.core.database.User_preferences
 import com.beckarby.daio.core.database.User_profile
 import com.beckarby.daio.core.designsystem.theme.DaioThemeId
 import com.beckarby.daio.core.designsystem.theme.DaioThemeMode
+import com.beckarby.daio.core.network.DaioApiClient
+import com.beckarby.daio.core.network.dto.UpdatePreferencesRequestDto
+import com.beckarby.daio.core.network.dto.UpdateProfileRequestDto
 import com.beckarby.daio.feature.settings.domain.model.AppLanguage
 import com.beckarby.daio.feature.settings.domain.model.BackupPreferences
 import com.beckarby.daio.feature.settings.domain.model.BackupProfile
@@ -29,6 +32,7 @@ import kotlinx.serialization.json.Json
 class SqlSettingsRepository(
     private val database: DaioDatabase,
     private val clock: DaioClock,
+    private val apiClient: DaioApiClient? = null,
 ) : SettingsRepository {
 
     private val json = Json {
@@ -78,6 +82,18 @@ class SqlSettingsRepository(
             current_semester_label = profile.currentSemesterLabel.trim(),
             updated_at = clock.nowMillis(),
         )
+        val parts = trimmedName.split(Regex("\\s+"), limit = 2)
+        apiClient?.updateProfile(
+            UpdateProfileRequestDto(
+                first_name = parts.firstOrNull().orEmpty(),
+                last_name = parts.getOrNull(1).orEmpty(),
+                phone = profile.phone.trim().ifBlank { null },
+                photo_path = profile.photoPath,
+                program_name = profile.programName.trim().ifBlank { null },
+                current_semester_label = profile.currentSemesterLabel.trim().ifBlank { null },
+                email_verified = profile.emailVerified,
+            ),
+        )
         return AppResult.Success(Unit)
     }
 
@@ -104,7 +120,75 @@ class SqlSettingsRepository(
             calendar_initial_view = updated.calendarInitialView.name,
             updated_at = clock.nowMillis(),
         )
+        apiClient?.updatePreferences(
+            UpdatePreferencesRequestDto(
+                theme = updated.themeMode.toBackendTheme(),
+                theme_id = updated.themeId.name,
+                language = updated.language.code,
+                font_scale_preset = updated.fontScalePreset.name,
+                calendar_initial_view = updated.calendarInitialView.name,
+                notifications_enabled = updated.pushNotificationsEnabled,
+                reminder_alerts_enabled = updated.reminderAlertsEnabled,
+            ),
+        )
         AppResult.Success(Unit)
+    }
+
+    suspend fun syncRemoteSettings(userId: String) {
+        val client = apiClient ?: return
+        withContext(Dispatchers.Default) {
+            when (val meResult = client.getCurrentUser()) {
+                is AppResult.Success -> {
+                    val remote = meResult.value
+                    val fullName = listOf(remote.users_first_name, remote.users_last_name)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" ")
+                        .ifBlank { remote.users_username }
+                    database.userSettingsQueries.upsertProfile(
+                        user_id = userId,
+                        full_name = fullName,
+                        email = remote.users_username,
+                        email_verified = if (remote.email_verified) 1L else 0L,
+                        phone = remote.phone.orEmpty(),
+                        photo_path = remote.photo_path,
+                        program_name = remote.program_name.orEmpty(),
+                        current_semester_label = remote.current_semester_label.orEmpty(),
+                        updated_at = clock.nowMillis(),
+                    )
+                }
+                is AppResult.Failure -> Unit
+            }
+            when (val prefsResult = client.getPreferences()) {
+                is AppResult.Success -> {
+                    val p = prefsResult.value
+                    database.userSettingsQueries.upsertPreferences(
+                        user_id = userId,
+                        language_code = AppLanguage.fromCode(p.language).code,
+                        push_notifications_enabled = if (p.notifications_enabled) 1L else 0L,
+                        reminder_alerts_enabled = if (p.reminder_alerts_enabled) 1L else 0L,
+                        theme_id = DaioThemeId.entries.firstOrNull { it.name.equals(p.theme_id, ignoreCase = true) }?.name
+                            ?: DaioThemeId.Monochrome.name,
+                        theme_mode = p.theme.toDaioThemeMode().name,
+                        font_scale_preset = FontScalePreset.fromStorage(p.font_scale_preset).name,
+                        calendar_initial_view = CalendarInitialView.fromStorage(p.calendar_initial_view).name,
+                        updated_at = clock.nowMillis(),
+                    )
+                }
+                is AppResult.Failure -> Unit
+            }
+        }
+    }
+
+    private fun DaioThemeMode.toBackendTheme(): String = when (this) {
+        DaioThemeMode.Light -> "light"
+        DaioThemeMode.Dark -> "dark"
+        DaioThemeMode.Auto -> "system"
+    }
+
+    private fun String.toDaioThemeMode(): DaioThemeMode = when (lowercase()) {
+        "light" -> DaioThemeMode.Light
+        "dark" -> DaioThemeMode.Dark
+        else -> DaioThemeMode.Auto
     }
 
     override suspend fun exportBackupJson(userId: String): AppResult<String> =

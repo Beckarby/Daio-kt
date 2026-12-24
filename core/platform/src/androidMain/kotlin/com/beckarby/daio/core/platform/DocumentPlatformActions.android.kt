@@ -109,6 +109,25 @@ private class AndroidDocumentPlatformActions : DocumentPlatformActions {
         }.getOrDefault(false)
     }
 
+    override suspend fun readDocumentBytes(localPath: String): ByteArray? =
+        withContext(Dispatchers.IO) {
+            val ctx = PlatformContextHolder.contextOrNull() ?: return@withContext null
+            val input = openSourceStream(ctx, localPath) ?: return@withContext null
+            runCatching { input.use { it.readBytes() } }.getOrNull()
+        }
+
+    override suspend fun writeDocumentBytes(fileName: String, bytes: ByteArray): String? =
+        withContext(Dispatchers.IO) {
+            val ctx = PlatformContextHolder.contextOrNull() ?: return@withContext null
+            val safeName = fileName.trim().ifBlank { "documento" }.replace(Regex("[/\\\\]"), "_")
+            val docsDir = File(ctx.filesDir, "documents").apply { mkdirs() }
+            val dest = File(docsDir, safeName)
+            runCatching {
+                dest.writeBytes(bytes)
+                dest.absolutePath
+            }.getOrNull()
+        }
+
     private fun openSourceStream(ctx: Context, sourcePath: String): InputStream? {
         return if (sourcePath.startsWith("content://") || sourcePath.startsWith("file://")) {
             runCatching { ctx.contentResolver.openInputStream(Uri.parse(sourcePath)) }.getOrNull()

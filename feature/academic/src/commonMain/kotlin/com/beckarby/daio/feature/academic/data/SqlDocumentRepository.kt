@@ -8,6 +8,9 @@ import com.beckarby.daio.core.common.DaioClock
 import com.beckarby.daio.core.common.IdGenerator
 import com.beckarby.daio.core.database.DaioDatabase
 import com.beckarby.daio.core.database.Document
+import com.beckarby.daio.core.network.DaioApiClient
+import com.beckarby.daio.core.platform.DocumentPlatformActions
+import com.beckarby.daio.core.platform.createPlatformDocumentActions
 import com.beckarby.daio.core.sync.SyncEngine
 import com.beckarby.daio.feature.academic.domain.model.AcademicDocument
 import com.beckarby.daio.feature.academic.domain.model.DocumentCategory
@@ -26,6 +29,8 @@ class SqlDocumentRepository(
     private val idGenerator: IdGenerator,
     private val clock: DaioClock,
     private val syncEngine: SyncEngine? = null,
+    private val apiClient: DaioApiClient? = null,
+    private val documentActions: DocumentPlatformActions = createPlatformDocumentActions(),
 ) : DocumentRepository {
 
     override fun observeDocuments(userId: String): Flow<List<AcademicDocument>> =
@@ -61,17 +66,38 @@ class SqlDocumentRepository(
             .uppercase()
             .take(6)
 
-        val uploadStatus = if (isOnline) DocumentUploadStatus.Uploaded else DocumentUploadStatus.QueuedOffline
-        val remoteUrl = if (isOnline) "https://cdn.daio.app/docs/$id/$trimmedFile" else null
+        val remoteUpload = if (isOnline && input.subjectId != null && input.localPath != null && apiClient != null) {
+            val bytes = documentActions.readDocumentBytes(input.localPath)
+            if (bytes != null) {
+                apiClient.uploadSubjectDocument(
+                    userSubjectId = input.subjectId,
+                    fileName = trimmedFile,
+                    bytes = bytes,
+                    mimeType = guessMimeType(trimmedFile),
+                )
+            } else {
+                null
+            }
+        } else {
+            null
+        }
+
+        val resolvedId = if (remoteUpload is AppResult.Success) remoteUpload.value.document_id else id
+        val uploadStatus = if (remoteUpload is AppResult.Success) {
+            DocumentUploadStatus.Uploaded
+        } else {
+            DocumentUploadStatus.QueuedOffline
+        }
+        val remoteUrl = if (remoteUpload is AppResult.Success) remoteUpload.value.document_url else null
         val downloadStatus = if (input.localPath != null) {
             DocumentDownloadStatus.Local
         } else {
             DocumentDownloadStatus.Downloaded
         }
-        val syncState = if (isOnline) 0L else 1L
+        val syncState = if (remoteUpload is AppResult.Success) 0L else 1L
 
         database.documentQueries.upsertDocumentLocal(
-            id = id,
+            id = resolvedId,
             user_id = userId,
             subject_id = input.subjectId,
             title = trimmedTitle,
@@ -89,7 +115,7 @@ class SqlDocumentRepository(
             sync_state = syncState,
         )
         syncEngine?.refreshPendingStatus(userId)
-        return AppResult.Success(id)
+        return AppResult.Success(resolvedId)
     }
 
     override suspend fun processUploadQueue(userId: String, isOnline: Boolean): AppResult<Int> =
@@ -98,24 +124,39 @@ class SqlDocumentRepository(
         }
 
     private suspend fun processUploadQueueInternal(userId: String, isOnline: Boolean): AppResult<Int> {
-        if (!isOnline) return AppResult.Success(0)
+        if (!isOnline || apiClient == null) return AppResult.Success(0)
         val pending = database.documentQueries.selectPendingUploadDocuments(userId).executeAsList()
         if (pending.isEmpty()) return AppResult.Success(0)
 
         val now = clock.nowMillis()
-        database.transaction {
-            pending.forEach { row ->
-                database.documentQueries.updateDocumentUploadStatus(
-                    upload_status = DocumentUploadStatus.Uploaded.name,
-                    remote_url = "https://cdn.daio.app/docs/${row.id}/${row.file_name}",
-                    sync_state = 0L,
-                    updated_at = now,
-                    id = row.id,
+        var uploadedCount = 0
+        pending.forEach { row ->
+            val subjectId = row.subject_id ?: return@forEach
+            val localPath = row.local_path ?: return@forEach
+            val bytes = documentActions.readDocumentBytes(localPath) ?: return@forEach
+            when (
+                val res = apiClient.uploadSubjectDocument(
+                    userSubjectId = subjectId,
+                    fileName = row.file_name,
+                    bytes = bytes,
+                    mimeType = guessMimeType(row.file_name),
                 )
+            ) {
+                is AppResult.Success -> {
+                    database.documentQueries.updateDocumentUploadStatus(
+                        upload_status = DocumentUploadStatus.Uploaded.name,
+                        remote_url = res.value.document_url,
+                        sync_state = 0L,
+                        updated_at = now,
+                        id = row.id,
+                    )
+                    uploadedCount++
+                }
+                is AppResult.Failure -> Unit
             }
         }
         syncEngine?.refreshPendingStatus(userId)
-        return AppResult.Success(pending.size)
+        return AppResult.Success(uploadedCount)
     }
 
     override suspend fun retryUpload(
@@ -145,15 +186,55 @@ class SqlDocumentRepository(
             return AppResult.Failure(AppError.Network("Sin conexión. Se reintentará al recuperar la red."))
         }
 
+        val subjectId = row.subject_id
+        val localPath = row.local_path
+        if (apiClient != null && subjectId != null && localPath != null) {
+            val bytes = documentActions.readDocumentBytes(localPath)
+            if (bytes != null) {
+                when (
+                    val res = apiClient.uploadSubjectDocument(
+                        userSubjectId = subjectId,
+                        fileName = row.file_name,
+                        bytes = bytes,
+                        mimeType = guessMimeType(row.file_name),
+                    )
+                ) {
+                    is AppResult.Success -> {
+                        database.documentQueries.updateDocumentUploadStatus(
+                            upload_status = DocumentUploadStatus.Uploaded.name,
+                            remote_url = res.value.document_url,
+                            sync_state = 0L,
+                            updated_at = now,
+                            id = documentId,
+                        )
+                        syncEngine?.refreshPendingStatus(userId)
+                        return AppResult.Success(Unit)
+                    }
+                    is AppResult.Failure -> {
+                        database.documentQueries.updateDocumentUploadStatus(
+                            upload_status = DocumentUploadStatus.Failed.name,
+                            remote_url = row.remote_url,
+                            sync_state = 1L,
+                            updated_at = now,
+                            id = documentId,
+                        )
+                        return res
+                    }
+                }
+            }
+        }
+
         database.documentQueries.updateDocumentUploadStatus(
-            upload_status = DocumentUploadStatus.Uploaded.name,
-            remote_url = "https://cdn.daio.app/docs/${row.id}/${row.file_name}",
-            sync_state = 0L,
+            upload_status = DocumentUploadStatus.QueuedOffline.name,
+            remote_url = row.remote_url,
+            sync_state = 1L,
             updated_at = now,
             id = documentId,
         )
         syncEngine?.refreshPendingStatus(userId)
-        return AppResult.Success(Unit)
+        return AppResult.Failure(
+            AppError.Validation(message = "El documento quedó en cola local (falta archivo o materia vinculada)."),
+        )
     }
 
     override suspend fun downloadDocument(
@@ -171,8 +252,27 @@ class SqlDocumentRepository(
     ): AppResult<Unit> {
         val row = database.documentQueries.selectDocumentById(documentId).executeAsOneOrNull()
             ?: return AppResult.Failure(AppError.Unknown("Documento no encontrado"))
-        if (row.local_path == null && !isOnline) {
-            return AppResult.Failure(AppError.Network("Sin conexión para descargar este archivo"))
+        if (row.local_path == null) {
+            if (!isOnline) {
+                return AppResult.Failure(AppError.Network("Sin conexión para descargar este archivo"))
+            }
+            if (apiClient != null) {
+                when (val download = apiClient.downloadDocument(documentId)) {
+                    is AppResult.Success -> {
+                        val savedPath = documentActions.writeDocumentBytes(row.file_name, download.value)
+                        if (savedPath != null) {
+                            database.documentQueries.updateDocumentLocalPathAndDownload(
+                                local_path = savedPath,
+                                download_status = DocumentDownloadStatus.Downloaded.name,
+                                updated_at = clock.nowMillis(),
+                                id = documentId,
+                            )
+                            return AppResult.Success(Unit)
+                        }
+                    }
+                    is AppResult.Failure -> return download
+                }
+            }
         }
         database.documentQueries.updateDocumentDownloadStatus(
             download_status = DocumentDownloadStatus.Downloaded.name,
@@ -184,6 +284,7 @@ class SqlDocumentRepository(
 
     override suspend fun deleteDocument(userId: String, documentId: String): AppResult<Unit> =
         withContext(Dispatchers.Default) {
+            apiClient?.deleteDocument(documentId)
             val now = clock.nowMillis()
             database.documentQueries.softDeleteDocument(
                 deleted_at = now,
@@ -193,6 +294,22 @@ class SqlDocumentRepository(
             syncEngine?.refreshPendingStatus(userId)
             AppResult.Success(Unit)
         }
+
+    private fun guessMimeType(fileName: String): String = when (fileName.substringAfterLast('.', "").lowercase()) {
+        "pdf" -> "application/pdf"
+        "png" -> "image/png"
+        "jpg", "jpeg" -> "image/jpeg"
+        "webp" -> "image/webp"
+        "txt" -> "text/plain"
+        "csv" -> "text/csv"
+        "doc" -> "application/msword"
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        "xls" -> "application/vnd.ms-excel"
+        "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        "ppt" -> "application/vnd.ms-powerpoint"
+        "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        else -> "application/octet-stream"
+    }
 }
 
 private fun Document.toDomain(): AcademicDocument = AcademicDocument(

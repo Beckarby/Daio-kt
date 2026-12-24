@@ -8,6 +8,7 @@ import com.beckarby.daio.core.common.DaioClock
 import com.beckarby.daio.core.common.IdGenerator
 import com.beckarby.daio.core.database.DaioDatabase
 import com.beckarby.daio.core.network.DaioApiClient
+import com.beckarby.daio.core.network.dto.CreateReminderRequestDto
 import com.beckarby.daio.core.platform.LocalReminderNotification
 import com.beckarby.daio.core.platform.NotificationPermissionStatus
 import com.beckarby.daio.core.platform.Notifier
@@ -79,6 +80,66 @@ class SqlIntegrationsRepository(
                     )
                 }
             }
+
+    suspend fun syncRemoteIntegrations(userId: String) {
+        val client = apiClient ?: return
+        withContext(Dispatchers.Default) {
+            when (val labelsResult = client.listLabels()) {
+                is AppResult.Success -> {
+                    val now = clock.nowMillis()
+                    database.transaction {
+                        labelsResult.value.forEach { label ->
+                            database.integrationsQueries.upsertLabelLocal(
+                                id = label.label_id,
+                                user_id = userId,
+                                label_name = label.label_name,
+                                label_color = label.label_color,
+                                updated_at = now,
+                            )
+                        }
+                    }
+                }
+                is AppResult.Failure -> Unit
+            }
+            when (val googleResult = client.getGoogleIntegration()) {
+                is AppResult.Success -> {
+                    val current = observeGoogleIntegration(userId).first()
+                    val g = googleResult.value
+                    database.integrationsQueries.upsertGoogleIntegration(
+                        user_id = userId,
+                        connected = if (g.connected) 1L else 0L,
+                        provider = g.provider,
+                        scope = g.scope,
+                        push_token = current.pushToken,
+                        updated_at = clock.nowMillis(),
+                    )
+                }
+                is AppResult.Failure -> Unit
+            }
+            when (val remindersResult = client.listReminders()) {
+                is AppResult.Success -> {
+                    val now = clock.nowMillis()
+                    database.transaction {
+                        remindersResult.value.forEach { item ->
+                            val firstDate = item.dates.firstOrNull()?.let { it.reminder_date_at ?: it.date }
+                            database.integrationsQueries.upsertNotification(
+                                id = item.reminder.reminder_id,
+                                user_id = userId,
+                                title = item.reminder.reminder_title,
+                                body = firstDate?.let { "Programado: $it" } ?: "Recordatorio sincronizado",
+                                kind = NotificationKind.Reminder.name,
+                                related_id = item.reminder.fk_task_id ?: item.reminder.fk_event_id,
+                                is_read = 0L,
+                                scheduled_at = now,
+                                created_at = now,
+                            )
+                        }
+                    }
+                }
+                is AppResult.Failure -> Unit
+            }
+        }
+    }
 
     override suspend fun searchUnified(userId: String, query: String): List<SearchHit> =
         withContext(Dispatchers.Default) {
@@ -201,6 +262,13 @@ class SqlIntegrationsRepository(
             is_read = 0L,
             scheduled_at = triggerAtMillis,
             created_at = now,
+        )
+        apiClient?.createReminder(
+            CreateReminderRequestDto(
+                reminder_title = trimmedTitle,
+                fk_task_id = relatedId,
+                dates = listOf(triggerAtMillis.toString()),
+            ),
         )
         return AppResult.Success(id)
     }

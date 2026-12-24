@@ -72,6 +72,11 @@ UPDATE document
 SET download_status = ?, updated_at = ?
 WHERE id = ?;
 
+updateDocumentLocalPathAndDownload:
+UPDATE document
+SET local_path = ?, download_status = ?, updated_at = ?
+WHERE id = ?;
+
 softDeleteDocument:
 UPDATE document
 SET deleted_at = ?, updated_at = ?, sync_state = 1

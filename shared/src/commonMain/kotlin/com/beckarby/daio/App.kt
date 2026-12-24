@@ -155,6 +155,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
             idGenerator = idGenerator,
             clock = clock,
             syncEngine = syncEngine,
+            apiClient = apiClient,
         )
     }
     val planningRepository = remember {
@@ -187,6 +188,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
         SqlSettingsRepository(
             database = database,
             clock = clock,
+            apiClient = apiClient,
         )
     }
 
@@ -211,7 +213,11 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
         } else if (!initialToken.isNullOrBlank() && !initialToken.startsWith("daio-token-")) {
             when (val me = apiClient.getCurrentUser()) {
                 is AppResult.Success -> {
-                    activeUserId = me.value.users_id.ifBlank { "local-user" }
+                    val resolvedId = me.value.users_id.ifBlank { "local-user" }
+                    activeUserId = resolvedId
+                    settingsRepository.syncRemoteSettings(resolvedId)
+                    integrationsRepository.syncRemoteIntegrations(resolvedId)
+                    syncEngine.syncNow(resolvedId)
                 }
                 is AppResult.Failure -> Unit
             }

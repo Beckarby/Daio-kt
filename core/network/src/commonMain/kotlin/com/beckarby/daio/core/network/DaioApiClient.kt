@@ -3,25 +3,45 @@ package com.beckarby.daio.core.network
 import com.beckarby.daio.core.common.AppError
 import com.beckarby.daio.core.common.AppResult
 import com.beckarby.daio.core.platform.SecureStorage
+import com.beckarby.daio.core.network.dto.AcceptShareRequestDto
 import com.beckarby.daio.core.network.dto.AuthResponseDto
 import com.beckarby.daio.core.network.dto.AuthUserDto
+import com.beckarby.daio.core.network.dto.CreateAcademicShareRequestDto
 import com.beckarby.daio.core.network.dto.CreateLabelRequestDto
+import com.beckarby.daio.core.network.dto.CreatePlanningShareRequestDto
+import com.beckarby.daio.core.network.dto.CreateReminderRequestDto
+import com.beckarby.daio.core.network.dto.CreateTaskLogRequestDto
 import com.beckarby.daio.core.network.dto.GoogleConnectRequestDto
 import com.beckarby.daio.core.network.dto.GoogleIntegrationStatusDto
 import com.beckarby.daio.core.network.dto.LabelDto
 import com.beckarby.daio.core.network.dto.LoginRequestDto
 import com.beckarby.daio.core.network.dto.RegisterRequestDto
+import com.beckarby.daio.core.network.dto.ReminderWithDatesDto
 import com.beckarby.daio.core.network.dto.SearchHitDto
+import com.beckarby.daio.core.network.dto.ShareOfferSummaryDto
+import com.beckarby.daio.core.network.dto.SubjectDocumentDto
 import com.beckarby.daio.core.network.dto.SyncPayloadDto
 import com.beckarby.daio.core.network.dto.SyncResponseDto
+import com.beckarby.daio.core.network.dto.TaskLogDto
+import com.beckarby.daio.core.network.dto.UpdatePreferencesRequestDto
+import com.beckarby.daio.core.network.dto.UpdateProfileRequestDto
+import com.beckarby.daio.core.network.dto.UserPreferencesDto
+import kotlinx.serialization.json.JsonElement
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
@@ -83,6 +103,45 @@ class DaioApiClient(
             return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
         }
         AppResult.Success(response.body<AuthUserDto>())
+    }
+
+    suspend fun updateProfile(request: UpdateProfileRequestDto): AppResult<AuthUserDto> = safeCall {
+        val response = httpClient.patch("auth/me") {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+        if (response.status == HttpStatusCode.Unauthorized) {
+            return AppResult.Failure(AppError.Unauthorized)
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Validation(message = "No se pudo actualizar el perfil (${response.status.value})"))
+        }
+        AppResult.Success(response.body<AuthUserDto>())
+    }
+
+    suspend fun getPreferences(): AppResult<UserPreferencesDto> = safeCall {
+        val response = httpClient.get("auth/preferences")
+        if (response.status == HttpStatusCode.Unauthorized) {
+            return AppResult.Failure(AppError.Unauthorized)
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        }
+        AppResult.Success(response.body<UserPreferencesDto>())
+    }
+
+    suspend fun updatePreferences(request: UpdatePreferencesRequestDto): AppResult<UserPreferencesDto> = safeCall {
+        val response = httpClient.put("auth/preferences") {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+        if (response.status == HttpStatusCode.Unauthorized) {
+            return AppResult.Failure(AppError.Unauthorized)
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Validation(message = "No se pudieron guardar las preferencias (${response.status.value})"))
+        }
+        AppResult.Success(response.body<UserPreferencesDto>())
     }
 
     suspend fun sync(payload: SyncPayloadDto): AppResult<SyncResponseDto> = safeCall {
@@ -164,6 +223,219 @@ class DaioApiClient(
             return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
         }
         AppResult.Success(Unit)
+    }
+
+    suspend fun uploadSubjectDocument(
+        userSubjectId: String,
+        fileName: String,
+        bytes: ByteArray,
+        mimeType: String = "application/octet-stream",
+    ): AppResult<SubjectDocumentDto> = safeCall {
+        val response = httpClient.submitFormWithBinaryData(
+            url = "academic/user-subjects/$userSubjectId/documents/upload",
+            formData = formData {
+                append(
+                    key = "file",
+                    value = bytes,
+                    headers = Headers.build {
+                        append(HttpHeaders.ContentType, mimeType)
+                        append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                    },
+                )
+            },
+        )
+        if (response.status == HttpStatusCode.Unauthorized) {
+            return AppResult.Failure(AppError.Unauthorized)
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("No se pudo subir el documento (${response.status.value})"))
+        }
+        AppResult.Success(response.body<SubjectDocumentDto>())
+    }
+
+    suspend fun downloadDocument(documentId: String): AppResult<ByteArray> = safeCall {
+        val response = httpClient.get("academic/documents/$documentId/download")
+        if (response.status == HttpStatusCode.Unauthorized) {
+            return AppResult.Failure(AppError.Unauthorized)
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("No se pudo descargar el documento (${response.status.value})"))
+        }
+        AppResult.Success(response.readRawBytes())
+    }
+
+    suspend fun deleteDocument(documentId: String): AppResult<Unit> = safeCall {
+        val response = httpClient.delete("academic/documents/$documentId")
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        }
+        AppResult.Success(Unit)
+    }
+
+    suspend fun listReminders(): AppResult<List<ReminderWithDatesDto>> = safeCall {
+        val response = httpClient.get("planning/reminders")
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        }
+        AppResult.Success(response.body<List<ReminderWithDatesDto>>())
+    }
+
+    suspend fun createReminder(request: CreateReminderRequestDto): AppResult<ReminderWithDatesDto> = safeCall {
+        val response = httpClient.post("planning/reminders") {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Validation(message = "No se pudo crear el recordatorio (${response.status.value})"))
+        }
+        AppResult.Success(response.body<ReminderWithDatesDto>())
+    }
+
+    suspend fun deleteReminder(reminderId: String): AppResult<Unit> = safeCall {
+        val response = httpClient.delete("planning/reminders/$reminderId")
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        }
+        AppResult.Success(Unit)
+    }
+
+    suspend fun listTaskLogs(taskId: String): AppResult<List<TaskLogDto>> = safeCall {
+        val response = httpClient.get("planning/tasks/$taskId/logs")
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        }
+        AppResult.Success(response.body<List<TaskLogDto>>())
+    }
+
+    suspend fun createTaskLog(
+        taskId: String,
+        dateIso: String,
+        doneIso: String? = null,
+    ): AppResult<TaskLogDto> = safeCall {
+        val response = httpClient.post("planning/tasks/$taskId/logs") {
+            contentType(ContentType.Application.Json)
+            setBody(CreateTaskLogRequestDto(task_log_date = dateIso, task_log_done = doneIso))
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Validation(message = "No se pudo registrar el avance (${response.status.value})"))
+        }
+        AppResult.Success(response.body<TaskLogDto>())
+    }
+
+    suspend fun deleteTaskLog(logId: String): AppResult<Unit> = safeCall {
+        val response = httpClient.delete("planning/task-logs/$logId")
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        }
+        AppResult.Success(Unit)
+    }
+
+    suspend fun listInstitutions(): AppResult<JsonElement> = getJson("academic/institutions")
+
+    suspend fun listPrograms(): AppResult<JsonElement> = getJson("academic/programs")
+
+    suspend fun listCurriculums(): AppResult<JsonElement> = getJson("academic/curriculums")
+
+    suspend fun listCurriculumSubjects(curriculumId: String): AppResult<JsonElement> =
+        getJson("academic/curriculums/$curriculumId/subjects")
+
+    suspend fun getPeriodSummary(periodId: String): AppResult<JsonElement> =
+        getJson("academic/summary/periods/$periodId")
+
+    suspend fun getCareerSummary(): AppResult<JsonElement> =
+        getJson("academic/summary/career")
+
+    suspend fun getAcademicHistory(): AppResult<JsonElement> =
+        getJson("academic/summary/history")
+
+    suspend fun exportProgramPdf(institutionProgramId: String): AppResult<ByteArray> =
+        getBytes("academic/programs/$institutionProgramId/export/pdf")
+
+    suspend fun exportSubjectPdf(userSubjectId: String): AppResult<ByteArray> =
+        getBytes("academic/user-subjects/$userSubjectId/export/pdf")
+
+    suspend fun shareAcademic(
+        toUsername: String,
+        resourceType: String,
+        resourceId: String,
+    ): AppResult<ShareOfferSummaryDto> = safeCall {
+        val response = httpClient.post("academic/shares") {
+            contentType(ContentType.Application.Json)
+            setBody(
+                CreateAcademicShareRequestDto(
+                    to_username = toUsername,
+                    resource_type = resourceType,
+                    resource_id = resourceId,
+                ),
+            )
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Validation(message = "No se pudo compartir (${response.status.value})"))
+        }
+        AppResult.Success(response.body<ShareOfferSummaryDto>())
+    }
+
+    suspend fun sharePlanning(
+        toUsername: String,
+        resourceId: String,
+    ): AppResult<ShareOfferSummaryDto> = safeCall {
+        val response = httpClient.post("planning/shares") {
+            contentType(ContentType.Application.Json)
+            setBody(CreatePlanningShareRequestDto(to_username = toUsername, resource_id = resourceId))
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Validation(message = "No se pudo compartir la planificación (${response.status.value})"))
+        }
+        AppResult.Success(response.body<ShareOfferSummaryDto>())
+    }
+
+    suspend fun listIncomingShares(): AppResult<List<ShareOfferSummaryDto>> = safeCall {
+        val response = httpClient.get("shares/incoming")
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        }
+        AppResult.Success(response.body<List<ShareOfferSummaryDto>>())
+    }
+
+    suspend fun acceptShare(offerId: String, targetPeriodId: String? = null): AppResult<Unit> = safeCall {
+        val response = httpClient.post("shares/$offerId/accept") {
+            contentType(ContentType.Application.Json)
+            setBody(AcceptShareRequestDto(target_period_id = targetPeriodId))
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        }
+        AppResult.Success(Unit)
+    }
+
+    suspend fun rejectShare(offerId: String): AppResult<Unit> = safeCall {
+        val response = httpClient.post("shares/$offerId/reject")
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        }
+        AppResult.Success(Unit)
+    }
+
+    private suspend fun getJson(path: String): AppResult<JsonElement> = safeCall {
+        val response = httpClient.get(path)
+        if (response.status == HttpStatusCode.Unauthorized) {
+            return AppResult.Failure(AppError.Unauthorized)
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        }
+        AppResult.Success(response.body<JsonElement>())
+    }
+
+    private suspend fun getBytes(path: String): AppResult<ByteArray> = safeCall {
+        val response = httpClient.get(path)
+        if (response.status == HttpStatusCode.Unauthorized) {
+            return AppResult.Failure(AppError.Unauthorized)
+        }
+        if (!response.status.isSuccess()) {
+            return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        }
+        AppResult.Success(response.readRawBytes())
     }
 
     private inline fun <T> safeCall(block: () -> AppResult<T>): AppResult<T> =

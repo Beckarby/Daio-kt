@@ -32,6 +32,24 @@ private class JvmDocumentPlatformActions : DocumentPlatformActions {
         fileName: String,
         fallbackText: String,
     ): Boolean = false
+
+    override suspend fun readDocumentBytes(localPath: String): ByteArray? =
+        withContext(Dispatchers.IO) {
+            val file = File(localPath)
+            if (!file.exists() || !file.canRead()) return@withContext null
+            runCatching { file.readBytes() }.getOrNull()
+        }
+
+    override suspend fun writeDocumentBytes(fileName: String, bytes: ByteArray): String? =
+        withContext(Dispatchers.IO) {
+            val safeName = fileName.trim().ifBlank { "documento" }.replace(Regex("[/\\\\]"), "_")
+            val docsDir = File(System.getProperty("user.home"), ".daio/documents").apply { mkdirs() }
+            val dest = File(docsDir, safeName)
+            runCatching {
+                dest.writeBytes(bytes)
+                dest.absolutePath
+            }.getOrNull()
+        }
 }
 
 actual fun createPlatformDocumentActions(): DocumentPlatformActions = JvmDocumentPlatformActions()
