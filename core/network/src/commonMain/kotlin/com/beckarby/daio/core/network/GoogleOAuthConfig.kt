@@ -6,7 +6,7 @@ package com.beckarby.daio.core.network
 object GoogleOAuthConfig {
     const val CLIENT_ID: String =
         "1078256736772-g9p5frhf1dsbc67epthbhann4su8ubt6.apps.googleusercontent.com"
-    const val REDIRECT_URI: String = "http://localhost:9080"
+    const val REDIRECT_URI: String = "https://arisness.cuttlefish-anoles.ts.net"
     const val CALENDAR_SCOPE: String = "https://www.googleapis.com/auth/calendar.events"
 
     fun buildAuthorizationUrl(
@@ -27,7 +27,7 @@ object GoogleOAuthConfig {
 
     /**
      * Extracts the OAuth authorization code from either a full redirect URL
-     * (e.g. `http://localhost:9080/?code=4/0A...&scope=...`) or a raw code string.
+     * (e.g. `https://arisness.cuttlefish-anoles.ts.net/?code=4/0A...&scope=...`) or a raw code string.
      */
     fun extractAuthCode(rawInput: String): String? {
         val trimmed = rawInput.trim()

@@ -473,9 +473,9 @@ internal fun MainShell(
                 Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
                     Text(
                         text = if (isEnglish) {
-                            "1. Authorize DAIO in your browser.\n2. Copy the redirect URL (http://localhost:9080/?code=...) or code and paste it below."
+                            "1. Authorize DAIO in your browser.\n2. Copy the redirect URL (https://arisness.cuttlefish-anoles.ts.net/?code=...) or code and paste it below."
                         } else {
-                            "1. Autoriza DAIO en tu navegador.\n2. Copia la URL de redirección (http://localhost:9080/?code=...) o el código y pégalo aquí."
+                            "1. Autoriza DAIO en tu navegador.\n2. Copia la URL de redirección (https://arisness.cuttlefish-anoles.ts.net/?code=...) o el código y pégalo aquí."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -492,7 +492,7 @@ internal fun MainShell(
                             googleConnectError = null
                         },
                         label = if (isEnglish) "Redirect URL or code" else "URL de redirección o código",
-                        placeholder = "http://localhost:9080/?code=...",
+                        placeholder = "https://arisness.cuttlefish-anoles.ts.net/?code=...",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (googleConnectError != null) {
