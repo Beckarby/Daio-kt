@@ -13,14 +13,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.beckarby.daio.core.common.AppResult
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.designsystem.theme.daioSlideSpec
 import com.beckarby.daio.core.platform.ConnectivityMonitor
+import com.beckarby.daio.feature.academic.domain.model.CurriculumCourse
+import com.beckarby.daio.feature.academic.domain.model.GradingScale
 import com.beckarby.daio.feature.academic.domain.repository.AcademicRepository
 import com.beckarby.daio.feature.academic.domain.repository.DocumentRepository
 import com.beckarby.daio.feature.academic.domain.repository.PensumRepository
+import com.beckarby.daio.feature.academic.domain.repository.SaveSubjectInput
 import com.beckarby.daio.feature.academic.presentation.DocumentsViewModel
 import com.beckarby.daio.feature.academic.presentation.PensumViewModel
 import com.beckarby.daio.feature.academic.presentation.SubjectDetailViewModel
@@ -67,6 +72,7 @@ fun AcademicFlow(
     val flowScope = rememberCoroutineScope()
     var isExportingPdf by remember { mutableStateOf(false) }
     var pdfExportFeedback by remember { mutableStateOf<String?>(null) }
+    var pendingPensumCourse by remember { mutableStateOf<CurriculumCourse?>(null) }
     var remoteCatalog by remember { mutableStateOf<List<RemoteCatalogItemUi>>(emptyList()) }
     var isLoadingCatalog by remember { mutableStateOf(false) }
     val backStack = remember(openSubjectDetailId, onBackFromInitialDetail) {
@@ -141,6 +147,25 @@ fun AcademicFlow(
                 onSelectCurriculum = pensumViewModel::selectCurriculum,
                 onCreateCurriculum = pensumViewModel::createCurriculum,
                 onToggleSemesterCollapsed = pensumViewModel::toggleSemesterCollapsed,
+                onPensumCourseClick = { course ->
+                    flowScope.launch {
+                        val allSubjects = repository.observeAllSubjects(userId).first()
+                        val currentPeriodId = activePeriod?.id
+                        val normalizedCode = course.code.trim()
+                        val normalizedName = course.name.trim()
+                        val matched = allSubjects
+                            .sortedByDescending { it.periodId == currentPeriodId }
+                            .firstOrNull { subj ->
+                                (normalizedCode.isNotBlank() && subj.code.trim().equals(normalizedCode, ignoreCase = true)) ||
+                                    subj.name.trim().equals(normalizedName, ignoreCase = true)
+                            }
+                        if (matched != null) {
+                            backStack.add(AcademicDestination.Detail(matched.id))
+                        } else {
+                            pendingPensumCourse = course
+                        }
+                    }
+                },
                 onManagePensumClick = { backStack.add(AcademicDestination.ManagePensum) },
                 onOpenDocumentsClick = { backStack.add(AcademicDestination.Documents(null)) },
                 onSharePensumClick = pensumViewModel::openShareDialog,
@@ -356,6 +381,67 @@ fun AcademicFlow(
             )
         }
     }
+    }
+
+    val unenrolledCourse = pendingPensumCourse
+    if (unenrolledCourse != null) {
+        val prels = if (unenrolledCourse.prerequisiteCodes.isEmpty()) {
+            "Sin prerrequisitos"
+        } else {
+            unenrolledCourse.prerequisiteCodes.joinToString(", ")
+        }
+        val teacherLine = unenrolledCourse.teacher?.name?.takeIf { it.isNotBlank() }?.let { "\nDocente: $it" } ?: ""
+        val gradeLine = unenrolledCourse.finalGrade?.let { "\nNota final: $it" } ?: ""
+        AlertDialog(
+            onDismissRequest = { pendingPensumCourse = null },
+            title = { Text("${unenrolledCourse.name} (${unenrolledCourse.code})") },
+            text = {
+                Text(
+                    "Créditos: ${unenrolledCourse.credits} HC\n" +
+                        "Estado: ${unenrolledCourse.status.label}\n" +
+                        "Prerrequisitos: $prels$teacherLine$gradeLine\n\n" +
+                        "Esta materia aún no está inscrita en tu período actual. ¿Deseas agregarla para ver su detalle completo?",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val periodId = activePeriod?.id
+                        pendingPensumCourse = null
+                        if (periodId != null) {
+                            flowScope.launch {
+                                val saved = repository.saveSubject(
+                                    userId = userId,
+                                    input = SaveSubjectInput(
+                                        periodId = periodId,
+                                        name = unenrolledCourse.name,
+                                        code = unenrolledCourse.code,
+                                        credits = unenrolledCourse.credits.coerceAtLeast(1),
+                                        classroom = "",
+                                        teacherId = unenrolledCourse.teacher?.id,
+                                        teacherName = unenrolledCourse.teacher?.name.orEmpty(),
+                                        teacherEmail = unenrolledCourse.teacher?.email,
+                                        gradingScale = GradingScale.Scale20,
+                                        passingGrade = 10.0,
+                                        linkToCurriculum = false,
+                                        scheduleBlocks = emptyList(),
+                                    ),
+                                )
+                                when (saved) {
+                                    is AppResult.Success -> backStack.add(AcademicDestination.Detail(saved.value))
+                                    is AppResult.Failure -> pdfExportFeedback = "No se pudo abrir la materia."
+                                }
+                            }
+                        }
+                    },
+                ) {
+                    Text("Agregar y ver detalle")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingPensumCourse = null }) { Text("Cerrar") }
+            },
+        )
     }
 
     val feedback = pdfExportFeedback

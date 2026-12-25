@@ -3,6 +3,7 @@ package com.beckarby.daio.core.designsystem.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -24,13 +25,14 @@ enum class DaioCardVariant {
 fun DaioCard(
     modifier: Modifier = Modifier,
     variant: DaioCardVariant = DaioCardVariant.Filled,
+    contentPadding: PaddingValues = PaddingValues(DaioSpacing.lg),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = MaterialTheme.shapes.large
     val innerContent: @Composable ColumnScope.() -> Unit = {
         Column(
-            modifier = Modifier.padding(DaioSpacing.lg),
+            modifier = Modifier.padding(contentPadding),
             content = content,
         )
     }

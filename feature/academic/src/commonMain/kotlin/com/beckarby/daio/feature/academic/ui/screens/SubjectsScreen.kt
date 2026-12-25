@@ -38,6 +38,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
+import com.beckarby.daio.feature.academic.domain.model.CurriculumCourse
 import com.beckarby.daio.feature.academic.presentation.ImportPensumDialogState
 import com.beckarby.daio.feature.academic.presentation.PensumFilter
 import com.beckarby.daio.feature.academic.presentation.PensumUiState
@@ -66,6 +67,7 @@ internal fun SubjectsScreen(
     onSelectCurriculum: (String) -> Unit,
     onCreateCurriculum: (String, String) -> Unit,
     onToggleSemesterCollapsed: (String) -> Unit,
+    onPensumCourseClick: (CurriculumCourse) -> Unit = {},
     onManagePensumClick: () -> Unit,
     onOpenDocumentsClick: () -> Unit,
     onSharePensumClick: () -> Unit,
@@ -129,6 +131,7 @@ internal fun SubjectsScreen(
                         onSelectCurriculum = onSelectCurriculum,
                         onCreateCurriculum = onCreateCurriculum,
                         onToggleSemesterCollapsed = onToggleSemesterCollapsed,
+                        onCourseClick = onPensumCourseClick,
                         onManagePensumClick = onManagePensumClick,
                         onShareClick = onSharePensumClick,
                         onExportPdfClick = onExportPensumPdfClick,

@@ -4,11 +4,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,9 +40,9 @@ import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.components.DaioCard
 import com.beckarby.daio.core.designsystem.components.DaioCardVariant
 import com.beckarby.daio.core.designsystem.components.DaioEmptyState
-import com.beckarby.daio.core.designsystem.components.DaioFilterChip
 import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.components.DaioProgressBar
+import com.beckarby.daio.core.designsystem.components.DaioSegmentedControl
 import com.beckarby.daio.core.designsystem.components.DaioSelect
 import com.beckarby.daio.core.designsystem.components.DaioStatCard
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
@@ -51,6 +51,7 @@ import com.beckarby.daio.core.designsystem.components.DaioSwitch
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
+import com.beckarby.daio.feature.academic.domain.model.CurriculumCourse
 import com.beckarby.daio.feature.academic.domain.model.CurriculumCourseStatus
 import com.beckarby.daio.feature.academic.domain.model.GradingScale
 import com.beckarby.daio.feature.academic.presentation.ImportPensumDialogState
@@ -67,7 +68,6 @@ data class RemoteCatalogItemUi(
 /**
  * 11_Pensum_academico
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PensumScreen(
     state: PensumUiState,
@@ -77,6 +77,7 @@ internal fun PensumScreen(
     onSelectCurriculum: (String) -> Unit,
     onCreateCurriculum: (programName: String, curriculumName: String) -> Unit,
     onToggleSemesterCollapsed: (String) -> Unit,
+    onCourseClick: (CurriculumCourse) -> Unit = {},
     onManagePensumClick: () -> Unit,
     onShareClick: () -> Unit,
     onExportPdfClick: (() -> Unit)? = null,
@@ -177,26 +178,44 @@ internal fun PensumScreen(
                     )
                     Spacer(Modifier.height(DaioSpacing.md))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                     ) {
+                        val statPadding = PaddingValues(horizontal = DaioSpacing.sm, vertical = DaioSpacing.md)
                         DaioStatCard(
                             label = strings.approvedHcLabel,
                             value = "${state.progress.approvedCredits}",
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             variant = DaioCardVariant.Outlined,
+                            contentPadding = statPadding,
+                            labelMinLines = 2,
+                            labelMaxLines = 2,
                         )
                         DaioStatCard(
                             label = strings.inProgressHcLabel,
                             value = "${state.progress.inProgressCredits}",
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             variant = DaioCardVariant.Outlined,
+                            contentPadding = statPadding,
+                            labelMinLines = 2,
+                            labelMaxLines = 2,
                         )
                         DaioStatCard(
                             label = strings.totalHcLabel,
                             value = "${state.progress.totalCredits}",
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             variant = DaioCardVariant.Outlined,
+                            contentPadding = statPadding,
+                            labelMinLines = 2,
+                            labelMaxLines = 2,
                         )
                     }
                 }
@@ -204,18 +223,13 @@ internal fun PensumScreen(
         }
 
         item {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
-                verticalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
-            ) {
-                PensumFilter.entries.forEach { filter ->
-                    DaioFilterChip(
-                        label = filter.label,
-                        selected = state.filter == filter,
-                        onClick = { onFilterSelected(filter) },
-                    )
-                }
-            }
+            val filters = PensumFilter.entries
+            DaioSegmentedControl(
+                options = filters.map { it.label },
+                selectedIndex = filters.indexOf(state.filter).coerceAtLeast(0),
+                onOptionSelected = { idx -> onFilterSelected(filters[idx]) },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         if (state.filteredSemesters.isEmpty()) {
@@ -265,6 +279,9 @@ internal fun PensumScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
                             semester.courses.forEach { course ->
                                 Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onCourseClick(course) },
                                     shape = MaterialTheme.shapes.medium,
                                     color = MaterialTheme.colorScheme.surfaceContainer,
                                 ) {
