@@ -85,6 +85,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Cache Kotlin/Native distribution (~/.konan)
+        uses: actions/cache@v5
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            konan-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Select latest Xcode
         run: |
           LATEST_XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)
@@ -98,6 +106,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build iOS Simulator app (arm64 Debug)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         run: |
           xcodebuild \
             -project iosApp/iosApp.xcodeproj \
@@ -147,6 +156,7 @@ jobs:
           ls -lh iosApp/build/ipa/Daio-kt-ios-unsigned.ipa
 
       - name: Upload iOS Simulator .app (zipped)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: actions/upload-artifact@v7
         with:
           name: daio-ios-simulator-app
