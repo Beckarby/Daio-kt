@@ -29,8 +29,51 @@ object ReminderScheduler {
 
     fun taskReminderId1d(taskId: String): String = "task-1d:$taskId"
     fun taskReminderId2h(taskId: String): String = "task-2h:$taskId"
+    fun eventReminderId(eventId: String, leadMinutes: Int): String = "event-$leadMinutes:$eventId"
     fun classReminderId(subjectId: String, dayOfWeekIso: Int, startTime: String): String =
         "class:$subjectId:$dayOfWeekIso:${startTime.trim().take(5)}"
+
+    suspend fun scheduleEventReminders(
+        notifier: Notifier,
+        eventId: String,
+        title: String,
+        eventDate: String,
+        startTime: String,
+        leadMinutesSet: Set<Int>,
+        nowMillis: Long,
+    ) {
+        val supported = listOf(10, 60, 1440)
+        val eventMillis = if (eventDate.isNotBlank()) {
+            parseLocalIsoDateTimeToMillis(eventDate, startTime.ifBlank { "08:00" })
+        } else {
+            null
+        }
+        supported.forEach { lead ->
+            val id = eventReminderId(eventId, lead)
+            if (eventMillis != null && lead in leadMinutesSet) {
+                val trigger = eventMillis - (lead.toLong() * 60_000L)
+                if (trigger > nowMillis + 5_000L) {
+                    val prefix = when (lead) {
+                        1440 -> "Mañana: "
+                        60 -> "En 1 hora: "
+                        else -> "En $lead min: "
+                    }
+                    notifier.scheduleReminder(
+                        LocalReminderNotification(
+                            id = id,
+                            title = "$prefix$title",
+                            body = "Evento programado para el $eventDate${if (startTime.isNotBlank()) " a las $startTime" else ""}.",
+                            triggerAtMillis = trigger,
+                        ),
+                    )
+                } else {
+                    notifier.cancelReminder(id)
+                }
+            } else {
+                notifier.cancelReminder(id)
+            }
+        }
+    }
 
     suspend fun scheduleTaskReminders(
         notifier: Notifier,
@@ -164,10 +207,17 @@ object ReminderScheduler {
     }
 
     private fun parseTime(raw: String): Pair<Int, Int>? {
-        val parts = raw.trim().split(':')
+        val upper = raw.trim().uppercase()
+        val isPm = upper.contains("PM")
+        val isAm = upper.contains("AM")
+        val cleaned = upper.replace("AM", "").replace("PM", "").trim()
+        val parts = cleaned.split(':')
         if (parts.size < 2) return null
-        val h = parts[0].toIntOrNull()?.takeIf { it in 0..23 } ?: return null
-        val m = parts[1].toIntOrNull()?.takeIf { it in 0..59 } ?: return null
+        var h = parts[0].trim().toIntOrNull() ?: return null
+        val m = parts[1].trim().take(2).toIntOrNull()?.takeIf { it in 0..59 } ?: return null
+        if (isPm && h in 1..11) h += 12
+        if (isAm && h == 12) h = 0
+        if (h !in 0..23) return null
         return h to m
     }
 

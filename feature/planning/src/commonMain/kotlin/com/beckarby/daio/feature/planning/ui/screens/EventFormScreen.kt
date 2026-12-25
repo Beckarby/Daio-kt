@@ -24,9 +24,9 @@ import com.beckarby.daio.core.designsystem.components.DaioButton
 import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.components.DaioCard
 import com.beckarby.daio.core.designsystem.components.DaioCardVariant
+import com.beckarby.daio.core.designsystem.components.DaioCheckbox
 import com.beckarby.daio.core.designsystem.components.DaioDateField
 import com.beckarby.daio.core.designsystem.components.DaioIcons
-import com.beckarby.daio.core.designsystem.components.DaioRadio
 import com.beckarby.daio.core.designsystem.components.DaioSegmentedControl
 import com.beckarby.daio.core.designsystem.components.DaioSelect
 import com.beckarby.daio.core.designsystem.components.DaioSwitch
@@ -34,8 +34,10 @@ import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTimeField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.planning.domain.model.AttendanceModality
 import com.beckarby.daio.feature.planning.domain.model.EventType
+import com.beckarby.daio.feature.planning.presentation.EventAlarmPrefs
 import com.beckarby.daio.feature.planning.presentation.EventFormUiState
 
 /**
@@ -68,17 +70,18 @@ internal fun EventFormScreen(
     onSaveClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val subjectOptions = remember(state.availableSubjects) {
-        listOf<Pair<String?, String>>(null to "Sin materia asociada") +
+    val s = DaioTheme.strings
+    val subjectOptions = remember(state.availableSubjects, s.isEnglish) {
+        listOf<Pair<String?, String>>(null to s.tr("Sin materia asociada", "No linked subject")) +
             state.availableSubjects.map { it.id to "${it.code} · ${it.name}" }
     }
-    val evaluationOptions = remember(state.availableEvaluations, state.selectedSubjectId) {
+    val evaluationOptions = remember(state.availableEvaluations, state.selectedSubjectId, s.isEnglish) {
         val filtered = if (state.selectedSubjectId == null) {
             state.availableEvaluations
         } else {
             state.availableEvaluations.filter { it.subjectId == state.selectedSubjectId }
         }
-        listOf<Pair<String?, String>>(null to "Sin evaluación vinculada") +
+        listOf<Pair<String?, String>>(null to s.tr("Sin evaluación vinculada", "No linked evaluation")) +
             filtered.map { it.id to "${it.name} (${it.weightPercent.toInt()}%)" }
     }
 
@@ -86,9 +89,9 @@ internal fun EventFormScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = if (state.isEditMode) "Editar Evento" else "Nuevo Evento",
+                title = if (state.isEditMode) s.tr("Editar Evento", "Edit Event") else s.tr("Nuevo Evento", "New Event"),
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = s.backLabel,
                 centered = false,
             )
         },
@@ -107,7 +110,7 @@ internal fun EventFormScreen(
                 verticalArrangement = Arrangement.spacedBy(DaioSpacing.lg),
             ) {
                 // 1. Event Type
-                Text("1. Tipo de Evento", style = MaterialTheme.typography.titleMedium)
+                Text(s.tr("1. Tipo de Evento", "1. Event Type"), style = MaterialTheme.typography.titleMedium)
                 DaioSelect(
                     selectedLabel = state.eventType.label,
                     options = EventType.entries.map { it to it.label },
@@ -116,13 +119,13 @@ internal fun EventFormScreen(
 
                 // Main Data
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text("Datos Principales", style = MaterialTheme.typography.titleMedium)
+                    Text(s.tr("Datos Principales", "Main Details"), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(DaioSpacing.md))
                     DaioTextField(
                         value = state.title,
                         onValueChange = onTitleChange,
-                        label = "Título del Evento",
-                        placeholder = "Ej. Parcial II - Estructuras de Datos",
+                        label = s.tr("Título del Evento", "Event Title"),
+                        placeholder = s.tr("Ej. Parcial II - Estructuras de Datos", "e.g. Midterm II - Data Structures"),
                         errorText = state.titleError,
                     )
                     Spacer(Modifier.height(DaioSpacing.md))
@@ -130,33 +133,33 @@ internal fun EventFormScreen(
                         selectedLabel = state.selectedSubjectLabel,
                         options = subjectOptions,
                         onOptionSelected = onSubjectSelected,
-                        label = "Materia Asociada",
+                        label = s.tr("Materia Asociada", "Linked Subject"),
                     )
                     Spacer(Modifier.height(DaioSpacing.md))
                     DaioSelect(
                         selectedLabel = state.selectedEvaluationLabel,
                         options = evaluationOptions,
                         onOptionSelected = onEvaluationSelected,
-                        label = "Evaluación Asociada (opcional)",
+                        label = s.tr("Evaluación Asociada (opcional)", "Linked Evaluation (optional)"),
                     )
                     Spacer(Modifier.height(DaioSpacing.md))
                     DaioTextField(
                         value = state.description,
                         onValueChange = onDescriptionChange,
-                        label = "Descripción o Temario a Evaluar",
-                        placeholder = "Unidades, temas o notas...",
+                        label = s.tr("Descripción o Temario a Evaluar", "Description or Topics"),
+                        placeholder = s.tr("Unidades, temas o notas...", "Units, topics or notes..."),
                         singleLine = false,
                     )
                 }
 
                 // Date & Time
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text("Fecha y Horario", style = MaterialTheme.typography.titleMedium)
+                    Text(s.tr("Fecha y Horario", "Date & Time"), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(DaioSpacing.md))
                     DaioDateField(
                         value = state.eventDate,
                         onValueChange = onDateChange,
-                        label = "Fecha Programada",
+                        label = s.tr("Fecha Programada", "Scheduled Date"),
                     )
                     if (!state.isAllDay) {
                         Spacer(Modifier.height(DaioSpacing.md))
@@ -167,13 +170,13 @@ internal fun EventFormScreen(
                             DaioTimeField(
                                 value = state.startTime,
                                 onValueChange = onStartTimeChange,
-                                label = "Hora Inicio",
+                                label = s.tr("Hora Inicio", "Start Time"),
                                 modifier = Modifier.weight(1f),
                             )
                             DaioTimeField(
                                 value = state.endTime,
                                 onValueChange = onEndTimeChange,
-                                label = "Hora Fin",
+                                label = s.tr("Hora Fin", "End Time"),
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -182,15 +185,15 @@ internal fun EventFormScreen(
                     DaioSwitch(
                         checked = state.isAllDay,
                         onCheckedChange = onAllDayChange,
-                        label = "Evento de todo el día",
+                        label = s.tr("Evento de todo el día", "All-day event"),
                     )
                     DaioSwitch(
                         checked = state.repeatWeekly,
                         onCheckedChange = onRepeatWeeklyChange,
-                        label = "Repetir semanalmente",
+                        label = s.tr("Repetir semanalmente", "Repeat weekly"),
                     )
                     Spacer(Modifier.height(DaioSpacing.md))
-                    Text("Modalidad de Asistencia", style = MaterialTheme.typography.labelMedium)
+                    Text(s.tr("Modalidad de Asistencia", "Attendance Modality"), style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.height(DaioSpacing.xs))
                     DaioSegmentedControl(
                         options = AttendanceModality.entries.map { it.label },
@@ -201,14 +204,14 @@ internal fun EventFormScreen(
                     DaioTextField(
                         value = state.location,
                         onValueChange = onLocationChange,
-                        label = "Ubicación del Evento",
-                        placeholder = "Ej. Aula Magna 3",
+                        label = s.tr("Ubicación del Evento", "Event Location"),
+                        placeholder = s.tr("Ej. Aula Magna 3", "e.g. Hall 3"),
                     )
                 }
 
                 // Topics to review
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text("Unidades Temáticas a Evaluar", style = MaterialTheme.typography.titleMedium)
+                    Text(s.tr("Unidades Temáticas a Evaluar", "Topics to Review"), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(DaioSpacing.sm))
                     state.topics.forEachIndexed { idx, topic ->
                         Row(
@@ -217,7 +220,7 @@ internal fun EventFormScreen(
                         ) {
                             Text("• $topic", modifier = Modifier.weight(1f))
                             IconButton(onClick = { onRemoveTopic(idx) }) {
-                                Icon(DaioIcons.Close, contentDescription = "Quitar tema")
+                                Icon(DaioIcons.Close, contentDescription = s.tr("Quitar tema", "Remove topic"))
                             }
                         }
                     }
@@ -229,18 +232,18 @@ internal fun EventFormScreen(
                         DaioTextField(
                             value = state.newTopicDraft,
                             onValueChange = onNewTopicDraftChange,
-                            placeholder = "Agregar tema (ej. Árboles AVL)",
+                            placeholder = s.tr("Agregar tema (ej. Árboles AVL)", "Add topic (e.g. AVL Trees)"),
                             modifier = Modifier.weight(1f),
                         )
                         IconButton(onClick = onAddTopic) {
-                            Icon(DaioIcons.Add, contentDescription = "Agregar tema")
+                            Icon(DaioIcons.Add, contentDescription = s.tr("Agregar tema", "Add topic"))
                         }
                     }
                 }
 
                 // Materials & Requirements
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text("Materiales y Requisitos", style = MaterialTheme.typography.titleMedium)
+                    Text(s.tr("Materiales y Requisitos", "Materials & Requirements"), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(DaioSpacing.sm))
                     state.requirements.forEachIndexed { idx, req ->
                         Row(
@@ -249,7 +252,7 @@ internal fun EventFormScreen(
                         ) {
                             Text("• $req", modifier = Modifier.weight(1f))
                             IconButton(onClick = { onRemoveRequirement(idx) }) {
-                                Icon(DaioIcons.Close, contentDescription = "Quitar requisito")
+                                Icon(DaioIcons.Close, contentDescription = s.tr("Quitar requisito", "Remove requirement"))
                             }
                         }
                     }
@@ -261,51 +264,52 @@ internal fun EventFormScreen(
                         DaioTextField(
                             value = state.newRequirementDraft,
                             onValueChange = onNewRequirementDraftChange,
-                            placeholder = "Agregar requisito (ej. Calculadora)",
+                            placeholder = s.tr("Agregar requisito (ej. Calculadora)", "Add requirement (e.g. Calculator)"),
                             modifier = Modifier.weight(1f),
                         )
                         IconButton(onClick = onAddRequirement) {
-                            Icon(DaioIcons.Add, contentDescription = "Agregar requisito")
+                            Icon(DaioIcons.Add, contentDescription = s.tr("Agregar requisito", "Add requirement"))
                         }
                     }
                 }
 
                 // Sync & Alarms
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text("Sincronización y Alarmas", style = MaterialTheme.typography.titleMedium)
+                    Text(s.tr("Sincronización y Alarmas", "Sync & Alarms"), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioSwitch(
                         checked = state.syncGoogleCalendar,
                         onCheckedChange = onSyncGoogleCalendarChange,
-                        label = "Sincronizar con Google Calendar",
+                        label = s.tr("Sincronizar con Google Calendar", "Sync with Google Calendar"),
                     )
                     Spacer(Modifier.height(DaioSpacing.sm))
-                    Text("Anticipación de Alarma", style = MaterialTheme.typography.labelMedium)
-                    DaioRadio(
-                        selected = state.reminderMinutes == 10,
-                        onClick = { onReminderMinutesSelected(10) },
-                        label = "10 minutos antes",
+                    val activeAlarms = EventAlarmPrefs.decode(state.reminderMinutes)
+                    Text(s.tr("Anticipación de Alarma (puedes elegir varias)", "Alarm Lead Times (multi-select)"), style = MaterialTheme.typography.labelMedium)
+                    DaioCheckbox(
+                        checked = 1440 in activeAlarms,
+                        onCheckedChange = { onReminderMinutesSelected(EventAlarmPrefs.toggle(state.reminderMinutes, 1440)) },
+                        label = s.tr("1 día antes", "1 day before"),
                     )
-                    DaioRadio(
-                        selected = state.reminderMinutes == 60,
-                        onClick = { onReminderMinutesSelected(60) },
-                        label = "1 hora antes",
+                    DaioCheckbox(
+                        checked = 60 in activeAlarms,
+                        onCheckedChange = { onReminderMinutesSelected(EventAlarmPrefs.toggle(state.reminderMinutes, 60)) },
+                        label = s.tr("1 hora antes", "1 hour before"),
                     )
-                    DaioRadio(
-                        selected = state.reminderMinutes == 1440,
-                        onClick = { onReminderMinutesSelected(1440) },
-                        label = "1 día antes",
+                    DaioCheckbox(
+                        checked = 10 in activeAlarms,
+                        onCheckedChange = { onReminderMinutesSelected(EventAlarmPrefs.toggle(state.reminderMinutes, 10)) },
+                        label = s.tr("10 minutos antes", "10 minutes before"),
                     )
                 }
 
                 DaioButton(
-                    text = if (state.isSaving) "Guardando..." else if (state.isEditMode) "Guardar Cambios" else "Crear Evento",
+                    text = if (state.isSaving) s.tr("Guardando...", "Saving...") else if (state.isEditMode) s.saveChangesButton else s.tr("Crear Evento", "Create Event"),
                     onClick = onSaveClick,
                     enabled = !state.isSaving,
                     variant = DaioButtonVariant.Primary,
                 )
                 DaioButton(
-                    text = "Cancelar",
+                    text = s.cancelLabel,
                     onClick = onBackClick,
                     variant = DaioButtonVariant.Secondary,
                 )

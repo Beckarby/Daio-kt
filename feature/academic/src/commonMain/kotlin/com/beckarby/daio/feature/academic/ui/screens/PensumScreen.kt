@@ -128,24 +128,38 @@ internal fun PensumScreen(
         verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
     ) {
         item {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
             ) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                 ) {
-                    Text(
-                        text = strings.curriculumGridTitle,
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    if (overview != null) {
-                        DaioStatusBadge(DaioStatusLevel.Neutral, overview.curriculumName)
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
+                    ) {
+                        Text(
+                            text = strings.curriculumGridTitle,
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                        )
+                        if (overview != null) {
+                            DaioStatusBadge(DaioStatusLevel.Neutral, overview.curriculumName)
+                        }
+                    }
+                    IconButton(onClick = onShareClick) {
+                        Icon(DaioIcons.Share, contentDescription = strings.sharePensumTitle)
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(DaioSpacing.xs, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (onLoadRemoteCatalog != null) {
                         TextButton(
                             onClick = {
@@ -153,14 +167,11 @@ internal fun PensumScreen(
                                 onLoadRemoteCatalog()
                             },
                         ) {
-                            Text(strings.remoteCatalogLabel)
+                            Text(strings.remoteCatalogLabel, maxLines = 1, softWrap = false)
                         }
                     }
                     TextButton(onClick = { showNewPensumDialog = true }) {
-                        Text(strings.newShortButton)
-                    }
-                    IconButton(onClick = onShareClick) {
-                        Icon(DaioIcons.Share, contentDescription = strings.sharePensumTitle)
+                        Text(strings.newShortButton, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -261,8 +272,11 @@ internal fun PensumScreen(
         if (state.filteredSemesters.isEmpty()) {
             item {
                 DaioEmptyState(
-                    title = "Tu pensum aún está vacío",
-                    description = "Agrega semestres y materias en Gestionar malla o importa un pensum compartido.",
+                    title = strings.tr("Tu pensum aún está vacío", "Your curriculum is still empty"),
+                    description = strings.tr(
+                        "Agrega semestres y materias en Gestionar malla o importa un pensum compartido.",
+                        "Add semesters and courses in Manage Curriculum or import a shared one.",
+                    ),
                     icon = { Icon(DaioIcons.BookOpen, contentDescription = null) },
                 )
             }
@@ -435,29 +449,32 @@ internal fun PensumScreen(
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 )
                 Text(
-                    text = "Código para compartir: ${shareDialog.shareCode}",
+                    text = "${strings.tr("Código para compartir", "Share code")}: ${shareDialog.shareCode}",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 )
                 Text(
-                    text = "No incluye tus notas, estados privados, tareas ni eventos.",
+                    text = strings.tr(
+                        "No incluye tus notas, estados privados, tareas ni eventos.",
+                        "Does not include your grades, private statuses, tasks, or events.",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 DaioSwitch(
                     checked = shareDialog.includeTeacherEmails,
                     onCheckedChange = onToggleShareEmails,
-                    label = "Incluir correos de docentes",
+                    label = strings.tr("Incluir correos de docentes", "Include teacher emails"),
                 )
                 DaioTextField(
                     value = shareDialog.encodedJson,
                     onValueChange = {},
                     readOnly = true,
-                    label = "JSON para compartir (cópialo y envíalo)",
+                    label = strings.tr("JSON para compartir (cópialo y envíalo)", "Shareable JSON (copy and send)"),
                     singleLine = false,
                 )
                 if (onExportPdfClick != null) {
                     DaioButton(
-                        text = if (isExportingPdf) "Generando PDF..." else "Exportar pensum PDF",
+                        text = if (isExportingPdf) strings.tr("Generando PDF...", "Generating PDF...") else strings.tr("Exportar pensum PDF", "Export curriculum PDF"),
                         onClick = onExportPdfClick,
                         variant = DaioButtonVariant.Secondary,
                         enabled = !isExportingPdf,
@@ -606,11 +623,14 @@ internal fun PensumScreen(
                 )
                 when {
                     isLoadingCatalog -> Text(
-                        text = "Cargando pensums disponibles...",
+                        text = strings.tr("Cargando pensums disponibles...", "Loading available curricula..."),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     remoteCatalog.isEmpty() -> Text(
-                        text = "No hay pensums cargados en el servidor todavía.",
+                        text = strings.tr(
+                            "No hay pensums cargados en el servidor todavía.",
+                            "No curricula available on the server yet.",
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

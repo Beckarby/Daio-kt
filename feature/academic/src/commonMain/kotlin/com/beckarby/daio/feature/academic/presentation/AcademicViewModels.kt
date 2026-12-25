@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.common.AppError
 import com.beckarby.daio.core.common.AppResult
+import com.beckarby.daio.core.platform.currentLocalDateTime
 import com.beckarby.daio.feature.academic.domain.model.GradingScale
 import com.beckarby.daio.feature.academic.domain.model.ScheduleBlockType
 import com.beckarby.daio.feature.academic.domain.model.Subject
@@ -108,16 +109,21 @@ class SubjectDetailViewModel(
     val evaluationDialog: StateFlow<EvaluationDialogState?> = _evaluationDialog.asStateFlow()
 
     fun openAddEvaluationDialog() {
-        _evaluationDialog.value = EvaluationDialogState()
+        val now = currentLocalDateTime()
+        val todayIso = "${now.year.toString().padStart(4, '0')}-${now.month.toString().padStart(2, '0')}-${now.day.toString().padStart(2, '0')}"
+        _evaluationDialog.value = EvaluationDialogState(dateLabel = todayIso)
     }
 
     fun openEditEvaluationDialog(item: EvaluationItemUi) {
+        val now = currentLocalDateTime()
+        val todayIso = "${now.year.toString().padStart(4, '0')}-${now.month.toString().padStart(2, '0')}-${now.day.toString().padStart(2, '0')}"
+        val existingDate = item.dateLabel?.trim().orEmpty()
         _evaluationDialog.value = EvaluationDialogState(
             evaluationId = item.id,
             name = item.name,
             weightText = item.weightPercent.toInt().toString(),
             gradeText = item.grade?.toString() ?: "",
-            dateLabel = item.dateLabel ?: "",
+            dateLabel = if (Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(existingDate)) existingDate else todayIso,
         )
     }
 
@@ -133,6 +139,7 @@ class SubjectDetailViewModel(
         val dialog = _evaluationDialog.value ?: return
         val weight = dialog.weightText.toDoubleOrNull()
         val grade = dialog.gradeText.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()
+        val trimmedDate = dialog.dateLabel.trim()
 
         if (weight == null || weight <= 0.0) {
             _evaluationDialog.update { it?.copy(error = "Ingresa una ponderación válida (%)") }
@@ -140,6 +147,10 @@ class SubjectDetailViewModel(
         }
         if (dialog.gradeText.isNotBlank() && grade == null) {
             _evaluationDialog.update { it?.copy(error = "Nota inválida") }
+            return
+        }
+        if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(trimmedDate)) {
+            _evaluationDialog.update { it?.copy(error = "Selecciona una fecha válida para mostrarla en el calendario") }
             return
         }
 
@@ -152,7 +163,7 @@ class SubjectDetailViewModel(
                     name = dialog.name,
                     weightPercent = weight,
                     grade = grade,
-                    dateLabel = dialog.dateLabel,
+                    dateLabel = trimmedDate,
                 ),
             )
             when (result) {

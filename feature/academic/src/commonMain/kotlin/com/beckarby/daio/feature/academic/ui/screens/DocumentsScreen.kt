@@ -28,11 +28,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -51,6 +54,7 @@ import com.beckarby.daio.core.designsystem.components.DaioFilterChip
 import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.components.DaioSegmentedControl
 import com.beckarby.daio.core.designsystem.components.DaioSelect
+import com.beckarby.daio.core.designsystem.components.DaioSnackbarHost
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTextField
@@ -98,8 +102,19 @@ internal fun DocumentsScreen(
     val scope = rememberCoroutineScope()
     val strings = DaioTheme.strings
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(state.statusMessage) {
+        val msg = state.statusMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(
+            message = msg,
+            duration = SnackbarDuration.Short,
+        )
+        onDismissStatusMessage()
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        snackbarHost = { DaioSnackbarHost(snackbarHostState) },
         topBar = {
             DaioTopBar(
                 title = strings.documentsTitle,
@@ -110,7 +125,7 @@ internal fun DocumentsScreen(
         floatingActionButton = {
             DaioFab(
                 onClick = { onOpenUploadDialog(DocumentSourceType.LocalFile) },
-                contentDescription = "Subir documento",
+                contentDescription = strings.uploadDocumentButton,
             )
         },
     ) { innerPadding ->
@@ -130,17 +145,6 @@ internal fun DocumentsScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
             ) {
-                if (state.statusMessage != null) {
-                    item {
-                        DaioBanner(
-                            message = state.statusMessage,
-                            variant = DaioBannerVariant.Info,
-                            actionLabel = "Cerrar",
-                            onActionClick = onDismissStatusMessage,
-                        )
-                    }
-                }
-
                 if (state.queuedUploadCount > 0) {
                     item {
                         DaioBanner(
@@ -428,7 +432,7 @@ internal fun DocumentsScreen(
                                 modifier = Modifier.size(24.dp),
                             )
                             Text(
-                                text = "Selecciona un archivo o imagen",
+                                text = strings.tr("Selecciona un archivo o imagen", "Choose a file or image"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -445,7 +449,7 @@ internal fun DocumentsScreen(
                                 ) {
                                     Icon(DaioIcons.Folder, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Archivo", maxLines = 1)
+                                    Text(strings.tr("Archivo", "File"), maxLines = 1)
                                 }
                                 OutlinedButton(
                                     onClick = capturePhotoToDialog,
@@ -455,7 +459,7 @@ internal fun DocumentsScreen(
                                 ) {
                                     Icon(DaioIcons.Camera, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Cámara", maxLines = 1)
+                                    Text(strings.tr("Cámara", "Camera"), maxLines = 1)
                                 }
                             }
                             TextButton(onClick = pickDriveToDialog) {
@@ -520,8 +524,8 @@ internal fun DocumentsScreen(
                 DaioTextField(
                     value = uploadDialog.title,
                     onValueChange = { v -> onUploadDialogUpdate { it.copy(title = v, error = null) } },
-                    label = "Título del documento",
-                    placeholder = "Ej. Guía de ejercicios Unidad 2",
+                    label = strings.tr("Título del documento", "Document title"),
+                    placeholder = strings.tr("Ej. Guía de ejercicios Unidad 2", "e.g. Unit 2 Study Guide"),
                 )
 
                 if (state.subjectOptions.size > 1) {
@@ -537,21 +541,21 @@ internal fun DocumentsScreen(
                     selectedLabel = uploadDialog.category.label,
                     options = DocumentCategory.entries.map { it to it.label },
                     onOptionSelected = { cat -> onUploadDialogUpdate { it.copy(category = cat) } },
-                    label = "Categoría",
+                    label = strings.tr("Categoría", "Category"),
                 )
 
                 DaioTextField(
                     value = uploadDialog.unitLabel,
                     onValueChange = { v -> onUploadDialogUpdate { it.copy(unitLabel = v) } },
                     label = if (uploadDialog.category == DocumentCategory.Other) {
-                        "Especifica la categoría"
+                        strings.tr("Especifica la categoría", "Specify category")
                     } else {
-                        "Unidad o etiqueta (opcional)"
+                        strings.tr("Unidad o etiqueta (opcional)", "Unit or tag (optional)")
                     },
                     placeholder = if (uploadDialog.category == DocumentCategory.Other) {
-                        "Ej. Resumen, Libro, Diapositivas..."
+                        strings.tr("Ej. Resumen, Libro, Diapositivas...", "e.g. Summary, Book, Slides...")
                     } else {
-                        "Ej. Unidad 1"
+                        strings.tr("Ej. Unidad 1", "e.g. Unit 1")
                     },
                 )
 

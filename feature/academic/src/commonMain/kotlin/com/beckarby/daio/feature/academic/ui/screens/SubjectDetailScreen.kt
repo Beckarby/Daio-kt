@@ -38,6 +38,7 @@ import com.beckarby.daio.core.designsystem.components.DaioButton
 import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.components.DaioCard
 import com.beckarby.daio.core.designsystem.components.DaioCardVariant
+import com.beckarby.daio.core.designsystem.components.DaioDateField
 import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
@@ -73,6 +74,7 @@ internal fun SubjectDetailScreen(
     onDialogConfirm: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val s = DaioTheme.strings
     var showShareDialog by remember { mutableStateOf(false) }
     var shareUsername by remember { mutableStateOf("") }
 
@@ -80,17 +82,17 @@ internal fun SubjectDetailScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = "Detalle de Materia",
+                title = s.tr("Detalle de Materia", "Subject Details"),
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = s.backLabel,
                 actions = {
                     if (onShareSubjectClick != null && detail != null) {
                         IconButton(onClick = { showShareDialog = true }) {
-                            Icon(DaioIcons.Share, contentDescription = "Compartir materia")
+                            Icon(DaioIcons.Share, contentDescription = s.tr("Compartir materia", "Share subject"))
                         }
                     }
                     IconButton(onClick = onEditClick) {
-                        Icon(DaioIcons.Edit, contentDescription = "Editar materia")
+                        Icon(DaioIcons.Edit, contentDescription = s.editSubjectContentDesc)
                     }
                 },
             )
@@ -104,7 +106,7 @@ internal fun SubjectDetailScreen(
         ) {
             if (detail == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Materia no encontrada", style = MaterialTheme.typography.bodyLarge)
+                    Text(s.tr("Materia no encontrada", "Subject not found"), style = MaterialTheme.typography.bodyLarge)
                 }
             } else {
                 Column(
@@ -124,7 +126,7 @@ internal fun SubjectDetailScreen(
                             if (detail.periodLabel.isNotBlank()) {
                                 DaioStatusBadge(DaioStatusLevel.Neutral, detail.periodLabel)
                             }
-                            DaioStatusBadge(DaioStatusLevel.Neutral, "Cursando actualmente")
+                            DaioStatusBadge(DaioStatusLevel.Neutral, s.tr("Cursando actualmente", "Currently enrolled"))
                         }
                         Spacer(Modifier.height(DaioSpacing.md))
                         Text(
@@ -132,7 +134,7 @@ internal fun SubjectDetailScreen(
                             style = MaterialTheme.typography.headlineSmall,
                         )
                         Text(
-                            text = "Código académico ${detail.code}",
+                            text = "${s.tr("Código académico", "Academic code")} ${detail.code}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -147,7 +149,7 @@ internal fun SubjectDetailScreen(
                                     .padding(DaioSpacing.md),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text("Créditos:", style = MaterialTheme.typography.bodyMedium)
+                                Text(s.tr("Créditos:", "Credits:"), style = MaterialTheme.typography.bodyMedium)
                                 Text(
                                     text = detail.creditsLabel,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -165,7 +167,7 @@ internal fun SubjectDetailScreen(
                                     .padding(DaioSpacing.md),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text("Aula:", style = MaterialTheme.typography.bodyMedium)
+                                Text(s.tr("Aula:", "Room:"), style = MaterialTheme.typography.bodyMedium)
                                 Text(
                                     text = detail.classroomLabel,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -176,7 +178,7 @@ internal fun SubjectDetailScreen(
 
                     // Teacher & Schedule Card
                     DaioCard(variant = DaioCardVariant.Filled) {
-                        Text("Docente y Horario", style = MaterialTheme.typography.titleMedium)
+                        Text(s.teacherAndScheduleTitle, style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(DaioSpacing.md))
                         Surface(
                             shape = MaterialTheme.shapes.medium,
@@ -205,7 +207,7 @@ internal fun SubjectDetailScreen(
                                 Spacer(Modifier.width(DaioSpacing.md))
                                 Column {
                                     Text(
-                                        text = detail.teacherName ?: "Sin docente asignado",
+                                        text = detail.teacherName ?: s.tr("Sin docente asignado", "No teacher assigned"),
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     )
                                     if (!detail.teacherEmail.isNullOrBlank()) {
@@ -235,7 +237,7 @@ internal fun SubjectDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Calificaciones y Ponderación", style = MaterialTheme.typography.titleMedium)
+                            Text(s.gradesAndWeightsTitle, style = MaterialTheme.typography.titleMedium)
                             DaioStatusBadge(
                                 level = if (detail.isWeightComplete) DaioStatusLevel.Success else DaioStatusLevel.Warning,
                                 label = "${detail.totalWeightPercent.toInt()}% / 100%",
@@ -254,7 +256,7 @@ internal fun SubjectDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column {
-                                    Text("Nota acumulada actual", style = MaterialTheme.typography.labelMedium)
+                                    Text(s.accumulatedGradeLabel, style = MaterialTheme.typography.labelMedium)
                                     Text(
                                         text = detail.scaleDescription,
                                         style = MaterialTheme.typography.bodySmall,
@@ -306,7 +308,7 @@ internal fun SubjectDetailScreen(
                     )
                     if (onExportPdfClick != null) {
                         DaioButton(
-                            text = if (isExportingPdf) "Generando PDF..." else "Exportar resumen PDF",
+                            text = if (isExportingPdf) s.tr("Generando PDF...", "Generating PDF...") else s.tr("Exportar resumen PDF", "Export PDF summary"),
                             onClick = onExportPdfClick,
                             variant = DaioButtonVariant.Secondary,
                             enabled = !isExportingPdf,
@@ -329,19 +331,22 @@ internal fun SubjectDetailScreen(
     if (showShareDialog && onShareSubjectClick != null) {
         AlertDialog(
             onDismissRequest = { showShareDialog = false },
-            title = { Text("Compartir materia") },
+            title = { Text(s.tr("Compartir materia", "Share subject")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
                     Text(
-                        text = "Envía una invitación de esta materia a otro estudiante de Daio.",
+                        text = s.tr(
+                            "Envía una invitación de esta materia a otro estudiante de Daio.",
+                            "Send an invitation for this subject to another Daio student.",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     DaioTextField(
                         value = shareUsername,
                         onValueChange = { shareUsername = it },
-                        label = "Usuario (@username)",
-                        placeholder = "ej. angel.cueche",
+                        label = s.tr("Usuario (@username)", "Username (@username)"),
+                        placeholder = s.tr("ej. angel.cueche", "e.g. alex.smith"),
                     )
                 }
             },
@@ -357,11 +362,11 @@ internal fun SubjectDetailScreen(
                         }
                     },
                 ) {
-                    Text("Enviar")
+                    Text(s.tr("Enviar", "Send"))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showShareDialog = false }) { Text("Cancelar") }
+                TextButton(onClick = { showShareDialog = false }) { Text(s.cancelLabel) }
             },
         )
     }
@@ -374,11 +379,12 @@ private fun EvaluationEditorDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val s = DaioTheme.strings
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = if (state.evaluationId == null) "Nueva evaluación" else "Editar evaluación",
+                text = if (state.evaluationId == null) s.tr("Nueva evaluación", "New evaluation") else s.tr("Editar evaluación", "Edit evaluation"),
                 style = MaterialTheme.typography.titleLarge,
             )
         },
@@ -387,28 +393,27 @@ private fun EvaluationEditorDialog(
                 DaioTextField(
                     value = state.name,
                     onValueChange = { next -> onUpdate { it.copy(name = next) } },
-                    label = "Nombre",
-                    placeholder = "Ej. Parcial I",
+                    label = s.tr("Nombre", "Name"),
+                    placeholder = s.tr("Ej. Parcial I", "e.g. Midterm I"),
                 )
                 DaioTextField(
                     value = state.weightText,
                     onValueChange = { next -> onUpdate { it.copy(weightText = next) } },
-                    label = "Ponderación (%)",
-                    placeholder = "Ej. 30",
+                    label = s.tr("Ponderación (%)", "Weight (%)"),
+                    placeholder = s.tr("Ej. 30", "e.g. 30"),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
                 DaioTextField(
                     value = state.gradeText,
                     onValueChange = { next -> onUpdate { it.copy(gradeText = next) } },
-                    label = "Nota (opcional)",
-                    placeholder = "Ej. 18.0",
+                    label = s.tr("Nota (opcional)", "Grade (optional)"),
+                    placeholder = s.tr("Ej. 18.0", "e.g. 18.0"),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
-                DaioTextField(
+                DaioDateField(
                     value = state.dateLabel,
                     onValueChange = { next -> onUpdate { it.copy(dateLabel = next) } },
-                    label = "Fecha (opcional)",
-                    placeholder = "Ej. 28 Nov",
+                    label = s.tr("Fecha de evaluación *", "Evaluation date *"),
                 )
                 if (state.error != null) {
                     Text(

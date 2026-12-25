@@ -13,6 +13,8 @@ import com.beckarby.daio.core.database.Event as DbEvent
 import com.beckarby.daio.core.database.Event_requirement as DbRequirement
 import com.beckarby.daio.core.database.Event_topic as DbTopic
 import com.beckarby.daio.core.database.Subject as DbSubject
+import com.beckarby.daio.core.platform.Notifier
+import com.beckarby.daio.core.platform.ReminderScheduler
 import com.beckarby.daio.core.sync.SyncEngine
 import com.beckarby.daio.feature.planning.domain.model.AttendanceModality
 import com.beckarby.daio.feature.planning.domain.model.CalendarEvent
@@ -24,6 +26,7 @@ import com.beckarby.daio.feature.planning.domain.model.ScheduleSlot
 import com.beckarby.daio.feature.planning.domain.model.SubjectOption
 import com.beckarby.daio.feature.planning.domain.repository.CalendarRepository
 import com.beckarby.daio.feature.planning.domain.repository.SaveEventInput
+import com.beckarby.daio.feature.planning.presentation.EventAlarmPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -35,6 +38,7 @@ class SqlCalendarRepository(
     private val idGenerator: IdGenerator,
     private val clock: DaioClock,
     private val syncEngine: SyncEngine? = null,
+    private val notifier: Notifier? = null,
 ) : CalendarRepository {
 
     override fun observeEvents(userId: String, periodId: String): Flow<List<CalendarEvent>> =
@@ -205,6 +209,17 @@ class SqlCalendarRepository(
             }
         }
 
+        notifier?.let { activeNotifier ->
+            ReminderScheduler.scheduleEventReminders(
+                notifier = activeNotifier,
+                eventId = eventId,
+                title = trimmedTitle,
+                eventDate = input.eventDate.trim(),
+                startTime = if (input.isAllDay) "08:00" else input.startTime.trim(),
+                leadMinutesSet = EventAlarmPrefs.decode(input.reminderMinutes),
+                nowMillis = now,
+            )
+        }
         syncEngine?.refreshPendingStatus(userId)
         return AppResult.Success(eventId)
     }
@@ -250,6 +265,17 @@ class SqlCalendarRepository(
             reminder_minutes = reminderMinutes.toLong(),
             updated_at = clock.nowMillis(),
         )
+        notifier?.let { activeNotifier ->
+            ReminderScheduler.scheduleEventReminders(
+                notifier = activeNotifier,
+                eventId = current.id,
+                title = current.title,
+                eventDate = current.event_date,
+                startTime = if (current.is_all_day != 0L) "08:00" else current.start_time,
+                leadMinutesSet = EventAlarmPrefs.decode(reminderMinutes),
+                nowMillis = clock.nowMillis(),
+            )
+        }
         syncEngine?.refreshPendingStatus(userId)
         AppResult.Success(Unit)
     }

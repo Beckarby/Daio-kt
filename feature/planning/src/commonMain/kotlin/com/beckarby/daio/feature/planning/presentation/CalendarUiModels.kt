@@ -151,13 +151,56 @@ internal fun CalendarAgendaItem.toCardUi(): AgendaCardUi = when (this) {
     )
 }
 
-internal fun CalendarEvent.toDetailUi(): EventDetailUi {
-    val reminderText = when {
-        reminderMinutes <= 0 -> "Desactivada"
-        reminderMinutes < 60 -> "$reminderMinutes minutos antes"
-        reminderMinutes == 60 -> "1 hora antes"
-        else -> "${reminderMinutes / 60} horas antes"
+internal object EventAlarmPrefs {
+    private const val BIT_10M = 1
+    private const val BIT_60M = 2
+    private const val BIT_1440M = 4
+
+    fun decode(encoded: Int): Set<Int> = when {
+        encoded == 0 -> emptySet()
+        encoded > 0 -> setOf(encoded)
+        else -> {
+            val mask = -encoded
+            buildSet {
+                if ((mask and BIT_10M) != 0) add(10)
+                if ((mask and BIT_60M) != 0) add(60)
+                if ((mask and BIT_1440M) != 0) add(1440)
+            }
+        }
     }
+
+    fun encode(selected: Set<Int>): Int {
+        val clean = selected.filter { it in setOf(10, 60, 1440) }.toSet()
+        if (clean.isEmpty()) return 0
+        if (clean.size == 1) return clean.first()
+        var mask = 0
+        if (10 in clean) mask = mask or BIT_10M
+        if (60 in clean) mask = mask or BIT_60M
+        if (1440 in clean) mask = mask or BIT_1440M
+        return -mask
+    }
+
+    fun toggle(encoded: Int, minutes: Int): Int {
+        val current = decode(encoded).toMutableSet()
+        if (minutes in current) current.remove(minutes) else current.add(minutes)
+        return encode(current)
+    }
+
+    fun formatLabel(encoded: Int): String {
+        val active = decode(encoded)
+        if (active.isEmpty()) return "Desactivada"
+        val labels = buildList {
+            if (1440 in active) add("1 día")
+            if (60 in active) add("1 hora")
+            if (10 in active) add("10 min")
+            active.filterNot { it in setOf(10, 60, 1440) }.forEach { add("$it min") }
+        }
+        return labels.joinToString(", ") + " antes"
+    }
+}
+
+internal fun CalendarEvent.toDetailUi(): EventDetailUi {
+    val reminderText = EventAlarmPrefs.formatLabel(reminderMinutes)
     return EventDetailUi(
         id = id,
         eventTypeLabel = eventType.label.uppercase(),
@@ -172,7 +215,7 @@ internal fun CalendarEvent.toDetailUi(): EventDetailUi {
         description = description.ifBlank { "Sin descripción adicional." },
         topics = topics,
         requirements = requirements,
-        reminderEnabled = reminderMinutes > 0,
+        reminderEnabled = reminderMinutes != 0,
         reminderLabel = reminderText,
         syncGoogleCalendar = syncGoogleCalendar,
     )
