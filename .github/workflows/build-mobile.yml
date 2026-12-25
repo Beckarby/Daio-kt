@@ -52,7 +52,7 @@ jobs:
         run: ./gradlew jvmTest :androidApp:assembleDebug :androidApp:assembleRelease --no-daemon --stacktrace
 
       - name: Upload Android Debug APK
-        usies: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7
         with:
           name: daio-android-debug-apk
           path: androidApp/build/outputs/apk/debug/*.apk
