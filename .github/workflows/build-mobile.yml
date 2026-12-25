@@ -52,7 +52,7 @@ jobs:
         run: ./gradlew jvmTest :androidApp:assembleDebug :androidApp:assembleRelease --no-daemon --stacktrace
 
       - name: Upload Android Debug APK
-        uses: actions/upload-artifact@v7
+        usies: actions/upload-artifact@v7
         with:
           name: daio-android-debug-apk
           path: androidApp/build/outputs/apk/debug/*.apk
@@ -69,7 +69,7 @@ jobs:
 
   ios:
     name: iOS (Simulator + Unsigned Device IPA)
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 45
 
     steps:
