@@ -19,3 +19,5 @@ class MutableConnectivityMonitor(initialOnline: Boolean = true) : ConnectivityMo
         _isOnline.value = online
     }
 }
+
+expect fun createPlatformConnectivityMonitor(): ConnectivityMonitor

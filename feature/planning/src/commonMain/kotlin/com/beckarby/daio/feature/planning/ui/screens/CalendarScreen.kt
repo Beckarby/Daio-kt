@@ -17,7 +17,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +46,6 @@ import com.beckarby.daio.feature.planning.ui.components.WeekStrip
 internal fun CalendarScreen(
     state: CalendarUiState,
     googleConnected: Boolean,
-    onSyncGoogleClick: () -> Unit,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onViewModeSelected: (CalendarViewMode) -> Unit,
@@ -74,16 +72,12 @@ internal fun CalendarScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
         ) {
-            // Google Calendar Sync Card (matching 15_Calendario)
-            item {
-                DaioCard(variant = DaioCardVariant.Filled) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+            // Google Calendar status card (only shown once linked in Settings)
+            if (googleConnected) {
+                item {
+                    DaioCard(variant = DaioCardVariant.Filled) {
                         Row(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -93,28 +87,17 @@ internal fun CalendarScreen(
                                 modifier = Modifier.size(20.dp),
                             )
                             Spacer(Modifier.width(DaioSpacing.sm))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (googleConnected) {
-                                        strings.googleSyncedTitle
-                                    } else {
-                                        strings.googleUnlinkedTitle
-                                    },
+                                    text = strings.googleSyncedTitle,
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 )
                                 Text(
-                                    text = if (googleConnected) {
-                                        strings.googleSyncedSubtitle
-                                    } else {
-                                        strings.googleUnlinkedSubtitle
-                                    },
+                                    text = strings.googleSyncedSubtitle,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                        }
-                        TextButton(onClick = onSyncGoogleClick) {
-                            Text(strings.syncAction)
                         }
                     }
                 }

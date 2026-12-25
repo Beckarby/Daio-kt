@@ -58,7 +58,8 @@ import kotlinx.coroutines.launch
 internal fun ProfileScreen(
     draft: UserProfile,
     syncStatus: SyncStatus,
-    onSyncNowClick: () -> Unit,
+    isRemoteAccount: Boolean,
+    onCreateAccountClick: () -> Unit,
     onBackClick: () -> Unit,
     onUpdateDraft: ((UserProfile) -> UserProfile) -> Unit,
     onUploadPhoto: ((localPath: String, fileName: String) -> Unit)? = null,
@@ -245,29 +246,43 @@ internal fun ProfileScreen(
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = syncStatus.summaryLabel(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(DaioSpacing.sm))
-                    val syncProgress = when (syncStatus) {
-                        SyncStatus.Synced -> 1f
-                        SyncStatus.Syncing -> 0.7f
-                        is SyncStatus.Pending -> 0.5f
-                        else -> 0.25f
+                    if (isRemoteAccount) {
+                        Text(
+                            text = syncStatus.summaryLabel(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = strings.autoSyncHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(DaioSpacing.sm))
+                        val syncProgress = when (syncStatus) {
+                            SyncStatus.Synced -> 1f
+                            SyncStatus.Syncing -> 0.7f
+                            is SyncStatus.Pending -> 0.5f
+                            else -> 0.25f
+                        }
+                        DaioProgressBar(
+                            progress = syncProgress,
+                            label = strings.moduleStatusLabel,
+                            valueText = if (syncStatus == SyncStatus.Synced) strings.upToDateLabel else strings.pendingLabel,
+                        )
+                    } else {
+                        Text(
+                            text = strings.offlineSyncPromoDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(DaioSpacing.sm))
+                        DaioButton(
+                            text = strings.createAccountButton,
+                            onClick = onCreateAccountClick,
+                            variant = DaioButtonVariant.Primary,
+                        )
                     }
-                    DaioProgressBar(
-                        progress = syncProgress,
-                        label = strings.moduleStatusLabel,
-                        valueText = if (syncStatus == SyncStatus.Synced) strings.upToDateLabel else strings.pendingLabel,
-                    )
-                    Spacer(Modifier.height(DaioSpacing.sm))
-                    DaioButton(
-                        text = strings.syncNowButton,
-                        onClick = onSyncNowClick,
-                        variant = DaioButtonVariant.Primary,
-                    )
                 }
 
                 DaioButton(

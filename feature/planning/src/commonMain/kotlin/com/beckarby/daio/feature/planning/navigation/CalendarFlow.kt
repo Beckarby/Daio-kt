@@ -39,7 +39,6 @@ fun CalendarFlow(
     clock: DaioClock,
     googleConnected: Boolean = false,
     initialWeekView: Boolean = false,
-    onSyncGoogleClick: () -> Unit = {},
     onOpenTaskDetail: (String) -> Unit = {},
     onOpenSubjectDetail: (String) -> Unit = {},
     onSubScreenChanged: (Boolean) -> Unit = {},
@@ -81,7 +80,6 @@ fun CalendarFlow(
             CalendarScreen(
                 state = state,
                 googleConnected = googleConnected,
-                onSyncGoogleClick = onSyncGoogleClick,
                 onPreviousMonth = viewModel::previousMonth,
                 onNextMonth = viewModel::nextMonth,
                 onViewModeSelected = viewModel::onViewModeSelected,

@@ -42,11 +42,12 @@ import com.beckarby.daio.core.designsystem.theme.DaioThemeMode
 import com.beckarby.daio.core.designsystem.theme.daioTabTransitionSpec
 import com.beckarby.daio.core.network.SessionExpiryBus
 import com.beckarby.daio.core.network.createDaioApiClient
-import com.beckarby.daio.core.platform.MutableConnectivityMonitor
 import com.beckarby.daio.core.platform.NotificationPermissionStatus
 import com.beckarby.daio.core.platform.ReminderScheduler
 import com.beckarby.daio.core.platform.createPersistentSecureStorage
+import com.beckarby.daio.core.platform.createPlatformConnectivityMonitor
 import com.beckarby.daio.core.platform.createPlatformNotifier
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import com.beckarby.daio.core.sync.HttpRemoteSyncGateway
 import com.beckarby.daio.core.sync.InMemoryAcademicSyncGateway
@@ -54,6 +55,7 @@ import com.beckarby.daio.core.sync.InMemoryEventSyncGateway
 import com.beckarby.daio.core.sync.InMemoryPlanningSyncGateway
 import com.beckarby.daio.core.sync.InMemoryTeacherSyncGateway
 import com.beckarby.daio.core.sync.SyncEngine
+import com.beckarby.daio.core.sync.SyncStatus
 import com.beckarby.daio.feature.academic.data.SqlAcademicRepository
 import com.beckarby.daio.feature.academic.data.SqlAcademicSummaryRepository
 import com.beckarby.daio.feature.academic.data.SqlDocumentRepository
@@ -100,7 +102,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
     val sessionExpiryBus = remember { SessionExpiryBus() }
     val apiClient = remember { createDaioApiClient(secureStorage, sessionExpiryBus) }
     val authRepository = remember { RemoteAuthRepository(apiClient, secureStorage) }
-    val connectivityMonitor = remember { MutableConnectivityMonitor(initialOnline = true) }
+    val connectivityMonitor = remember { createPlatformConnectivityMonitor() }
     val notifier = remember { createPlatformNotifier() }
     val clock = remember { SystemDaioClock() }
     val idGenerator = remember { UuidIdGenerator() }
@@ -205,6 +207,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var periodLoaded by remember { mutableStateOf(false) }
+    var authInitialDestination by remember { mutableStateOf(AuthDestination.Welcome) }
 
     LaunchedEffect(Unit) {
         val initialToken = secureStorage.getToken()
@@ -237,6 +240,38 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
             periodLoaded = true
         } else {
             periodLoaded = false
+        }
+    }
+
+    // Automatic cloud sync only for authenticated remote accounts when internet is available
+    LaunchedEffect(isAuthenticated, activeUserId) {
+        if (!isAuthenticated || activeUserId == "local-user") return@LaunchedEffect
+        connectivityMonitor.isOnline.collect { online ->
+            if (online) {
+                syncEngine.syncNow(activeUserId)
+            } else {
+                syncEngine.refreshPendingStatus(activeUserId)
+            }
+        }
+    }
+
+    LaunchedEffect(isAuthenticated, activeUserId, syncStatus) {
+        if (!isAuthenticated || activeUserId == "local-user") return@LaunchedEffect
+        if (syncStatus is SyncStatus.Pending && connectivityMonitor.isOnline.value) {
+            delay(1500L)
+            if (connectivityMonitor.isOnline.value) {
+                syncEngine.syncNow(activeUserId)
+            }
+        }
+    }
+
+    LaunchedEffect(isAuthenticated, activeUserId, activePeriod?.id) {
+        if (!isAuthenticated || activeUserId == "local-user" || activePeriod == null) return@LaunchedEffect
+        while (true) {
+            delay(60_000L)
+            if (connectivityMonitor.isOnline.value) {
+                syncEngine.syncNow(activeUserId)
+            }
         }
     }
 
@@ -327,6 +362,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                     RootScreenState.Auth -> AuthFlow(
                         repository = authRepository,
                         onAuthenticated = { session ->
+                            authInitialDestination = AuthDestination.Welcome
                             val resolvedUserId = session.userId.ifBlank { "local-user" }
                             activeUserId = resolvedUserId
                             scope.launch {
@@ -340,7 +376,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                                 )
                             }
                         },
-                        initialDestination = AuthDestination.Welcome,
+                        initialDestination = authInitialDestination,
                     )
 
                     RootScreenState.LoadingPeriod -> Box(
@@ -396,7 +432,14 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         notifier = notifier,
                         clock = clock,
                         syncStatus = syncStatus,
-                        onSyncNowClick = { scope.launch { syncEngine.syncNow(activeUserId) } },
+                        isRemoteAccount = isRemoteAccount,
+                        onCreateAccountClick = {
+                            scope.launch {
+                                authInitialDestination = AuthDestination.Register
+                                authRepository.logout()
+                                activeUserId = "local-user"
+                            }
+                        },
                         onExportSubjectPdf = if (isRemoteAccount) {
                             { subjectId, subjectName ->
                                 exportPdfHelper(
@@ -550,12 +593,14 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         },
                         onLogoutClick = {
                             scope.launch {
+                                authInitialDestination = AuthDestination.Welcome
                                 authRepository.logout()
                                 activeUserId = "local-user"
                             }
                         },
                         onAccountDeleted = {
                             scope.launch {
+                                authInitialDestination = AuthDestination.Welcome
                                 activePeriodStore.set(null)
                                 authRepository.logout()
                                 activeUserId = "local-user"

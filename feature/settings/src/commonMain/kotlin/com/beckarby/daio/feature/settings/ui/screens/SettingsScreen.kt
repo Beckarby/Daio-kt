@@ -68,11 +68,12 @@ import com.beckarby.daio.feature.settings.presentation.summaryLabel
 internal fun SettingsScreen(
     state: SettingsUiState,
     syncStatus: SyncStatus,
+    isRemoteAccount: Boolean,
     googleConnected: Boolean,
     backupDialog: BackupDialogState?,
     onOpenProfileClick: () -> Unit,
     onOpenThemesClick: () -> Unit,
-    onSyncNowClick: () -> Unit,
+    onCreateAccountClick: () -> Unit,
     onToggleGoogleCalendar: (Boolean) -> Unit,
     onLanguageSelected: (AppLanguage) -> Unit,
     onTogglePushNotifications: (Boolean) -> Unit,
@@ -175,39 +176,63 @@ internal fun SettingsScreen(
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = syncStatus.summaryLabel(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(DaioSpacing.sm))
-                    val syncProgress = when (syncStatus) {
-                        SyncStatus.Synced -> 1f
-                        SyncStatus.Syncing -> 0.7f
-                        is SyncStatus.Pending -> 0.5f
-                        else -> 0.25f
-                    }
-                    DaioProgressBar(
-                        progress = syncProgress,
-                        label = strings.moduleStatusLabel,
-                        valueText = if (syncStatus == SyncStatus.Synced) strings.upToDateLabel else strings.pendingLabel,
-                    )
-                    Spacer(Modifier.height(DaioSpacing.sm))
-                    DaioButton(
-                        text = strings.syncNowButton,
-                        onClick = onSyncNowClick,
-                        variant = DaioButtonVariant.Primary,
-                    )
-                    Spacer(Modifier.height(DaioSpacing.sm))
-                    DaioSwitch(
-                        checked = googleConnected,
-                        onCheckedChange = onToggleGoogleCalendar,
-                        label = if (googleConnected) {
-                            strings.googleCalendarConnected
+                    if (isRemoteAccount) {
+                        Text(
+                            text = syncStatus.summaryLabel(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = strings.autoSyncHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(DaioSpacing.sm))
+                        val syncProgress = when (syncStatus) {
+                            SyncStatus.Synced -> 1f
+                            SyncStatus.Syncing -> 0.7f
+                            is SyncStatus.Pending -> 0.5f
+                            else -> 0.25f
+                        }
+                        DaioProgressBar(
+                            progress = syncProgress,
+                            label = strings.moduleStatusLabel,
+                            valueText = if (syncStatus == SyncStatus.Synced) strings.upToDateLabel else strings.pendingLabel,
+                        )
+                        Spacer(Modifier.height(DaioSpacing.md))
+                        if (googleConnected) {
+                            Text(
+                                text = strings.googleCalendarConnected,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.height(DaioSpacing.xs))
+                            DaioButton(
+                                text = strings.disconnectGoogleCalendar,
+                                onClick = { onToggleGoogleCalendar(false) },
+                                variant = DaioButtonVariant.Secondary,
+                            )
                         } else {
-                            strings.connectGoogleCalendar
-                        },
-                    )
+                            DaioButton(
+                                text = strings.connectGoogleCalendar,
+                                onClick = { onToggleGoogleCalendar(true) },
+                                variant = DaioButtonVariant.Primary,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = strings.offlineSyncPromoDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(DaioSpacing.sm))
+                        DaioButton(
+                            text = strings.createAccountButton,
+                            onClick = onCreateAccountClick,
+                            variant = DaioButtonVariant.Primary,
+                        )
+                    }
                 }
             }
 

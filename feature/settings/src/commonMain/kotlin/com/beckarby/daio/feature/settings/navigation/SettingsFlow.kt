@@ -32,9 +32,10 @@ fun SettingsFlow(
     repository: SettingsRepository,
     activePeriodStore: ActivePeriodStore,
     syncStatus: SyncStatus,
+    isRemoteAccount: Boolean,
     googleConnected: Boolean,
     onToggleGoogleCalendar: (Boolean) -> Unit,
-    onSyncNowClick: () -> Unit,
+    onCreateAccountClick: () -> Unit,
     onLogoutClick: () -> Unit,
     onAccountDeleted: () -> Unit,
     initialDestination: SettingsDestination = SettingsDestination.Home,
@@ -64,6 +65,7 @@ fun SettingsFlow(
         SettingsDestination.Home -> SettingsScreen(
             state = state,
             syncStatus = syncStatus,
+            isRemoteAccount = isRemoteAccount,
             googleConnected = googleConnected,
             backupDialog = backupDialog,
             onOpenProfileClick = {
@@ -71,7 +73,7 @@ fun SettingsFlow(
                 destination = SettingsDestination.Profile
             },
             onOpenThemesClick = { destination = SettingsDestination.Themes },
-            onSyncNowClick = onSyncNowClick,
+            onCreateAccountClick = onCreateAccountClick,
             onToggleGoogleCalendar = onToggleGoogleCalendar,
             onLanguageSelected = viewModel::setLanguage,
             onTogglePushNotifications = viewModel::togglePushNotifications,
@@ -91,7 +93,8 @@ fun SettingsFlow(
         SettingsDestination.Profile -> ProfileScreen(
             draft = profileDraft ?: state.profile,
             syncStatus = syncStatus,
-            onSyncNowClick = onSyncNowClick,
+            isRemoteAccount = isRemoteAccount,
+            onCreateAccountClick = onCreateAccountClick,
             onBackClick = { destination = SettingsDestination.Home },
             onUpdateDraft = viewModel::updateProfileDraft,
             onUploadPhoto = viewModel::uploadProfilePhoto,

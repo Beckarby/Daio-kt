@@ -51,7 +51,6 @@ import com.beckarby.daio.core.designsystem.theme.daioOverlayTransitionSpec
 import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
-import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
@@ -115,7 +114,8 @@ internal fun MainShell(
     notifier: Notifier,
     clock: DaioClock,
     syncStatus: SyncStatus,
-    onSyncNowClick: () -> Unit,
+    isRemoteAccount: Boolean,
+    onCreateAccountClick: () -> Unit,
     onExportSubjectPdf: (suspend (subjectId: String, subjectName: String) -> String?)? = null,
     onExportProgramPdf: (suspend (curriculumId: String, programName: String) -> String?)? = null,
     onShareSubject: (suspend (subjectId: String, toUsername: String) -> String?)? = null,
@@ -164,7 +164,6 @@ internal fun MainShell(
             }
     }
     var showGoogleConnectDialog by remember { mutableStateOf(false) }
-    var googleAuthInput by remember { mutableStateOf("") }
     var googleConnectError by remember { mutableStateOf<String?>(null) }
     var googleConnecting by remember { mutableStateOf(false) }
     val externalBrowser = remember { createPlatformExternalBrowser() }
@@ -421,7 +420,6 @@ internal fun MainShell(
                             clock = clock,
                             googleConnected = googleState.connected,
                             initialWeekView = initialCalendarWeekView,
-                            onSyncGoogleClick = onSyncNowClick,
                             onOpenTaskDetail = { taskId ->
                                 overlay = MainOverlay.TaskDetail(taskId)
                             },
@@ -436,10 +434,10 @@ internal fun MainShell(
                             repository = settingsRepository,
                             activePeriodStore = activePeriodStore,
                             syncStatus = syncStatus,
+                            isRemoteAccount = isRemoteAccount,
                             googleConnected = googleState.connected,
                             onToggleGoogleCalendar = { connect ->
                                 if (connect) {
-                                    googleAuthInput = ""
                                     googleConnectError = null
                                     showGoogleConnectDialog = true
                                 } else {
@@ -448,7 +446,7 @@ internal fun MainShell(
                                     }
                                 }
                             },
-                            onSyncNowClick = onSyncNowClick,
+                            onCreateAccountClick = onCreateAccountClick,
                             onLogoutClick = onLogoutClick,
                             onAccountDeleted = onAccountDeleted,
                             initialDestination = settingsStartDestination,
@@ -469,7 +467,6 @@ internal fun MainShell(
         GoogleOAuthDeepLinkBus.consume()
         val code = event.code
         if (!code.isNullOrBlank()) {
-            googleAuthInput = code
             googleConnectError = null
             googleConnecting = true
             val result = integrationsRepository.connectGoogleCalendar(
@@ -502,28 +499,20 @@ internal fun MainShell(
                 Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
                     Text(
                         text = if (isEnglish) {
-                            "1. Tap Authorize with Google — after approving you will return to DAIO automatically.\n2. If your browser does not redirect back, paste the redirect URL or code below."
+                            "Authorize access in Google to sync your events automatically. After approving, you will return to DAIO automatically."
                         } else {
-                            "1. Toca Autorizar con Google: al aprobar volverás automáticamente a DAIO.\n2. Si tu navegador no redirige, pega la URL o código abajo."
+                            "Autoriza el acceso en Google para sincronizar tus eventos automáticamente. Al aprobar, volverás a DAIO de forma automática."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    DaioButton(
-                        text = if (isEnglish) "Authorize with Google" else "Autorizar con Google",
-                        onClick = { externalBrowser.openUrl(GoogleOAuthConfig.buildAuthorizationUrl()) },
-                        variant = DaioButtonVariant.Secondary,
-                    )
-                    DaioTextField(
-                        value = googleAuthInput,
-                        onValueChange = {
-                            googleAuthInput = it
-                            googleConnectError = null
-                        },
-                        label = if (isEnglish) "Redirect URL or code" else "URL de redirección o código",
-                        placeholder = "daio://oauth/google?code=...",
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (googleConnecting) {
+                        Text(
+                            text = if (isEnglish) "Linking your Google account..." else "Vinculando tu cuenta de Google...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     if (googleConnectError != null) {
                         Text(
                             text = googleConnectError.orEmpty(),
@@ -531,56 +520,17 @@ internal fun MainShell(
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
-                    TextButton(
-                        onClick = {
-                            scope.launch {
-                                googleConnecting = true
-                                integrationsRepository.connectGoogleCalendar(userId, "oauth-local-demo")
-                                googleConnecting = false
-                                showGoogleConnectDialog = false
-                            }
-                        },
-                        enabled = !googleConnecting,
-                    ) {
-                        Text(if (isEnglish) "Use local offline mode" else "Usar modo local sin servidor")
-                    }
                 }
             },
             confirmButton = {
                 TextButton(
                     enabled = !googleConnecting,
                     onClick = {
-                        val code = GoogleOAuthConfig.extractAuthCode(googleAuthInput)
-                        if (code == null) {
-                            googleConnectError = if (isEnglish) {
-                                "Paste a valid Google authorization code or redirect URL."
-                            } else {
-                                "Pega un código de autorización o URL de redirección válida."
-                            }
-                            return@TextButton
-                        }
-                        scope.launch {
-                            googleConnecting = true
-                            val result = integrationsRepository.connectGoogleCalendar(
-                                userId = userId,
-                                authCode = code,
-                                redirectUri = GoogleOAuthConfig.REDIRECT_URI,
-                            )
-                            googleConnecting = false
-                            when (result) {
-                                is AppResult.Success -> showGoogleConnectDialog = false
-                                is AppResult.Failure -> {
-                                    googleConnectError = if (isEnglish) {
-                                        "Could not link with backend. Check server connection and try again."
-                                    } else {
-                                        "No se pudo vincular con el backend. Verifica que el servidor esté activo."
-                                    }
-                                }
-                            }
-                        }
+                        googleConnectError = null
+                        externalBrowser.openUrl(GoogleOAuthConfig.buildAuthorizationUrl())
                     },
                 ) {
-                    Text(if (isEnglish) "Connect" else "Vincular")
+                    Text(if (isEnglish) "Authorize with Google" else "Autorizar con Google")
                 }
             },
             dismissButton = {
