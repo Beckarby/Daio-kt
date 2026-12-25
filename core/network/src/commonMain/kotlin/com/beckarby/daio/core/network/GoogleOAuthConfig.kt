@@ -1,12 +1,44 @@
 package com.beckarby.daio.core.network
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+data class GoogleOAuthCallbackEvent(
+    val code: String? = null,
+    val error: String? = null,
+)
+
+object GoogleOAuthDeepLinkBus {
+    private val _pending = MutableStateFlow<GoogleOAuthCallbackEvent?>(null)
+    val pending: StateFlow<GoogleOAuthCallbackEvent?> = _pending.asStateFlow()
+
+    fun deliverUri(uri: String): Boolean {
+        val trimmed = uri.trim()
+        if (!trimmed.startsWith("daio://oauth/google", ignoreCase = true)) return false
+        val code = GoogleOAuthConfig.extractAuthCode(trimmed)
+        val error = if (code == null) {
+            GoogleOAuthConfig.extractQueryParam(trimmed, "error") ?: "missing_code"
+        } else {
+            null
+        }
+        _pending.value = GoogleOAuthCallbackEvent(code = code, error = error)
+        return true
+    }
+
+    fun consume() {
+        _pending.value = null
+    }
+}
+
 /**
  * OAuth 2.0 configuration for connecting Google Calendar through `daio-back`.
  */
 object GoogleOAuthConfig {
     const val CLIENT_ID: String =
         "1078256736772-g9p5frhf1dsbc67epthbhann4su8ubt6.apps.googleusercontent.com"
-    const val REDIRECT_URI: String = "https://arisness.cuttlefish-anoles.ts.net"
+    const val REDIRECT_URI: String =
+        "https://arisness.cuttlefish-anoles.ts.net/api/v1/auth/integrations/google/callback"
     const val CALENDAR_SCOPE: String = "https://www.googleapis.com/auth/calendar.events"
 
     fun buildAuthorizationUrl(
@@ -27,32 +59,37 @@ object GoogleOAuthConfig {
 
     /**
      * Extracts the OAuth authorization code from either a full redirect URL
-     * (e.g. `https://arisness.cuttlefish-anoles.ts.net/?code=4/0A...&scope=...`) or a raw code string.
+     * (e.g. `https://arisness.cuttlefish-anoles.ts.net/api/v1/auth/integrations/google/callback?code=4/0A...`
+     * or `daio://oauth/google?code=4/0A...`) or a raw code string.
      */
     fun extractAuthCode(rawInput: String): String? {
         val trimmed = rawInput.trim()
         if (trimmed.isBlank()) return null
 
-        val queryPart = trimmed.substringAfter('?', missingDelimiterValue = "")
-        if (queryPart.isNotBlank()) {
-            val codeParam = queryPart
-                .split('&')
-                .mapNotNull { pair ->
-                    val idx = pair.indexOf('=')
-                    if (idx <= 0) null else pair.substring(0, idx) to pair.substring(idx + 1)
-                }
-                .firstOrNull { (key, _) -> key == "code" }
-                ?.second
-                ?.substringBefore('#')
-                ?.let(::percentDecode)
-                ?.trim()
-            if (!codeParam.isNullOrBlank()) return codeParam
-        }
+        val codeParam = extractQueryParam(trimmed, "code")
+        if (!codeParam.isNullOrBlank()) return codeParam
 
-        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+        if (trimmed.contains("://") || trimmed.contains("?")) {
             return null
         }
         return percentDecode(trimmed).ifBlank { null }
+    }
+
+    fun extractQueryParam(rawUrl: String, key: String): String? {
+        val queryPart = rawUrl.substringAfter('?', missingDelimiterValue = "")
+        if (queryPart.isBlank()) return null
+        return queryPart
+            .split('&')
+            .mapNotNull { pair ->
+                val idx = pair.indexOf('=')
+                if (idx <= 0) null else pair.substring(0, idx) to pair.substring(idx + 1)
+            }
+            .firstOrNull { (k, _) -> k == key }
+            ?.second
+            ?.substringBefore('#')
+            ?.let(::percentDecode)
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
     }
 
     private fun percentEncode(value: String): String = buildString(value.length) {

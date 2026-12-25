@@ -206,15 +206,29 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private fun handleDeepLinkIntent(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme.equals("daio", ignoreCase = true)) {
+            handleIncomingDeepLink(data.toString())
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         PlatformContextHolder.init(applicationContext)
         registerBridge()
+        handleDeepLinkIntent(intent)
 
         setContent {
             App()
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDeepLinkIntent(intent)
     }
 
     override fun onResume() {

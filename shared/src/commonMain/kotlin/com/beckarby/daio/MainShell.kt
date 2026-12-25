@@ -56,6 +56,7 @@ import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.core.network.GoogleOAuthConfig
+import com.beckarby.daio.core.network.GoogleOAuthDeepLinkBus
 import com.beckarby.daio.core.platform.ConnectivityMonitor
 import com.beckarby.daio.core.platform.createPlatformExternalBrowser
 import com.beckarby.daio.core.sync.SyncStatus
@@ -462,6 +463,34 @@ internal fun MainShell(
         }
     }
 
+    val pendingOAuthCallback by GoogleOAuthDeepLinkBus.pending.collectAsState()
+    LaunchedEffect(pendingOAuthCallback, userId) {
+        val event = pendingOAuthCallback ?: return@LaunchedEffect
+        GoogleOAuthDeepLinkBus.consume()
+        val code = event.code
+        if (!code.isNullOrBlank()) {
+            googleAuthInput = code
+            googleConnectError = null
+            googleConnecting = true
+            val result = integrationsRepository.connectGoogleCalendar(
+                userId = userId,
+                authCode = code,
+                redirectUri = GoogleOAuthConfig.REDIRECT_URI,
+            )
+            googleConnecting = false
+            when (result) {
+                is AppResult.Success -> showGoogleConnectDialog = false
+                is AppResult.Failure -> {
+                    showGoogleConnectDialog = true
+                    googleConnectError = "No se pudo vincular automáticamente con el servidor."
+                }
+            }
+        } else if (!event.error.isNullOrBlank()) {
+            showGoogleConnectDialog = true
+            googleConnectError = "Autorización cancelada o rechazada (${event.error})."
+        }
+    }
+
     if (showGoogleConnectDialog) {
         val isEnglish = DaioTheme.strings.tabSettings == "Settings"
         AlertDialog(
@@ -473,9 +502,9 @@ internal fun MainShell(
                 Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
                     Text(
                         text = if (isEnglish) {
-                            "1. Authorize DAIO in your browser.\n2. Copy the redirect URL (https://arisness.cuttlefish-anoles.ts.net/?code=...) or code and paste it below."
+                            "1. Tap Authorize with Google — after approving you will return to DAIO automatically.\n2. If your browser does not redirect back, paste the redirect URL or code below."
                         } else {
-                            "1. Autoriza DAIO en tu navegador.\n2. Copia la URL de redirección (https://arisness.cuttlefish-anoles.ts.net/?code=...) o el código y pégalo aquí."
+                            "1. Toca Autorizar con Google: al aprobar volverás automáticamente a DAIO.\n2. Si tu navegador no redirige, pega la URL o código abajo."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -492,7 +521,7 @@ internal fun MainShell(
                             googleConnectError = null
                         },
                         label = if (isEnglish) "Redirect URL or code" else "URL de redirección o código",
-                        placeholder = "https://arisness.cuttlefish-anoles.ts.net/?code=...",
+                        placeholder = "daio://oauth/google?code=...",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (googleConnectError != null) {
