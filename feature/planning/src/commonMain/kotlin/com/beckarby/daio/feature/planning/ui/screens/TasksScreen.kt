@@ -1,6 +1,7 @@
 package com.beckarby.daio.feature.planning.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.beckarby.daio.core.designsystem.components.DaioButton
 import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.components.DaioCard
@@ -58,8 +60,10 @@ internal fun TasksScreen(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val useTwoColumns = maxWidth >= 700.dp
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = DaioSpacing.lg,
                 end = DaioSpacing.lg,
@@ -107,9 +111,17 @@ internal fun TasksScreen(
             }
 
             item {
+                val strings = DaioTheme.strings
                 val filters = TaskFilter.entries
+                val filterLabels = filters.map { filter ->
+                    when (filter) {
+                        TaskFilter.All -> strings.filterAllLabel
+                        TaskFilter.Pending -> strings.filterPendingLabel
+                        TaskFilter.Completed -> strings.filterCompletedLabel
+                    }
+                }
                 DaioSegmentedControl(
-                    options = filters.map { it.label },
+                    options = filterLabels,
                     selectedIndex = filters.indexOf(state.filter).coerceAtLeast(0),
                     onOptionSelected = { idx -> onFilterSelected(filters[idx]) },
                     modifier = Modifier.fillMaxWidth(),
@@ -123,6 +135,29 @@ internal fun TasksScreen(
                         description = DaioTheme.strings.noTasksDesc,
                         icon = { Icon(DaioIcons.TaskCheck, contentDescription = null) },
                     )
+                }
+            } else if (useTwoColumns) {
+                items(state.tasks.chunked(2), key = { row -> row.joinToString("-") { it.id } }) { pair ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem(),
+                        horizontalArrangement = Arrangement.spacedBy(DaioSpacing.md),
+                    ) {
+                        pair.forEach { task ->
+                            TaskCard(
+                                item = task,
+                                onClick = { onTaskClick(task.id) },
+                                onToggleDone = { onToggleTaskDone(task.id, task.status) },
+                                onEditClick = { onEditTaskClick(task.id) },
+                                onDeleteClick = { pendingDelete = task },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (pair.size == 1) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
                 }
             } else {
                 items(state.tasks, key = { it.id }) { task ->
@@ -145,6 +180,7 @@ internal fun TasksScreen(
                     variant = DaioButtonVariant.Primary,
                 )
             }
+        }
         }
     }
 

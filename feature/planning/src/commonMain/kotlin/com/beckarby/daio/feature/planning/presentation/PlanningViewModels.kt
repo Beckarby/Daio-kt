@@ -38,6 +38,7 @@ class TasksViewModel(
     private val userId: String,
     private val repository: PlanningRepository,
     private val activePeriodStore: ActivePeriodStore,
+    private val clock: DaioClock = SystemDaioClock(),
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(TaskFilter.All)
@@ -62,11 +63,12 @@ class TasksViewModel(
             TaskFilter.Completed -> tasks.filter { it.status.isCompleted }
         }
 
+        val todayEpochDays = clock.nowMillis().floorDiv(86_400_000L)
         TasksUiState(
             filter = currentFilter,
             pendingCount = pendingCount,
             completionPercent = percent,
-            tasks = filtered.map { it.toItemUi() },
+            tasks = filtered.map { it.toItemUi(todayEpochDays) },
         )
     }.stateIn(
         scope = viewModelScope,

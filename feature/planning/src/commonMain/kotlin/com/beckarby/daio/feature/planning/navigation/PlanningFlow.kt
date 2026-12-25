@@ -87,7 +87,7 @@ fun PlanningFlow(
     when (dest) {
         PlanningDestination.List -> {
             val viewModel: TasksViewModel = viewModel(key = "tasks-$userId") {
-                TasksViewModel(userId, repository, activePeriodStore)
+                TasksViewModel(userId, repository, activePeriodStore, clock)
             }
             val state by viewModel.uiState.collectAsState()
             TasksScreen(

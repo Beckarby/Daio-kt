@@ -1,5 +1,14 @@
 package com.beckarby.daio.feature.academic.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,12 +31,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +47,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.beckarby.daio.core.designsystem.components.DaioButton
@@ -47,6 +64,7 @@ import com.beckarby.daio.core.designsystem.components.DaioSelect
 import com.beckarby.daio.core.designsystem.components.DaioStatCard
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
+import com.beckarby.daio.core.designsystem.components.DaioSubSectionLabel
 import com.beckarby.daio.core.designsystem.components.DaioSwitch
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
@@ -68,6 +86,7 @@ data class RemoteCatalogItemUi(
 /**
  * 11_Pensum_academico
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PensumScreen(
     state: PensumUiState,
@@ -96,6 +115,7 @@ internal fun PensumScreen(
 ) {
     val overview = state.overview
     val strings = DaioTheme.strings
+    val haptic = LocalHapticFeedback.current
     var showNewPensumDialog by remember { mutableStateOf(false) }
     var showCatalogDialog by remember { mutableStateOf(false) }
     var newProgramName by remember { mutableStateOf("") }
@@ -133,14 +153,14 @@ internal fun PensumScreen(
                                 onLoadRemoteCatalog()
                             },
                         ) {
-                            Text("Catálogo")
+                            Text(strings.remoteCatalogLabel)
                         }
                     }
                     TextButton(onClick = { showNewPensumDialog = true }) {
                         Text(strings.newShortButton)
                     }
                     IconButton(onClick = onShareClick) {
-                        Icon(DaioIcons.Share, contentDescription = "Compartir pensum")
+                        Icon(DaioIcons.Share, contentDescription = strings.sharePensumTitle)
                     }
                 }
             }
@@ -160,10 +180,8 @@ internal fun PensumScreen(
         if (overview != null) {
             item {
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text(
-                        text = "PLAN DE ESTUDIOS · ${overview.semesters.size} SEMESTRES",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                    DaioSubSectionLabel(
+                        text = "${strings.activePensumLabel} · ${overview.semesters.size} semestres",
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -224,8 +242,16 @@ internal fun PensumScreen(
 
         item {
             val filters = PensumFilter.entries
+            val filterLabels = filters.map { filter ->
+                when (filter) {
+                    PensumFilter.All -> strings.filterAllLabel
+                    PensumFilter.Approved -> strings.filterApprovedLabel
+                    PensumFilter.InProgress -> strings.filterInProgressLabel
+                    PensumFilter.Pending -> strings.filterPendingLabel
+                }
+            }
             DaioSegmentedControl(
-                options = filters.map { it.label },
+                options = filterLabels,
                 selectedIndex = filters.indexOf(state.filter).coerceAtLeast(0),
                 onOptionSelected = { idx -> onFilterSelected(filters[idx]) },
                 modifier = Modifier.fillMaxWidth(),
@@ -244,12 +270,33 @@ internal fun PensumScreen(
             items(state.filteredSemesters, key = { it.id }) { semester ->
                 val isCollapsed = semester.id in state.collapsedSemesterIds
                 val semCredits = semester.courses.sumOf { it.credits }
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (isCollapsed) -90f else 0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                    label = "semesterChevron",
+                )
 
-                DaioCard(variant = DaioCardVariant.Filled) {
+                DaioCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        ),
+                    variant = DaioCardVariant.Filled,
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onToggleSemesterCollapsed(semester.id) },
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onToggleSemesterCollapsed(semester.id)
+                            },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -270,13 +317,22 @@ internal fun PensumScreen(
                                 label = "$semCredits HC",
                             )
                             Spacer(Modifier.width(DaioSpacing.xs))
-                            Text(if (isCollapsed) "▸" else "▾")
+                            Text(
+                                text = "▾",
+                                modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
+                            )
                         }
                     }
 
-                    if (!isCollapsed && semester.courses.isNotEmpty()) {
-                        Spacer(Modifier.height(DaioSpacing.md))
-                        Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
+                    AnimatedVisibility(
+                        visible = !isCollapsed && semester.courses.isNotEmpty(),
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(top = DaioSpacing.md),
+                            verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
+                        ) {
                             semester.courses.forEach { course ->
                                 Surface(
                                     modifier = Modifier
@@ -358,99 +414,130 @@ internal fun PensumScreen(
     }
 
     if (shareDialog != null) {
-        AlertDialog(
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = onDismissShare,
-            title = { Text("Compartir Pensum") },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
-                ) {
-                    Text(
-                        text = "Código para compartir: ${shareDialog.shareCode}",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = DaioSpacing.lg)
+                    .padding(bottom = DaioSpacing.lg)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
+            ) {
+                Text(
+                    text = strings.sharePensumTitle,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                )
+                Text(
+                    text = "Código para compartir: ${shareDialog.shareCode}",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                )
+                Text(
+                    text = "No incluye tus notas, estados privados, tareas ni eventos.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                DaioSwitch(
+                    checked = shareDialog.includeTeacherEmails,
+                    onCheckedChange = onToggleShareEmails,
+                    label = "Incluir correos de docentes",
+                )
+                DaioTextField(
+                    value = shareDialog.encodedJson,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = "JSON para compartir (cópialo y envíalo)",
+                    singleLine = false,
+                )
+                if (onExportPdfClick != null) {
+                    DaioButton(
+                        text = if (isExportingPdf) "Generando PDF..." else "Exportar pensum PDF",
+                        onClick = onExportPdfClick,
+                        variant = DaioButtonVariant.Secondary,
+                        enabled = !isExportingPdf,
                     )
-                    Text(
-                        text = "No incluye tus notas, estados privados, tareas ni eventos.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    DaioSwitch(
-                        checked = shareDialog.includeTeacherEmails,
-                        onCheckedChange = onToggleShareEmails,
-                        label = "Incluir correos de docentes",
-                    )
-                    DaioTextField(
-                        value = shareDialog.encodedJson,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = "JSON para compartir (cópialo y envíalo)",
-                        singleLine = false,
-                    )
-                    if (onExportPdfClick != null) {
-                        DaioButton(
-                            text = if (isExportingPdf) "Generando PDF..." else "Exportar pensum PDF",
-                            onClick = onExportPdfClick,
-                            variant = DaioButtonVariant.Secondary,
-                            enabled = !isExportingPdf,
-                        )
-                    }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = onDismissShare) { Text("Cerrar") }
-            },
-        )
+                DaioButton(
+                    text = strings.closeLabel,
+                    onClick = onDismissShare,
+                    variant = DaioButtonVariant.Primary,
+                )
+            }
+        }
     }
 
     if (importDialog != null) {
-        AlertDialog(
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = onDismissImport,
-            title = { Text("Importar Pensum") },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
-                ) {
-                    DaioTextField(
-                        value = importDialog.rawJson,
-                        onValueChange = onImportJsonChange,
-                        label = "Pega el JSON del pensum",
-                        placeholder = "{\"schemaVersion\":1,...}",
-                        errorText = importDialog.error,
-                        singleLine = false,
-                    )
-                    importDialog.previewSnapshot?.let { snap ->
-                        Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                        ) {
-                            Column(modifier = Modifier.padding(DaioSpacing.md)) {
-                                Text(
-                                    text = "Vista previa: ${snap.programName}",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                )
-                                Text(
-                                    text = "${snap.semesters.size} semestres · ${snap.semesters.sumOf { it.courses.size }} materias · ${snap.teachers.size} docentes",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = DaioSpacing.lg)
+                    .padding(bottom = DaioSpacing.lg)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
+            ) {
+                Text(
+                    text = strings.importPensumTitle,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                )
+                DaioTextField(
+                    value = importDialog.rawJson,
+                    onValueChange = onImportJsonChange,
+                    label = "Pega el JSON del pensum",
+                    placeholder = "{\"schemaVersion\":1,...}",
+                    errorText = importDialog.error,
+                    singleLine = false,
+                )
+                importDialog.previewSnapshot?.let { snap ->
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        Column(modifier = Modifier.padding(DaioSpacing.md)) {
+                            Text(
+                                text = "Vista previa: ${snap.programName}",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            )
+                            Text(
+                                text = "${snap.semesters.size} semestres · ${snap.semesters.sumOf { it.courses.size }} materias · ${snap.teachers.size} docentes",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = onConfirmImport,
-                    enabled = importDialog.previewSnapshot != null,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                 ) {
-                    Text("Importar copia")
+                    DaioButton(
+                        text = strings.cancelLabel,
+                        onClick = onDismissImport,
+                        variant = DaioButtonVariant.Secondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    DaioButton(
+                        text = strings.importPensumButton,
+                        onClick = onConfirmImport,
+                        enabled = importDialog.previewSnapshot != null,
+                        variant = DaioButtonVariant.Primary,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissImport) { Text("Cancelar") }
-            },
-        )
+            }
+        }
     }
 
     if (showNewPensumDialog) {
@@ -498,64 +585,77 @@ internal fun PensumScreen(
     }
 
     if (showCatalogDialog && onLoadRemoteCatalog != null) {
-        AlertDialog(
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = { showCatalogDialog = false },
-            title = { Text("Catálogo de Pensums") },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
-                ) {
-                    when {
-                        isLoadingCatalog -> Text(
-                            text = "Cargando pensums disponibles...",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        remoteCatalog.isEmpty() -> Text(
-                            text = "No hay pensums cargados en el servidor todavía.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        else -> remoteCatalog.forEach { item ->
-                            Surface(
-                                shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.surfaceContainer,
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = DaioSpacing.lg)
+                    .padding(bottom = DaioSpacing.lg)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
+            ) {
+                Text(
+                    text = strings.remoteCatalogLabel,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                )
+                when {
+                    isLoadingCatalog -> Text(
+                        text = "Cargando pensums disponibles...",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    remoteCatalog.isEmpty() -> Text(
+                        text = "No hay pensums cargados en el servidor todavía.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    else -> remoteCatalog.forEach { item ->
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(DaioSpacing.md),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(DaioSpacing.md),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.programName,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    )
+                                    Text(
+                                        text = item.institutionName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                TextButton(
+                                    onClick = {
+                                        showCatalogDialog = false
+                                        onImportRemoteCurriculum?.invoke(item)
+                                    },
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = item.programName,
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        )
-                                        Text(
-                                            text = item.institutionName,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    TextButton(
-                                        onClick = {
-                                            showCatalogDialog = false
-                                            onImportRemoteCurriculum?.invoke(item)
-                                        },
-                                    ) {
-                                        Text("Importar")
-                                    }
+                                    Text(strings.importPensumButton)
                                 }
                             }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showCatalogDialog = false }) { Text("Cerrar") }
-            },
-        )
+                Spacer(Modifier.height(DaioSpacing.xs))
+                DaioButton(
+                    text = strings.closeLabel,
+                    onClick = { showCatalogDialog = false },
+                    variant = DaioButtonVariant.Secondary,
+                )
+            }
+        }
     }
 }

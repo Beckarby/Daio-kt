@@ -9,6 +9,7 @@ import com.beckarby.daio.feature.planning.domain.model.TaskCriterion
 import com.beckarby.daio.feature.planning.domain.model.TaskModality
 import com.beckarby.daio.feature.planning.domain.model.TaskPriority
 import com.beckarby.daio.feature.planning.domain.model.TaskStatus
+import com.beckarby.daio.feature.planning.domain.usecase.CalendarEngine
 
 enum class TaskFilter(val label: String) {
     All("Todas"),
@@ -22,6 +23,7 @@ data class TaskItemUi(
     val title: String,
     val subjectUpperLabel: String,
     val dueLabel: String,
+    val daysUntilDue: Int? = null,
     val status: TaskStatus,
     val statusLabel: String,
     val priority: PriorityLevel,
@@ -107,10 +109,16 @@ internal fun TaskPriority.toDesignLevel(): PriorityLevel = when (this) {
     TaskPriority.Urgent -> PriorityLevel.Urgent
 }
 
-internal fun Task.toItemUi(): TaskItemUi {
+internal fun Task.toItemUi(todayEpochDays: Long? = null): TaskItemUi {
     val subjectName = subject?.name?.uppercase() ?: "GENERAL"
     val dueText = listOf(dueDate, dueTime).filter { it.isNotBlank() }.joinToString(" · ")
         .ifBlank { "Sin fecha límite" }
+    val dueEpoch = CalendarEngine.parseIsoToEpochDays(dueDate)
+    val daysUntilDue = if (dueEpoch != null && todayEpochDays != null) {
+        (dueEpoch - todayEpochDays).toInt()
+    } else {
+        null
+    }
     val statusText = when {
         status == TaskStatus.Graded && grade != null -> "Calificada: $grade"
         else -> status.label
@@ -120,6 +128,7 @@ internal fun Task.toItemUi(): TaskItemUi {
         title = title,
         subjectUpperLabel = subjectName,
         dueLabel = dueText,
+        daysUntilDue = daysUntilDue,
         status = status,
         statusLabel = statusText,
         priority = priority.toDesignLevel(),

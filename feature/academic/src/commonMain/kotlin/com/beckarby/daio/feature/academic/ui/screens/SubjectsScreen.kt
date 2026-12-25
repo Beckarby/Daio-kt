@@ -1,6 +1,7 @@
 package com.beckarby.daio.feature.academic.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.beckarby.daio.core.designsystem.components.DaioCard
 import com.beckarby.daio.core.designsystem.components.DaioCardVariant
 import com.beckarby.daio.core.designsystem.components.DaioDialog
@@ -148,18 +150,22 @@ internal fun SubjectsScreen(
                         onDismissImport = onDismissImport,
                         modifier = Modifier.weight(1f),
                     )
-                    else -> LazyColumn(
+                    else -> BoxWithConstraints(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
-                        contentPadding = PaddingValues(
-                            start = DaioSpacing.lg,
-                            end = DaioSpacing.lg,
-                            top = DaioSpacing.sm,
-                            bottom = DaioSpacing.xxl * 2,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
                     ) {
+                        val useTwoColumns = maxWidth >= 700.dp
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = DaioSpacing.lg,
+                                end = DaioSpacing.lg,
+                                top = DaioSpacing.sm,
+                                bottom = DaioSpacing.xxl * 2,
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
+                        ) {
                         item {
                             DaioCard(variant = DaioCardVariant.Filled) {
                                 Row(
@@ -251,21 +257,46 @@ internal fun SubjectsScreen(
                         } else {
                             item {
                                 Text(
-                                    text = "Tus materias activas (${state.subjects.size})",
+                                    text = "${strings.activeSubjectsLabel} (${state.subjects.size})",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onBackground,
                                 )
                             }
-                            items(state.subjects, key = { it.id }) { subject ->
-                                SubjectCard(
-                                    item = subject,
-                                    onClick = { onSubjectClick(subject.id) },
-                                    onEditClick = { onEditSubjectClick(subject.id) },
-                                    onDeleteClick = { pendingDelete = subject },
-                                    modifier = Modifier.animateItem(),
-                                )
+                            if (useTwoColumns) {
+                                items(state.subjects.chunked(2), key = { row -> row.joinToString("-") { it.id } }) { pair ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .animateItem(),
+                                        horizontalArrangement = Arrangement.spacedBy(DaioSpacing.md),
+                                    ) {
+                                        pair.forEach { subject ->
+                                            SubjectCard(
+                                                item = subject,
+                                                onClick = { onSubjectClick(subject.id) },
+                                                onEditClick = { onEditSubjectClick(subject.id) },
+                                                onDeleteClick = { pendingDelete = subject },
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                        if (pair.size == 1) {
+                                            Spacer(Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            } else {
+                                items(state.subjects, key = { it.id }) { subject ->
+                                    SubjectCard(
+                                        item = subject,
+                                        onClick = { onSubjectClick(subject.id) },
+                                        onEditClick = { onEditSubjectClick(subject.id) },
+                                        onDeleteClick = { pendingDelete = subject },
+                                        modifier = Modifier.animateItem(),
+                                    )
+                                }
                             }
                         }
+                    }
                     }
                 }
             }

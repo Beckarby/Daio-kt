@@ -99,14 +99,14 @@ fun NotificationsScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 if (onRefreshShares != null) {
                     val reminderLabel = if (state.unreadCount > 0) {
-                        "Recordatorios (${state.unreadCount})"
+                        "${strings.remindersTabLabel} (${state.unreadCount})"
                     } else {
-                        "Recordatorios"
+                        strings.remindersTabLabel
                     }
                     val invitesLabel = if (incomingShares.isNotEmpty()) {
-                        "Invitaciones (${incomingShares.size})"
+                        "${strings.invitationsTabLabel} (${incomingShares.size})"
                     } else {
-                        "Invitaciones"
+                        strings.invitationsTabLabel
                     }
                     DaioSegmentedControl(
                         options = listOf(reminderLabel, invitesLabel),

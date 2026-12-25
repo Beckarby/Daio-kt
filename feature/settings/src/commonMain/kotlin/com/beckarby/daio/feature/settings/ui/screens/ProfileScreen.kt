@@ -41,6 +41,7 @@ import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.components.DaioProgressBar
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
+import com.beckarby.daio.core.designsystem.components.DaioSubSectionLabel
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
@@ -166,57 +167,48 @@ internal fun ProfileScreen(
 
                 // Personal Data
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text(
-                        text = "DATOS PERSONALES",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    )
+                    DaioSubSectionLabel(text = strings.personalDataHeader)
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioTextField(
                         value = draft.fullName,
                         onValueChange = { v -> onUpdateDraft { it.copy(fullName = v) } },
-                        label = "Nombres y Apellidos",
+                        label = strings.fullNameLabel,
                     )
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioTextField(
                         value = draft.email,
                         onValueChange = { v -> onUpdateDraft { it.copy(email = v) } },
-                        label = "Correo Electrónico",
+                        label = strings.emailLabel,
                         placeholder = "correo@ejemplo.com",
                     )
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioTextField(
                         value = draft.phone,
                         onValueChange = { v -> onUpdateDraft { it.copy(phone = v) } },
-                        label = "Teléfono Móvil",
+                        label = strings.phoneLabel,
                     )
                 }
 
                 // Academic Info
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text(
-                        text = "INFORMACIÓN ACADÉMICA",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    )
+                    DaioSubSectionLabel(text = strings.academicInfoHeader)
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioTextField(
                         value = draft.programName,
                         onValueChange = { v -> onUpdateDraft { it.copy(programName = v) } },
-                        label = "Programa Académico",
+                        label = strings.programLabel,
                     )
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioTextField(
                         value = draft.currentSemesterLabel,
                         onValueChange = { v -> onUpdateDraft { it.copy(currentSemesterLabel = v) } },
-                        label = "Semestre Actual",
+                        label = strings.currentSemesterLabel,
                     )
                 }
 
                 // Credentials & Security (20_Perfil_de_usuario)
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text(
-                        text = "CREDENCIALES Y SEGURIDAD",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    )
+                    DaioSubSectionLabel(text = strings.securityHeader)
                     Spacer(Modifier.height(DaioSpacing.sm))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -241,10 +233,7 @@ internal fun ProfileScreen(
                 }
 
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text(
-                        text = strings.cloudSyncTitle.uppercase(),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    )
+                    DaioSubSectionLabel(text = strings.cloudSyncTitle)
                     Spacer(Modifier.height(4.dp))
                     if (isRemoteAccount) {
                         Text(

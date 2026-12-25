@@ -48,6 +48,8 @@ internal fun SubjectCard(
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = DaioTheme.strings
+
     DaioCard(
         modifier = modifier.fillMaxWidth(),
         variant = DaioCardVariant.Filled,
@@ -86,7 +88,7 @@ internal fun SubjectCard(
                 )
                 Spacer(Modifier.height(DaioSpacing.xs))
                 Text(
-                    text = "Docente: ${item.teacherLabel}",
+                    text = "${strings.teacherPrefixLabel}: ${item.teacherLabel}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -105,13 +107,6 @@ internal fun SubjectCard(
             MetaPill(label = item.scheduleLabel)
         }
 
-        Spacer(Modifier.height(DaioSpacing.sm))
-
-        DaioStatusBadge(
-            level = DaioStatusLevel.Success,
-            label = item.currentGradeLabel,
-        )
-
         Spacer(Modifier.height(DaioSpacing.md))
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(Modifier.height(DaioSpacing.xs))
@@ -121,27 +116,10 @@ internal fun SubjectCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(
-                modifier = Modifier
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .clickable(onClick = onClick)
-                    .padding(horizontal = DaioSpacing.md, vertical = DaioSpacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = DaioIcons.Folder,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.width(DaioSpacing.xs))
-                Text(
-                    text = DaioTheme.strings.viewDetailsButton,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            DaioStatusBadge(
+                level = DaioStatusLevel.Success,
+                label = item.currentGradeLabel,
+            )
 
             Row {
                 IconButton(
@@ -150,7 +128,7 @@ internal fun SubjectCard(
                 ) {
                     Icon(
                         imageVector = DaioIcons.Edit,
-                        contentDescription = "Editar materia",
+                        contentDescription = strings.editSubjectContentDesc,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
@@ -161,7 +139,7 @@ internal fun SubjectCard(
                 ) {
                     Icon(
                         imageVector = DaioIcons.Delete,
-                        contentDescription = "Eliminar materia",
+                        contentDescription = strings.deleteSubjectContentDesc,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )

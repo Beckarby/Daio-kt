@@ -1,5 +1,7 @@
 package com.beckarby.daio.feature.planning.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,8 +18,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,6 +34,7 @@ import com.beckarby.daio.core.designsystem.components.DaioPriorityIndicator
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.planning.domain.model.TaskStatus
 import com.beckarby.daio.feature.planning.presentation.TaskItemUi
 
@@ -46,8 +51,18 @@ internal fun TaskCard(
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = DaioTheme.strings
+    val isOverdue = !item.isDone && item.daysUntilDue != null && item.daysUntilDue < 0
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (item.isDone) 0.78f else 1f,
+        animationSpec = tween(200),
+        label = "taskDoneAlpha",
+    )
+
     DaioCard(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer { alpha = contentAlpha },
         variant = DaioCardVariant.Filled,
         onClick = onClick,
     ) {
@@ -103,7 +118,7 @@ internal fun TaskCard(
             ) {
                 Icon(
                     imageVector = DaioIcons.Edit,
-                    contentDescription = "Editar tarea",
+                    contentDescription = strings.editTaskContentDesc,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
@@ -114,7 +129,7 @@ internal fun TaskCard(
             ) {
                 Icon(
                     imageVector = DaioIcons.Delete,
-                    contentDescription = "Eliminar tarea",
+                    contentDescription = strings.deleteTaskContentDesc,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
@@ -130,25 +145,50 @@ internal fun TaskCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Icon(
                     imageVector = if (item.isDone) DaioIcons.Check else DaioIcons.Clock,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.width(DaioSpacing.xs))
                 Text(
                     text = item.dueLabel,
                     style = MaterialTheme.typography.bodySmall,
+                    color = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(DaioSpacing.sm))
+            val days = item.daysUntilDue
+            when {
+                !item.isDone && days != null && days < 0 -> DaioStatusBadge(
+                    level = DaioStatusLevel.Error,
+                    label = strings.overdueDaysFormat.replace("%d", "${-days}"),
+                )
+                !item.isDone && days == 0 -> DaioStatusBadge(
+                    level = DaioStatusLevel.Warning,
+                    label = strings.dueTodayLabel,
+                )
+                !item.isDone && days == 1 -> DaioStatusBadge(
+                    level = DaioStatusLevel.Warning,
+                    label = strings.dueTomorrowLabel,
+                )
+                !item.isDone && days != null && days in 2..7 -> DaioStatusBadge(
+                    level = DaioStatusLevel.Info,
+                    label = strings.dueInDaysFormat.replace("%d", "$days"),
+                )
+                else -> Text(
+                    text = if (item.status == TaskStatus.Draft) strings.draftLabel else item.statusLabel,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(
-                text = if (item.status == TaskStatus.Draft) "Borrador" else item.statusLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
