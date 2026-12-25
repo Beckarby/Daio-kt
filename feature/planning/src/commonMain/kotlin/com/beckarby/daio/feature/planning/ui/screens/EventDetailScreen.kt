@@ -40,7 +40,9 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioSwitch
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
+import com.beckarby.daio.core.designsystem.components.DaioSubSectionLabel
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.planning.presentation.EventDetailUi
 
 /**
@@ -57,15 +59,16 @@ internal fun EventDetailScreen(
     onDeleteConfirm: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val s = DaioTheme.strings
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = "Evento",
+                title = s.tr("Evento", "Event"),
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = s.backLabel,
                 centered = false,
             )
         },
@@ -78,7 +81,7 @@ internal fun EventDetailScreen(
         ) {
             if (detail == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Evento no encontrado", style = MaterialTheme.typography.bodyLarge)
+                    Text(s.tr("Evento no encontrado", "Event not found"), style = MaterialTheme.typography.bodyLarge)
                 }
             } else {
                 Column(
@@ -111,7 +114,7 @@ internal fun EventDetailScreen(
                         if (detail.evaluationLabel != null) {
                             Spacer(Modifier.height(DaioSpacing.xs))
                             Text(
-                                text = "Evaluación vinculada: ${detail.evaluationLabel}",
+                                text = "${s.tr("Evaluación vinculada", "Linked evaluation")}: ${detail.evaluationLabel}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -120,24 +123,24 @@ internal fun EventDetailScreen(
 
                     // Schedule & Location
                     DaioCard(variant = DaioCardVariant.Filled) {
-                        Text("PROGRAMACIÓN Y ESPACIO", style = MaterialTheme.typography.labelLarge)
+                        DaioSubSectionLabel(s.tr("Programación y espacio", "Schedule & location"))
                         Spacer(Modifier.height(DaioSpacing.md))
                         EventInfoRow(
                             icon = { Icon(DaioIcons.Calendar, null, Modifier.size(18.dp)) },
-                            label = "Fecha y Horario",
+                            label = s.tr("Fecha y Horario", "Date & Time"),
                             value = "${detail.dateLabel} · ${detail.timeRangeLabel}",
                         )
                         Spacer(Modifier.height(DaioSpacing.sm))
                         EventInfoRow(
                             icon = { Icon(DaioIcons.Clock, null, Modifier.size(18.dp)) },
-                            label = "Ubicación y Modalidad",
+                            label = s.tr("Ubicación y Modalidad", "Location & Modality"),
                             value = "${detail.locationLabel} (${detail.modalityLabel})",
                         )
                         if (!detail.teacherName.isNullOrBlank()) {
                             Spacer(Modifier.height(DaioSpacing.sm))
                             EventInfoRow(
                                 icon = { Icon(DaioIcons.Person, null, Modifier.size(18.dp)) },
-                                label = "Docente a Cargo",
+                                label = s.tr("Docente a Cargo", "Teacher"),
                                 value = detail.teacherName,
                             )
                         }
@@ -145,7 +148,7 @@ internal fun EventDetailScreen(
 
                     // Academic Detail & Topics
                     DaioCard(variant = DaioCardVariant.Filled) {
-                        Text("DETALLE ACADÉMICO", style = MaterialTheme.typography.labelLarge)
+                        DaioSubSectionLabel(s.tr("Detalle académico", "Academic details"))
                         Spacer(Modifier.height(DaioSpacing.sm))
                         Text(
                             text = detail.description,
@@ -162,11 +165,11 @@ internal fun EventDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "Unidades Temáticas a Evaluar",
+                                    text = s.tr("Unidades Temáticas a Evaluar", "Topics to Review"),
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 )
                                 Text(
-                                    text = "$reviewedCount de ${detail.topics.size} repasados",
+                                    text = s.tr("$reviewedCount de ${detail.topics.size} repasados", "$reviewedCount of ${detail.topics.size} reviewed"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
@@ -197,7 +200,7 @@ internal fun EventDetailScreen(
                     // Requirements
                     if (detail.requirements.isNotEmpty()) {
                         DaioCard(variant = DaioCardVariant.Filled) {
-                            Text("RECURSOS Y REQUISITOS", style = MaterialTheme.typography.labelLarge)
+                            DaioSubSectionLabel(s.tr("Recursos y requisitos", "Materials & requirements"))
                             Spacer(Modifier.height(DaioSpacing.sm))
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
@@ -215,31 +218,31 @@ internal fun EventDetailScreen(
 
                     // Reminders & Google Calendar
                     DaioCard(variant = DaioCardVariant.Filled) {
-                        Text("RECORDATORIOS Y SINCRONIZACIÓN", style = MaterialTheme.typography.labelLarge)
+                        DaioSubSectionLabel(s.tr("Recordatorios y sincronización", "Reminders & sync"))
                         Spacer(Modifier.height(DaioSpacing.sm))
                         DaioSwitch(
                             checked = detail.reminderEnabled,
                             onCheckedChange = onToggleReminder,
-                            label = "Alarma de recordatorio (${detail.reminderLabel})",
+                            label = "${s.tr("Alarma de recordatorio", "Reminder alarm")} (${detail.reminderLabel})",
                         )
                         Spacer(Modifier.height(DaioSpacing.xs))
                         DaioStatusBadge(
                             level = if (detail.syncGoogleCalendar) DaioStatusLevel.Success else DaioStatusLevel.Neutral,
                             label = if (detail.syncGoogleCalendar) {
-                                "Sincronizar con Google Calendar activado"
+                                s.tr("Sincronizar con Google Calendar activado", "Google Calendar sync enabled")
                             } else {
-                                "Google Calendar no vinculado"
+                                s.tr("Google Calendar no vinculado", "Google Calendar not linked")
                             },
                         )
                     }
 
                     DaioButton(
-                        text = "Modificar Evento",
+                        text = s.tr("Modificar Evento", "Edit Event"),
                         onClick = onEditClick,
                         variant = DaioButtonVariant.Secondary,
                     )
                     DaioButton(
-                        text = "Eliminar Evento",
+                        text = s.tr("Eliminar Evento", "Delete Event"),
                         onClick = { showDeleteConfirm = true },
                         variant = DaioButtonVariant.Destructive,
                     )
@@ -250,10 +253,10 @@ internal fun EventDetailScreen(
 
     if (showDeleteConfirm) {
         DaioDialog(
-            title = "Eliminar evento",
-            message = "¿Seguro que deseas eliminar este evento?",
-            confirmLabel = "Eliminar",
-            dismissLabel = "Cancelar",
+            title = s.tr("Eliminar evento", "Delete event"),
+            message = s.tr("¿Seguro que deseas eliminar este evento?", "Are you sure you want to delete this event?"),
+            confirmLabel = s.deleteConfirmLabel,
+            dismissLabel = s.cancelLabel,
             isDestructive = true,
             onConfirm = {
                 showDeleteConfirm = false

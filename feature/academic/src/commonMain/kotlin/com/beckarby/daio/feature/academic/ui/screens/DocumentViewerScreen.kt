@@ -35,6 +35,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.academic.domain.model.AcademicDocument
 import com.beckarby.daio.feature.academic.domain.model.DocumentUploadStatus
 import com.beckarby.daio.feature.academic.ui.components.DocumentPreviewSurface
@@ -52,13 +53,14 @@ internal fun DocumentViewerScreen(
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val s = DaioTheme.strings
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = "Visor de Documento",
+                title = s.tr("Visor de Documento", "Document Viewer"),
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = s.backLabel,
             )
         },
     ) { innerPadding ->
@@ -70,7 +72,7 @@ internal fun DocumentViewerScreen(
         ) {
             if (document == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Documento no encontrado", style = MaterialTheme.typography.bodyLarge)
+                    Text(s.tr("Documento no encontrado", "Document not found"), style = MaterialTheme.typography.bodyLarge)
                 }
             } else {
                 Column(
@@ -84,7 +86,7 @@ internal fun DocumentViewerScreen(
                         DaioBanner(
                             message = statusMessage,
                             variant = DaioBannerVariant.Info,
-                            actionLabel = "Cerrar",
+                            actionLabel = s.closeLabel,
                             onActionClick = onDismissStatusMessage,
                         )
                     }
@@ -111,7 +113,7 @@ internal fun DocumentViewerScreen(
                         if (subjectName != null) {
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "Materia: $subjectName",
+                                text = "${s.subjectLabel}: $subjectName",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -129,22 +131,22 @@ internal fun DocumentViewerScreen(
                     // Metadata & Sync status
                     DaioCard(variant = DaioCardVariant.Filled) {
                         Text(
-                            text = "Estado y detalles",
+                            text = s.tr("Estado y detalles", "Status & details"),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         )
                         Spacer(Modifier.height(DaioSpacing.xs))
-                        Text("Origen: ${document.sourceType.label}", style = MaterialTheme.typography.bodyMedium)
-                        Text("Subida: ${document.uploadStatus.label}", style = MaterialTheme.typography.bodyMedium)
-                        Text("Descarga: ${document.downloadStatus.label}", style = MaterialTheme.typography.bodyMedium)
+                        Text("${s.tr("Origen", "Source")}: ${document.sourceType.label}", style = MaterialTheme.typography.bodyMedium)
+                        Text("${s.tr("Subida", "Upload")}: ${document.uploadStatus.label}", style = MaterialTheme.typography.bodyMedium)
+                        Text("${s.tr("Descarga", "Download")}: ${document.downloadStatus.label}", style = MaterialTheme.typography.bodyMedium)
                         if (document.unitLabel.isNotBlank()) {
-                            Text("Unidad: ${document.unitLabel}", style = MaterialTheme.typography.bodyMedium)
+                            Text("${s.tr("Unidad", "Unit")}: ${document.unitLabel}", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
 
                     // Actions
                     if (!document.localPath.isNullOrBlank()) {
                         DaioButton(
-                            text = "Abrir archivo",
+                            text = s.tr("Abrir archivo", "Open file"),
                             onClick = onOpenFileClick,
                             variant = DaioButtonVariant.Primary,
                         )
@@ -153,18 +155,18 @@ internal fun DocumentViewerScreen(
                         document.uploadStatus == DocumentUploadStatus.Failed
                     ) {
                         DaioButton(
-                            text = "Reintentar subida ahora",
+                            text = s.tr("Reintentar subida ahora", "Retry upload now"),
                             onClick = onRetryUploadClick,
                             variant = DaioButtonVariant.Secondary,
                         )
                     }
                     DaioButton(
-                        text = "Compartir documento",
+                        text = s.tr("Compartir documento", "Share document"),
                         onClick = onShareClick,
                         variant = DaioButtonVariant.Secondary,
                     )
                     DaioButton(
-                        text = "Eliminar documento",
+                        text = s.tr("Eliminar documento", "Delete document"),
                         onClick = onDeleteClick,
                         variant = DaioButtonVariant.Destructive,
                     )

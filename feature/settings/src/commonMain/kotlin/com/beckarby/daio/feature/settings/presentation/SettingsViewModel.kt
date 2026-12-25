@@ -7,6 +7,7 @@ import com.beckarby.daio.core.common.ActivePeriod
 import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.common.AppError
 import com.beckarby.daio.core.common.AppResult
+import com.beckarby.daio.core.designsystem.theme.DaioStrings
 import com.beckarby.daio.core.designsystem.theme.DaioThemeId
 import com.beckarby.daio.core.designsystem.theme.DaioThemeMode
 import com.beckarby.daio.core.sync.SyncStatus
@@ -221,10 +222,13 @@ private fun AppError.readableMessage(): String = when (this) {
     AppError.Unauthorized -> "Sesión expirada"
 }
 
-internal fun SyncStatus.summaryLabel(): String = when (this) {
-    SyncStatus.Synced -> "Todos los módulos sincronizados"
-    SyncStatus.Syncing -> "Sincronizando cambios..."
-    is SyncStatus.Pending -> "$count cambio(s) pendientes por sincronizar"
-    SyncStatus.Offline -> "Modo sin conexión (guardado local)"
+internal fun SyncStatus.summaryLabel(strings: DaioStrings): String = when (this) {
+    SyncStatus.Synced -> strings.tr("Todos los módulos sincronizados", "All modules synced")
+    SyncStatus.Syncing -> strings.syncSyncing
+    is SyncStatus.Pending -> strings.tr(
+        "$count cambio(s) pendientes por sincronizar",
+        "$count change(s) pending sync",
+    )
+    SyncStatus.Offline -> strings.tr("Modo sin conexión (guardado local)", "Offline mode (saved locally)")
     is SyncStatus.Error -> message
 }

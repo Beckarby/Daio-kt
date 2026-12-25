@@ -76,11 +76,11 @@ fun NotificationsScreen(
                 actions = {
                     if (showInvitationsTab && onRefreshShares != null) {
                         IconButton(onClick = onRefreshShares, enabled = !isLoadingShares) {
-                            Icon(DaioIcons.Refresh, contentDescription = "Actualizar invitaciones")
+                            Icon(DaioIcons.Refresh, contentDescription = strings.tr("Actualizar invitaciones", "Refresh invitations"))
                         }
                     } else if (!showInvitationsTab) {
                         if (onSendTestNotification != null) {
-                            TextButton(onClick = onSendTestNotification) { Text("Probar") }
+                            TextButton(onClick = onSendTestNotification) { Text(strings.tr("Probar", "Test")) }
                         }
                         if (state.unreadCount > 0) {
                             TextButton(onClick = onMarkAllRead) { Text(strings.readAllLabel) }
@@ -130,14 +130,20 @@ fun NotificationsScreen(
                     when {
                         isLoadingShares && incomingShares.isEmpty() -> {
                             DaioEmptyState(
-                                title = "Cargando invitaciones...",
-                                description = "Consultando invitaciones pendientes en el servidor.",
+                                title = strings.tr("Cargando invitaciones...", "Loading invitations..."),
+                                description = strings.tr(
+                                    "Consultando invitaciones pendientes en el servidor.",
+                                    "Checking pending invitations on the server.",
+                                ),
                             )
                         }
                         incomingShares.isEmpty() -> {
                             DaioEmptyState(
-                                title = "No tienes invitaciones pendientes",
-                                description = "Cuando un compañero te comparta una materia, documento o tarea aparecerá aquí.",
+                                title = strings.tr("No tienes invitaciones pendientes", "No pending invitations"),
+                                description = strings.tr(
+                                    "Cuando un compañero te comparta una materia, documento o tarea aparecerá aquí.",
+                                    "When a classmate shares a subject, document or task with you, it will appear here.",
+                                ),
                             )
                         }
                         else -> {
@@ -184,7 +190,7 @@ fun NotificationsScreen(
                                             horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                                         ) {
                                             DaioButton(
-                                                text = "Aceptar",
+                                                text = strings.tr("Aceptar", "Accept"),
                                                 onClick = { onAcceptShare?.invoke(offer.offerId) },
                                                 variant = DaioButtonVariant.Primary,
                                                 modifier = Modifier.weight(1f),
@@ -192,7 +198,7 @@ fun NotificationsScreen(
                                             )
                                             Spacer(Modifier.width(DaioSpacing.xs))
                                             DaioButton(
-                                                text = "Rechazar",
+                                                text = strings.tr("Rechazar", "Decline"),
                                                 onClick = { onRejectShare?.invoke(offer.offerId) },
                                                 variant = DaioButtonVariant.Secondary,
                                                 modifier = Modifier.weight(1f),

@@ -94,13 +94,14 @@ internal fun SubjectFormScreen(
         }
     }
 
+    val s = DaioTheme.strings
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = if (state.isEditMode) "Editar Materia" else "Nueva Materia",
+                title = if (state.isEditMode) s.tr("Editar Materia", "Edit Subject") else s.tr("Nueva Materia", "New Subject"),
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = s.backLabel,
                 centered = false,
             )
         },
@@ -119,13 +120,13 @@ internal fun SubjectFormScreen(
                 verticalArrangement = Arrangement.spacedBy(DaioSpacing.lg),
             ) {
                 // 1. General Information
-                Text("1. Información General", style = MaterialTheme.typography.titleMedium)
+                Text(s.tr("1. Información General", "1. General Information"), style = MaterialTheme.typography.titleMedium)
                 DaioCard(variant = DaioCardVariant.Filled) {
                     DaioTextField(
                         value = state.name,
                         onValueChange = onNameChange,
-                        label = "Nombre de la Asignatura",
-                        placeholder = "Ej. Sistemas Distribuidos",
+                        label = s.tr("Nombre de la Asignatura", "Subject Name"),
+                        placeholder = s.tr("Ej. Sistemas Distribuidos", "e.g. Distributed Systems"),
                         errorText = state.nameError,
                         maxLength = 60,
                     )
@@ -138,14 +139,14 @@ internal fun SubjectFormScreen(
                         DaioTextField(
                             value = state.code,
                             onValueChange = onCodeChange,
-                            label = "Código",
+                            label = s.tr("Código", "Code"),
                             placeholder = "INF-312",
                             errorText = state.codeError,
                             modifier = Modifier.weight(1f),
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Créditos Académicos",
+                                text = s.tr("Créditos Académicos", "Academic Credits"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -160,7 +161,7 @@ internal fun SubjectFormScreen(
                 }
 
                 // 2. Teacher & Classroom
-                Text("2. Asignación Docente & Aula", style = MaterialTheme.typography.titleMedium)
+                Text(s.tr("2. Asignación Docente & Aula", "2. Teacher & Classroom"), style = MaterialTheme.typography.titleMedium)
                 DaioCard(variant = DaioCardVariant.Filled) {
                     DaioAutocomplete(
                         query = state.teacherQuery,
@@ -170,10 +171,10 @@ internal fun SubjectFormScreen(
                         onSuggestionSelected = { suggestion ->
                             state.availableTeachers.firstOrNull { it.id == suggestion.id }?.let(onTeacherSelected)
                         },
-                        label = "Nombre del Docente",
-                        placeholder = "Ej. Dra. Elena Ríos",
-                        suggestionsHeader = "DOCENTES REGISTRADOS",
-                        emptyActionLabel = "Crear docente \"${state.teacherQuery.trim()}\"",
+                        label = s.tr("Nombre del Docente", "Teacher Name"),
+                        placeholder = s.tr("Ej. Dra. Elena Ríos", "e.g. Dr. Elena Rios"),
+                        suggestionsHeader = s.tr("Docentes registrados", "Saved teachers"),
+                        emptyActionLabel = "${s.tr("Crear docente", "Create teacher")} \"${state.teacherQuery.trim()}\"",
                         onEmptyActionClick = onCreateNewTeacher,
                         leadingIcon = { Icon(DaioIcons.Person, contentDescription = null) },
                     )
@@ -181,8 +182,8 @@ internal fun SubjectFormScreen(
                     DaioTextField(
                         value = state.teacherEmail,
                         onValueChange = onTeacherEmailChange,
-                        label = "Correo Institucional del Docente",
-                        placeholder = "docente@universidad.edu",
+                        label = s.tr("Correo Institucional del Docente", "Teacher Email"),
+                        placeholder = s.tr("docente@universidad.edu", "teacher@university.edu"),
                         leadingIcon = { Icon(DaioIcons.Mail, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     )
@@ -190,13 +191,13 @@ internal fun SubjectFormScreen(
                     DaioTextField(
                         value = state.classroom,
                         onValueChange = onClassroomChange,
-                        label = "Aula de Clase",
+                        label = s.tr("Aula de Clase", "Classroom"),
                         placeholder = "Lab B-105",
                     )
                 }
 
                 // 3. Schedule Blocks
-                Text("3. Horario de Clases", style = MaterialTheme.typography.titleMedium)
+                Text(s.tr("3. Horario de Clases", "3. Class Schedule"), style = MaterialTheme.typography.titleMedium)
                 DaioCard(variant = DaioCardVariant.Filled) {
                     state.scheduleBlocks.forEachIndexed { index, block ->
                         if (index > 0) {
@@ -210,12 +211,12 @@ internal fun SubjectFormScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Bloque ${index + 1}",
+                                text = "${s.tr("Bloque", "Block")} ${index + 1}",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             )
                             if (state.scheduleBlocks.size > 1) {
                                 TextButton(onClick = { onRemoveScheduleBlock(index) }) {
-                                    Text(DaioTheme.strings.removeLabel, color = MaterialTheme.colorScheme.error)
+                                    Text(s.removeLabel, color = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
@@ -233,7 +234,7 @@ internal fun SubjectFormScreen(
                             DaioTextField(
                                 value = block.startTime,
                                 onValueChange = { onBlockStartTimeChange(index, it) },
-                                label = "Hora Inicio",
+                                label = s.tr("Hora Inicio", "Start Time"),
                                 placeholder = "08:00",
                                 leadingIcon = { Icon(DaioIcons.Clock, contentDescription = null) },
                                 modifier = Modifier.weight(1f),
@@ -241,7 +242,7 @@ internal fun SubjectFormScreen(
                             DaioTextField(
                                 value = block.endTime,
                                 onValueChange = { onBlockEndTimeChange(index, it) },
-                                label = "Hora Fin",
+                                label = s.tr("Hora Fin", "End Time"),
                                 placeholder = "10:00",
                                 leadingIcon = { Icon(DaioIcons.Clock, contentDescription = null) },
                                 modifier = Modifier.weight(1f),
@@ -259,8 +260,8 @@ internal fun SubjectFormScreen(
                         DaioTextField(
                             value = block.classroom,
                             onValueChange = { onBlockClassroomChange(index, it) },
-                            label = "Aula del bloque (opcional)",
-                            placeholder = state.classroom.ifBlank { "Ej. Laboratorio 102" },
+                            label = s.tr("Aula del bloque (opcional)", "Block room (optional)"),
+                            placeholder = state.classroom.ifBlank { s.tr("Ej. Laboratorio 102", "e.g. Lab 102") },
                         )
                     }
 
@@ -275,27 +276,27 @@ internal fun SubjectFormScreen(
 
                     Spacer(Modifier.height(DaioSpacing.md))
                     DaioButton(
-                        text = DaioTheme.strings.addScheduleBlockButton,
+                        text = s.addScheduleBlockButton,
                         onClick = onAddScheduleBlock,
                         variant = DaioButtonVariant.Secondary,
                     )
                 }
 
                 // 4. Grading Configuration
-                Text("4. Configuración de Calificación", style = MaterialTheme.typography.titleMedium)
+                Text(s.tr("4. Configuración de Calificación", "4. Grading Setup"), style = MaterialTheme.typography.titleMedium)
                 DaioCard(variant = DaioCardVariant.Filled) {
                     DaioSelect(
                         selectedLabel = state.gradingScale.displayName,
                         options = GradingScale.entries.map { it to it.displayName },
                         onOptionSelected = onGradingScaleSelected,
-                        label = "Sistema de Calificación",
+                        label = s.tr("Sistema de Calificación", "Grading Scale"),
                     )
                     if (state.gradingScale != GradingScale.PassFail) {
                         Spacer(Modifier.height(DaioSpacing.md))
                         DaioTextField(
                             value = state.passingGradeText,
                             onValueChange = onPassingGradeChange,
-                            label = "Nota Mínima Aprobatoria",
+                            label = s.tr("Nota Mínima Aprobatoria", "Minimum Passing Grade"),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         )
                     }
@@ -303,18 +304,18 @@ internal fun SubjectFormScreen(
                     DaioSwitch(
                         checked = state.linkToCurriculum,
                         onCheckedChange = onLinkToCurriculumChange,
-                        label = "Asociar al Pensum Actual",
+                        label = s.tr("Asociar al Pensum Actual", "Link to Current Curriculum"),
                     )
                 }
 
                 DaioButton(
-                    text = if (state.isSaving) "Guardando..." else "Guardar Materia",
+                    text = if (state.isSaving) s.tr("Guardando...", "Saving...") else s.tr("Guardar Materia", "Save Subject"),
                     onClick = onSaveClick,
                     enabled = !state.isSaving,
                     variant = DaioButtonVariant.Primary,
                 )
                 DaioButton(
-                    text = DaioTheme.strings.cancelLabel,
+                    text = s.cancelLabel,
                     onClick = onBackClick,
                     variant = DaioButtonVariant.Secondary,
                 )

@@ -40,6 +40,7 @@ import com.beckarby.daio.core.designsystem.components.DaioSwitch
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
+import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.academic.domain.model.CurriculumCourseStatus
 import com.beckarby.daio.feature.academic.presentation.PensumUiState
 
@@ -79,13 +80,14 @@ internal fun ManagePensumScreen(
     var courseGradeText by remember { mutableStateOf("") }
     var prereqsText by remember { mutableStateOf("") }
 
+    val s = DaioTheme.strings
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = "Gestionar Malla",
+                title = s.manageCurriculumButton,
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = s.backLabel,
                 centered = false,
             )
         },
@@ -104,13 +106,13 @@ internal fun ManagePensumScreen(
                 // Add Semester
                 item {
                     DaioCard(variant = DaioCardVariant.Filled) {
-                        Text("Agregar Semestre", style = MaterialTheme.typography.titleMedium)
+                        Text(s.tr("Agregar Semestre", "Add Semester"), style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(DaioSpacing.sm))
                         DaioTextField(
                             value = semName,
                             onValueChange = { semName = it },
-                            label = "Nombre del semestre",
-                            placeholder = "Ej. Semestre VI",
+                            label = s.tr("Nombre del semestre", "Semester name"),
+                            placeholder = s.tr("Ej. Semestre VI", "e.g. Semester VI"),
                         )
                         Spacer(Modifier.height(DaioSpacing.sm))
                         Row(
@@ -118,7 +120,7 @@ internal fun ManagePensumScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Número de semestre")
+                            Text(s.tr("Número de semestre", "Semester number"))
                             DaioStepper(
                                 value = semNumber,
                                 onValueChange = { semNumber = it },
@@ -129,11 +131,11 @@ internal fun ManagePensumScreen(
                         DaioSwitch(
                             checked = semProjected,
                             onCheckedChange = { semProjected = it },
-                            label = "Semestre proyectado (por cursar)",
+                            label = s.tr("Semestre proyectado (por cursar)", "Projected semester (upcoming)"),
                         )
                         Spacer(Modifier.height(DaioSpacing.sm))
                         DaioButton(
-                            text = "Agregar Semestre",
+                            text = s.tr("Agregar Semestre", "Add Semester"),
                             onClick = {
                                 if (semName.isNotBlank()) {
                                     onAddSemester(semName, semNumber, semProjected)
@@ -150,7 +152,7 @@ internal fun ManagePensumScreen(
                 if (semesters.isNotEmpty()) {
                     item {
                         DaioCard(variant = DaioCardVariant.Filled) {
-                            Text("Agregar Materia al Pensum", style = MaterialTheme.typography.titleMedium)
+                            Text(s.tr("Agregar Materia al Pensum", "Add Course to Curriculum"), style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.height(DaioSpacing.sm))
                             val semOptions = semesters.map { it.id to it.name }
                             val currentSemLabel = semesters.firstOrNull { it.id == selectedSemesterId }?.name
@@ -159,7 +161,7 @@ internal fun ManagePensumScreen(
                                 selectedLabel = currentSemLabel,
                                 options = semOptions,
                                 onOptionSelected = { selectedSemesterId = it },
-                                label = "Semestre",
+                                label = s.tr("Semestre", "Semester"),
                             )
                             Spacer(Modifier.height(DaioSpacing.sm))
                             Row(
@@ -169,7 +171,7 @@ internal fun ManagePensumScreen(
                                 DaioTextField(
                                     value = courseCode,
                                     onValueChange = { courseCode = it.uppercase() },
-                                    label = "Código",
+                                    label = s.tr("Código", "Code"),
                                     placeholder = "INF-204",
                                     modifier = Modifier.weight(1f),
                                 )
@@ -183,40 +185,40 @@ internal fun ManagePensumScreen(
                             DaioTextField(
                                 value = courseName,
                                 onValueChange = { courseName = it },
-                                label = "Nombre de la materia",
-                                placeholder = "Ej. Bases de Datos",
+                                label = s.tr("Nombre de la materia", "Course name"),
+                                placeholder = s.tr("Ej. Bases de Datos", "e.g. Databases"),
                             )
                             Spacer(Modifier.height(DaioSpacing.sm))
                             DaioTextField(
                                 value = prereqsText,
                                 onValueChange = { prereqsText = it.uppercase() },
-                                label = "Prerrequisitos (códigos separados por coma)",
-                                placeholder = "Ej. INF-101, MAT-101",
+                                label = s.tr("Prerrequisitos (códigos separados por coma)", "Prerequisites (comma-separated codes)"),
+                                placeholder = s.tr("Ej. INF-101, MAT-101", "e.g. CS-101, MATH-101"),
                             )
                             Spacer(Modifier.height(DaioSpacing.sm))
                             DaioSelect(
                                 selectedLabel = courseStatus.label,
                                 options = CurriculumCourseStatus.entries.map { it to it.label },
                                 onOptionSelected = { courseStatus = it },
-                                label = "Estado",
+                                label = s.tr("Estado", "Status"),
                             )
                             if (courseStatus == CurriculumCourseStatus.Approved) {
                                 Spacer(Modifier.height(DaioSpacing.sm))
                                 DaioTextField(
                                     value = courseGradeText,
                                     onValueChange = { courseGradeText = it },
-                                    label = "Nota final (opcional)",
+                                    label = s.tr("Nota final (opcional)", "Final grade (optional)"),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 )
                             }
                             DaioSwitch(
                                 checked = isElective,
                                 onCheckedChange = { isElective = it },
-                                label = "Es materia electiva",
+                                label = s.tr("Es materia electiva", "Elective course"),
                             )
                             Spacer(Modifier.height(DaioSpacing.sm))
                             DaioButton(
-                                text = "Guardar Materia en Pensum",
+                                text = s.tr("Guardar Materia en Pensum", "Save Course to Curriculum"),
                                 onClick = {
                                     val targetSem = selectedSemesterId.ifBlank { semesters.first().id }
                                     if (courseCode.isNotBlank() && courseName.isNotBlank()) {
@@ -290,10 +292,10 @@ internal fun ManagePensumScreen(
                                         onCycleCourseStatus(course.id, next)
                                     },
                                 ) {
-                                    Text("Estado")
+                                    Text(s.tr("Estado", "Status"))
                                 }
                                 IconButton(onClick = { onDeleteCourse(course.id) }) {
-                                    Icon(DaioIcons.Delete, contentDescription = "Eliminar materia")
+                                    Icon(DaioIcons.Delete, contentDescription = s.deleteSubjectContentDesc)
                                 }
                             }
                         }

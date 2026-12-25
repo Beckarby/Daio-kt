@@ -84,10 +84,10 @@ internal fun ChangePasswordScreen(
                 DaioTextField(
                     value = currentPassword,
                     onValueChange = { currentPassword = it; errorText = null },
-                    label = "Contraseña actual",
-                    placeholder = "Ingresa tu contraseña actual",
+                    label = strings.tr("Contraseña actual", "Current password"),
+                    placeholder = strings.tr("Ingresa tu contraseña actual", "Enter your current password"),
                     isPassword = true,
-                    passwordToggleContentDescription = "Mostrar u ocultar contraseña",
+                    passwordToggleContentDescription = strings.tr("Mostrar u ocultar contraseña", "Show or hide password"),
                     leadingIcon = { Icon(DaioIcons.Lock, contentDescription = null) },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
@@ -98,10 +98,10 @@ internal fun ChangePasswordScreen(
                 DaioTextField(
                     value = newPassword,
                     onValueChange = { newPassword = it; errorText = null },
-                    label = "Nueva contraseña",
-                    placeholder = "Mínimo 8 caracteres",
+                    label = strings.tr("Nueva contraseña", "New password"),
+                    placeholder = strings.tr("Mínimo 8 caracteres", "Minimum 8 characters"),
                     isPassword = true,
-                    passwordToggleContentDescription = "Mostrar u ocultar contraseña",
+                    passwordToggleContentDescription = strings.tr("Mostrar u ocultar contraseña", "Show or hide password"),
                     leadingIcon = { Icon(DaioIcons.Lock, contentDescription = null) },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
@@ -111,23 +111,23 @@ internal fun ChangePasswordScreen(
 
                 DaioCard(variant = DaioCardVariant.Filled) {
                     Text(
-                        text = "Requisitos de contraseña",
+                        text = strings.tr("Requisitos de contraseña", "Password requirements"),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     )
                     Spacer(Modifier.height(DaioSpacing.xs))
-                    RequirementRow("Al menos 8 caracteres", hasMinLength)
-                    RequirementRow("Una letra mayúscula (A-Z)", hasUppercase)
-                    RequirementRow("Una letra minúscula (a-z)", hasLowercase)
-                    RequirementRow("Un número (0-9)", hasDigit)
+                    RequirementRow(strings.tr("Al menos 8 caracteres", "At least 8 characters"), hasMinLength)
+                    RequirementRow(strings.tr("Una letra mayúscula (A-Z)", "One uppercase letter (A-Z)"), hasUppercase)
+                    RequirementRow(strings.tr("Una letra minúscula (a-z)", "One lowercase letter (a-z)"), hasLowercase)
+                    RequirementRow(strings.tr("Un número (0-9)", "One number (0-9)"), hasDigit)
                 }
 
                 DaioTextField(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it; errorText = null },
-                    label = "Confirmar nueva contraseña",
-                    placeholder = "Repite la nueva contraseña",
+                    label = strings.tr("Confirmar nueva contraseña", "Confirm new password"),
+                    placeholder = strings.tr("Repite la nueva contraseña", "Repeat new password"),
                     isPassword = true,
-                    passwordToggleContentDescription = "Mostrar u ocultar contraseña",
+                    passwordToggleContentDescription = strings.tr("Mostrar u ocultar contraseña", "Show or hide password"),
                     leadingIcon = { Icon(DaioIcons.Lock, contentDescription = null) },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
@@ -145,13 +145,13 @@ internal fun ChangePasswordScreen(
 
                 Spacer(Modifier.height(DaioSpacing.sm))
                 DaioButton(
-                    text = if (isSubmitting) "Actualizando..." else strings.saveChangesButton,
+                    text = if (isSubmitting) strings.tr("Actualizando...", "Updating...") else strings.saveChangesButton,
                     enabled = !isSubmitting,
                     onClick = {
                         when {
-                            currentPassword.isBlank() -> errorText = "Ingresa tu contraseña actual"
-                            !allRequirementsMet -> errorText = "La contraseña no cumple todos los requisitos"
-                            newPassword != confirmPassword -> errorText = "Las contraseñas no coinciden"
+                            currentPassword.isBlank() -> errorText = strings.tr("Ingresa tu contraseña actual", "Enter your current password")
+                            !allRequirementsMet -> errorText = strings.tr("La contraseña no cumple todos los requisitos", "Password does not meet all requirements")
+                            newPassword != confirmPassword -> errorText = strings.tr("Las contraseñas no coinciden", "Passwords do not match")
                             else -> {
                                 isSubmitting = true
                                 errorText = null

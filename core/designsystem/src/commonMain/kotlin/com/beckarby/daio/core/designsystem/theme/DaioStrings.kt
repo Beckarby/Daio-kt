@@ -202,7 +202,12 @@ data class DaioStrings(
     val searchContentDesc: String,
     val notificationsContentDesc: String,
     val profileContentDesc: String,
-)
+) {
+    val isEnglish: Boolean
+        get() = tabSettings == "Settings"
+
+    fun tr(es: String, en: String): String = if (isEnglish) en else es
+}
 
 val SpanishDaioStrings = DaioStrings(
     tabSummary = "Resumen",

@@ -45,6 +45,7 @@ import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
+import com.beckarby.daio.core.designsystem.components.DaioSubSectionLabel
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.planning.domain.model.TaskStatus
@@ -74,15 +75,16 @@ internal fun TaskDetailScreen(
     onDeleteTaskLogClick: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val s = DaioTheme.strings
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = "Detalle de Tarea",
+                title = s.tr("Detalle de Tarea", "Task Details"),
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = s.backLabel,
                 centered = false,
             )
         },
@@ -95,7 +97,7 @@ internal fun TaskDetailScreen(
         ) {
             if (detail == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Tarea no encontrada", style = MaterialTheme.typography.bodyLarge)
+                    Text(s.tr("Tarea no encontrada", "Task not found"), style = MaterialTheme.typography.bodyLarge)
                 }
             } else {
                 Column(
@@ -121,13 +123,13 @@ internal fun TaskDetailScreen(
                         )
                         Spacer(Modifier.height(DaioSpacing.sm))
                         Text(
-                            text = "Estado: ${detail.statusLabel}" +
-                                (detail.gradeLabel?.let { " · Nota: $it" } ?: ""),
+                            text = "${s.tr("Estado", "Status")}: ${detail.statusLabel}" +
+                                (detail.gradeLabel?.let { " · ${s.tr("Nota", "Grade")}: $it" } ?: ""),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = "Valor: ${detail.weightLabel}",
+                            text = "${s.tr("Valor", "Weight")}: ${detail.weightLabel}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -135,24 +137,24 @@ internal fun TaskDetailScreen(
 
                     // Dates & Modality
                     DaioCard(variant = DaioCardVariant.Filled) {
-                        Text("FECHAS Y MODALIDAD", style = MaterialTheme.typography.labelLarge)
+                        DaioSubSectionLabel(s.tr("Fechas y modalidad", "Dates & modality"))
                         Spacer(Modifier.height(DaioSpacing.md))
                         DetailInfoTile(
                             icon = { Icon(DaioIcons.Calendar, null, Modifier.size(18.dp)) },
-                            label = "Fecha de Vencimiento",
+                            label = s.tr("Fecha de Vencimiento", "Due Date"),
                             value = detail.dueDateTimeLabel,
                         )
                         Spacer(Modifier.height(DaioSpacing.sm))
                         DetailInfoTile(
                             icon = { Icon(DaioIcons.Person, null, Modifier.size(18.dp)) },
-                            label = "Modalidad de Entrega",
+                            label = s.tr("Modalidad de Entrega", "Submission Modality"),
                             value = detail.modalityLabel,
                         )
                     }
 
                     // Description & Rubric
                     DaioCard(variant = DaioCardVariant.Filled) {
-                        Text("DESCRIPCIÓN Y RÚBRICA", style = MaterialTheme.typography.labelLarge)
+                        DaioSubSectionLabel(s.tr("Descripción y rúbrica", "Description & rubric"))
                         Spacer(Modifier.height(DaioSpacing.sm))
                         Text(
                             text = detail.description,
@@ -172,7 +174,7 @@ internal fun TaskDetailScreen(
                                     verticalArrangement = Arrangement.spacedBy(DaioSpacing.xs),
                                 ) {
                                     Text(
-                                        text = "CRITERIOS DE EVALUACIÓN",
+                                        text = s.tr("Criterios de evaluación", "Evaluation criteria"),
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     )
                                     detail.criteria.forEach { criterion ->
@@ -193,9 +195,9 @@ internal fun TaskDetailScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text("ARCHIVOS Y GUÍAS ADJUNTAS", style = MaterialTheme.typography.labelLarge)
+                                DaioSubSectionLabel(s.tr("Archivos y guías adjuntas", "Attached files & guides"))
                                 Text(
-                                    text = "${detail.attachments.size} archivos",
+                                    text = "${detail.attachments.size} ${s.tr("archivos", "files")}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -242,7 +244,7 @@ internal fun TaskDetailScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("Historial de cumplimiento", style = MaterialTheme.typography.titleMedium)
+                                Text(s.tr("Historial de cumplimiento", "Progress history"), style = MaterialTheme.typography.titleMedium)
                                 DaioStatusBadge(
                                     level = if (taskLogs.isEmpty()) DaioStatusLevel.Neutral else DaioStatusLevel.Success,
                                     label = "${taskLogs.size}",
@@ -251,7 +253,7 @@ internal fun TaskDetailScreen(
                             Spacer(Modifier.height(DaioSpacing.sm))
                             if (taskLogs.isEmpty()) {
                                 Text(
-                                    text = "Aún no registras avances en esta tarea.",
+                                    text = s.tr("Aún no registras avances en esta tarea.", "No progress logs recorded yet."),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -276,7 +278,7 @@ internal fun TaskDetailScreen(
                                                     )
                                                     if (log.doneAt != null) {
                                                         Text(
-                                                            text = "Registrado",
+                                                            text = s.tr("Registrado", "Logged"),
                                                             style = MaterialTheme.typography.labelSmall,
                                                             color = MaterialTheme.colorScheme.primary,
                                                         )
@@ -286,7 +288,7 @@ internal fun TaskDetailScreen(
                                                     IconButton(onClick = { onDeleteTaskLogClick(log.id) }) {
                                                         Icon(
                                                             imageVector = DaioIcons.Delete,
-                                                            contentDescription = "Eliminar registro",
+                                                            contentDescription = s.tr("Eliminar registro", "Delete log"),
                                                         )
                                                     }
                                                 }
@@ -298,7 +300,7 @@ internal fun TaskDetailScreen(
                             if (canLogProgress) {
                                 Spacer(Modifier.height(DaioSpacing.sm))
                                 DaioButton(
-                                    text = "Registrar avance",
+                                    text = s.tr("Registrar avance", "Log progress"),
                                     onClick = onAddTaskLogClick,
                                     variant = DaioButtonVariant.Secondary,
                                 )
@@ -354,10 +356,10 @@ internal fun TaskDetailScreen(
 
     if (showDeleteConfirm) {
         DaioDialog(
-            title = "Eliminar tarea",
-            message = "¿Seguro que deseas eliminar esta tarea?",
-            confirmLabel = "Eliminar",
-            dismissLabel = "Cancelar",
+            title = s.deleteTaskTitle,
+            message = s.tr("¿Seguro que deseas eliminar esta tarea?", "Are you sure you want to delete this task?"),
+            confirmLabel = s.deleteConfirmLabel,
+            dismissLabel = s.cancelLabel,
             isDestructive = true,
             onConfirm = {
                 showDeleteConfirm = false
@@ -370,24 +372,24 @@ internal fun TaskDetailScreen(
     if (gradeDialog != null) {
         AlertDialog(
             onDismissRequest = onGradeDismiss,
-            title = { Text("Registrar calificación") },
+            title = { Text(s.registerGradeButton) },
             text = {
                 Column {
                     DaioTextField(
                         value = gradeDialog.gradeText,
                         onValueChange = onGradeTextChange,
-                        label = "Calificación obtenida",
-                        placeholder = "Ej. 18.5",
+                        label = s.tr("Calificación obtenida", "Grade earned"),
+                        placeholder = s.tr("Ej. 18.5", "e.g. 18.5"),
                         errorText = gradeDialog.error,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = onGradeConfirm) { Text(DaioTheme.strings.saveButton) }
+                TextButton(onClick = onGradeConfirm) { Text(s.saveButton) }
             },
             dismissButton = {
-                TextButton(onClick = onGradeDismiss) { Text(DaioTheme.strings.cancelLabel) }
+                TextButton(onClick = onGradeDismiss) { Text(s.cancelLabel) }
             },
         )
     }

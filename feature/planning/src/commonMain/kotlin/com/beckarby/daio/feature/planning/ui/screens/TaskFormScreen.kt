@@ -46,6 +46,7 @@ import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTimeField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.components.PriorityLevel
+import com.beckarby.daio.core.designsystem.components.DaioSubSectionLabel
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.planning.domain.model.TaskModality
@@ -78,8 +79,9 @@ internal fun TaskFormScreen(
     onSaveClick: (asDraft: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val subjectOptions = remember(state.availableSubjects) {
-        listOf<Pair<String?, String>>(null to "Sin materia asignada") +
+    val s = DaioTheme.strings
+    val subjectOptions = remember(state.availableSubjects, s.isEnglish) {
+        listOf<Pair<String?, String>>(null to s.tr("Sin materia asignada", "No linked subject")) +
             state.availableSubjects.map { it.id to "${it.code} · ${it.name}" }
     }
 
@@ -87,9 +89,9 @@ internal fun TaskFormScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = if (state.isEditMode) "Editar Tarea" else "Nueva Tarea",
+                title = if (state.isEditMode) s.editTaskButton else s.tr("Nueva Tarea", "New Task"),
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = s.backLabel,
                 centered = false,
             )
         },
@@ -109,13 +111,13 @@ internal fun TaskFormScreen(
             ) {
                 // 1. Basic Info
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text("INFORMACIÓN BÁSICA", style = MaterialTheme.typography.labelLarge)
+                    DaioSubSectionLabel(s.tr("Información básica", "Basic information"))
                     Spacer(Modifier.height(DaioSpacing.md))
                     DaioTextField(
                         value = state.title,
                         onValueChange = onTitleChange,
-                        label = "Título de la tarea *",
-                        placeholder = "Ej. Entrega Taller 2 - Algoritmos",
+                        label = s.tr("Título de la tarea *", "Task title *"),
+                        placeholder = s.tr("Ej. Entrega Taller 2 - Algoritmos", "e.g. Workshop 2 - Algorithms"),
                         errorText = state.titleError,
                     )
                     Spacer(Modifier.height(DaioSpacing.md))
@@ -123,21 +125,21 @@ internal fun TaskFormScreen(
                         selectedLabel = state.selectedSubjectLabel,
                         options = subjectOptions,
                         onOptionSelected = onSubjectSelected,
-                        label = "Materia asociada",
+                        label = s.tr("Materia asociada", "Linked subject"),
                     )
                     Spacer(Modifier.height(DaioSpacing.md))
                     DaioTextField(
                         value = state.description,
                         onValueChange = onDescriptionChange,
-                        label = "Descripción o instrucciones",
-                        placeholder = "Detalla los requisitos, formato de entrega o notas...",
+                        label = s.tr("Descripción o instrucciones", "Description or instructions"),
+                        placeholder = s.tr("Detalla los requisitos, formato de entrega o notas...", "Describe requirements, format or notes..."),
                         singleLine = false,
                     )
                 }
 
                 // 2. Modality
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text("MODALIDAD / TIPO DE ENTREGA", style = MaterialTheme.typography.labelLarge)
+                    DaioSubSectionLabel(s.tr("Modalidad / tipo de entrega", "Submission modality"))
                     Spacer(Modifier.height(DaioSpacing.md))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -203,9 +205,9 @@ internal fun TaskFormScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Column {
-                                Text("Cantidad de integrantes", style = MaterialTheme.typography.bodyMedium)
+                                Text(s.tr("Cantidad de integrantes", "Team size"), style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    text = "Mínimo 3 personas",
+                                    text = s.tr("Mínimo 3 personas", "Minimum 3 people"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
@@ -222,7 +224,7 @@ internal fun TaskFormScreen(
 
                 // 3. Dates & Evaluation
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text("FECHAS Y EVALUACIÓN", style = MaterialTheme.typography.labelLarge)
+                    DaioSubSectionLabel(s.tr("Fechas y evaluación", "Dates & grading"))
                     Spacer(Modifier.height(DaioSpacing.md))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -231,13 +233,13 @@ internal fun TaskFormScreen(
                         DaioDateField(
                             value = state.dueDate,
                             onValueChange = onDueDateChange,
-                            label = "Fecha límite",
+                            label = s.tr("Fecha límite", "Due date"),
                             modifier = Modifier.weight(1f),
                         )
                         DaioTimeField(
                             value = state.dueTime,
                             onValueChange = onDueTimeChange,
-                            label = "Hora límite",
+                            label = s.tr("Hora límite", "Due time"),
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -245,13 +247,13 @@ internal fun TaskFormScreen(
                     DaioTextField(
                         value = state.weightText,
                         onValueChange = onWeightChange,
-                        label = "Ponderación (%)",
+                        label = s.tr("Ponderación (%)", "Weight (%)"),
                         placeholder = "20",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
                     Spacer(Modifier.height(DaioSpacing.md))
                     Text(
-                        text = "Prioridad",
+                        text = s.tr("Prioridad", "Priority"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -307,9 +309,9 @@ internal fun TaskFormScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("RÚBRICA (CRITERIOS)", style = MaterialTheme.typography.labelLarge)
+                        DaioSubSectionLabel(s.tr("Rúbrica (criterios)", "Rubric criteria"))
                         TextButton(onClick = onAddCriterion) {
-                            Text(DaioTheme.strings.addShortButton)
+                            Text(s.addShortButton)
                         }
                     }
                     if (state.criteriaError != null) {
@@ -329,7 +331,7 @@ internal fun TaskFormScreen(
                             DaioTextField(
                                 value = criterion.description,
                                 onValueChange = { onUpdateCriterion(index, it, null) },
-                                label = "Criterio",
+                                label = s.tr("Criterio", "Criterion"),
                                 modifier = Modifier.weight(2f),
                             )
                             DaioTextField(
@@ -340,7 +342,7 @@ internal fun TaskFormScreen(
                                 modifier = Modifier.weight(1f),
                             )
                             IconButton(onClick = { onRemoveCriterion(index) }) {
-                                Icon(DaioIcons.Close, contentDescription = "Quitar criterio")
+                                Icon(DaioIcons.Close, contentDescription = s.tr("Quitar criterio", "Remove criterion"))
                             }
                         }
                     }
@@ -348,7 +350,7 @@ internal fun TaskFormScreen(
 
                 // 5. Attachments
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text("RECURSOS Y ADJUNTOS", style = MaterialTheme.typography.labelLarge)
+                    DaioSubSectionLabel(s.tr("Recursos y adjuntos", "Resources & attachments"))
                     Spacer(Modifier.height(DaioSpacing.sm))
                     state.attachments.forEachIndexed { index, attachment ->
                         Surface(
@@ -373,14 +375,14 @@ internal fun TaskFormScreen(
                                     )
                                 }
                                 IconButton(onClick = { onRemoveAttachment(index) }) {
-                                    Icon(DaioIcons.Close, contentDescription = "Quitar adjunto")
+                                    Icon(DaioIcons.Close, contentDescription = s.tr("Quitar adjunto", "Remove attachment"))
                                 }
                             }
                         }
                     }
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioButton(
-                        text = "Adjuntar archivo o recurso",
+                        text = s.tr("Adjuntar archivo o recurso", "Attach file or resource"),
                         onClick = onAddAttachment,
                         variant = DaioButtonVariant.Secondary,
                     )
@@ -388,28 +390,28 @@ internal fun TaskFormScreen(
 
                 // 6. Reminders
                 DaioCard(variant = DaioCardVariant.Filled) {
-                    Text("RECORDATORIOS Y NOTIFICACIONES", style = MaterialTheme.typography.labelLarge)
+                    DaioSubSectionLabel(s.tr("Recordatorios y notificaciones", "Reminders & notifications"))
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioSwitch(
                         checked = state.remind1dBefore,
                         onCheckedChange = onRemind1dChange,
-                        label = "Recordatorio 1 día antes",
+                        label = s.tr("Recordatorio 1 día antes", "Reminder 1 day before"),
                     )
                     DaioSwitch(
                         checked = state.remind2hBefore,
                         onCheckedChange = onRemind2hChange,
-                        label = "Recordatorio 2 horas antes",
+                        label = s.tr("Recordatorio 2 horas antes", "Reminder 2 hours before"),
                     )
                 }
 
                 DaioButton(
-                    text = if (state.isSaving) "Guardando..." else "Crear y guardar tarea",
+                    text = if (state.isSaving) s.tr("Guardando...", "Saving...") else s.tr("Crear y guardar tarea", "Save task"),
                     onClick = { onSaveClick(false) },
                     enabled = !state.isSaving,
                     variant = DaioButtonVariant.Primary,
                 )
                 DaioButton(
-                    text = "Guardar como borrador",
+                    text = s.tr("Guardar como borrador", "Save as draft"),
                     onClick = { onSaveClick(true) },
                     enabled = !state.isSaving,
                     variant = DaioButtonVariant.Secondary,

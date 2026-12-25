@@ -50,13 +50,14 @@ internal fun StatisticsScreen(
     onRemainingCreditsChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val s = DaioTheme.strings
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             DaioTopBar(
-                title = "Estadísticas",
+                title = s.statisticsTitle,
                 onBackClick = onBackClick,
-                backContentDescription = "Volver",
+                backContentDescription = s.backLabel,
                 centered = false,
             )
         },
@@ -133,14 +134,14 @@ internal fun StatisticsScreen(
                             horizontalArrangement = Arrangement.spacedBy(DaioSpacing.md),
                         ) {
                             DaioStatCard(
-                                label = "Créditos",
+                                label = s.tr("Créditos", "Credits"),
                                 value = state.totalCreditsLabel,
-                                subtitle = "En el filtro actual",
+                                subtitle = s.tr("En el filtro actual", "In current filter"),
                                 modifier = Modifier.weight(1f),
                                 variant = DaioCardVariant.Outlined,
                             )
                             DaioStatCard(
-                                label = "Tasa de Aprobación",
+                                label = s.tr("Tasa de Aprobación", "Approval Rate"),
                                 value = state.approvalRateLabel,
                                 subtitle = state.approvedSubjectsSubtitle,
                                 modifier = Modifier.weight(1f),
@@ -158,9 +159,9 @@ internal fun StatisticsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Evolución Semestral", style = MaterialTheme.typography.titleMedium)
+                            Text(s.tr("Evolución Semestral", "Semester Evolution"), style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "Escala 0 - 20",
+                                text = s.tr("Escala 0 - 20", "Scale 0 - 20"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -168,7 +169,7 @@ internal fun StatisticsScreen(
                         Spacer(Modifier.height(DaioSpacing.md))
                         if (state.evolutionPoints.isEmpty()) {
                             Text(
-                                text = "Aún no hay calificaciones registradas para graficar.",
+                                text = s.tr("Aún no hay calificaciones registradas para graficar.", "No recorded grades to chart yet."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -184,12 +185,12 @@ internal fun StatisticsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = "— Promedio Ponderado",
+                                    text = s.tr("— Promedio Ponderado", "— Weighted Average"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                                 Text(
-                                    text = "Máximo: ${state.bestPeriodLabel}",
+                                    text = "${s.tr("Máximo", "Peak")}: ${state.bestPeriodLabel}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 )
                             }
@@ -199,12 +200,12 @@ internal fun StatisticsScreen(
 
                 // Performance by Subject
                 item {
-                    Text("Rendimiento por Asignatura", style = MaterialTheme.typography.titleMedium)
+                    Text(s.tr("Rendimiento por Asignatura", "Performance by Subject"), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioCard(variant = DaioCardVariant.Filled) {
                         if (state.subjectPerformances.isEmpty()) {
                             Text(
-                                text = "Sin asignaturas en este período.",
+                                text = s.tr("Sin asignaturas en este período.", "No subjects in this term."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -224,10 +225,10 @@ internal fun StatisticsScreen(
 
                 // Task Efficiency
                 item {
-                    Text("Eficiencia en Tareas y Entregas", style = MaterialTheme.typography.titleMedium)
+                    Text(s.tr("Eficiencia en Tareas y Entregas", "Task & Delivery Efficiency"), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(DaioSpacing.sm))
                     DaioStatCard(
-                        label = "Cumplimiento de entregas",
+                        label = s.tr("Cumplimiento de entregas", "On-time completion"),
                         value = state.onTimeRateLabel,
                         subtitle = state.tasksEfficiencySubtitle,
                         modifier = Modifier.fillMaxWidth(),
@@ -242,10 +243,10 @@ internal fun StatisticsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Simulador de Meta Académica", style = MaterialTheme.typography.titleMedium)
+                            Text(s.tr("Simulador de Meta Académica", "Academic Goal Simulator"), style = MaterialTheme.typography.titleMedium)
                             DaioStatusBadge(
                                 level = if (state.isGoalAchievable) DaioStatusLevel.Success else DaioStatusLevel.Warning,
-                                label = if (state.isGoalAchievable) "Alcanzable" else "Exigente",
+                                label = if (state.isGoalAchievable) s.tr("Alcanzable", "Achievable") else s.tr("Exigente", "Ambitious"),
                             )
                         }
                         Spacer(Modifier.height(DaioSpacing.md))
@@ -256,14 +257,14 @@ internal fun StatisticsScreen(
                             DaioTextField(
                                 value = state.targetAverageInput,
                                 onValueChange = onTargetAverageChange,
-                                label = "Meta deseada (/20)",
+                                label = s.tr("Meta deseada (/20)", "Target average (/20)"),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 modifier = Modifier.weight(1f),
                             )
                             DaioTextField(
                                 value = state.remainingCreditsInput,
                                 onValueChange = onRemainingCreditsChange,
-                                label = "Créditos por cursar",
+                                label = s.tr("Créditos por cursar", "Remaining credits"),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.weight(1f),
                             )
@@ -281,7 +282,7 @@ internal fun StatisticsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "Nota proyectada necesaria:",
+                                    text = s.tr("Nota proyectada necesaria:", "Projected grade needed:"),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.primary,
                                 )

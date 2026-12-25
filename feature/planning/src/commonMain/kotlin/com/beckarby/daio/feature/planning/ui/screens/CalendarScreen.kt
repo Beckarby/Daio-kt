@@ -185,7 +185,7 @@ internal fun CalendarScreen(
                     )
                     DaioStatusBadge(
                         level = DaioStatusLevel.Neutral,
-                        label = "${state.agendaItems.size} Actividades",
+                        label = "${state.agendaItems.size} ${strings.tr("Actividades", "Activities")}",
                     )
                 }
             }
@@ -193,8 +193,11 @@ internal fun CalendarScreen(
             if (state.agendaItems.isEmpty()) {
                 item {
                     DaioEmptyState(
-                        title = "Día libre",
-                        description = "No hay eventos, entregas ni clases programadas para esta fecha.",
+                        title = strings.tr("Día libre", "Free day"),
+                        description = strings.tr(
+                            "No hay eventos, entregas ni clases programadas para esta fecha.",
+                            "No events, deadlines or classes scheduled for this date.",
+                        ),
                         icon = { Icon(DaioIcons.Calendar, contentDescription = null) },
                     )
                 }
