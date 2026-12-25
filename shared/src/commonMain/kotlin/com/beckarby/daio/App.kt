@@ -179,6 +179,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
             idGenerator = idGenerator,
             clock = clock,
             syncEngine = syncEngine,
+            notifier = notifier,
         )
     }
     val integrationsRepository = remember {
@@ -256,11 +257,15 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
         }
     }
 
+    var lastAutoPendingSyncAt by remember { mutableStateOf(0L) }
     LaunchedEffect(isAuthenticated, activeUserId, syncStatus) {
         if (!isAuthenticated || activeUserId == "local-user") return@LaunchedEffect
         if (syncStatus is SyncStatus.Pending && connectivityMonitor.isOnline.value) {
-            delay(1500L)
+            val now = clock.nowMillis()
+            val waitMs = if (now - lastAutoPendingSyncAt < 30_000L) 30_000L else 2_000L
+            delay(waitMs)
             if (connectivityMonitor.isOnline.value) {
+                lastAutoPendingSyncAt = clock.nowMillis()
                 syncEngine.syncNow(activeUserId)
             }
         }
@@ -434,7 +439,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         clock = clock,
                         syncStatus = syncStatus,
                         isRemoteAccount = isRemoteAccount,
-                        isRefreshing = manualRefreshing || (isRemoteAccount && syncStatus == SyncStatus.Syncing),
+                        isRefreshing = manualRefreshing,
                         onRefresh = {
                             if (!manualRefreshing) {
                                 scope.launch {

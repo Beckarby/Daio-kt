@@ -521,30 +521,40 @@ internal fun MainShell(
         }
     }
 
-    val pendingOAuthCallback by GoogleOAuthDeepLinkBus.pending.collectAsState()
-    LaunchedEffect(pendingOAuthCallback, userId) {
-        val event = pendingOAuthCallback ?: return@LaunchedEffect
-        GoogleOAuthDeepLinkBus.consume()
-        val code = event.code
-        if (!code.isNullOrBlank()) {
-            googleConnectError = null
-            googleConnecting = true
-            val result = integrationsRepository.connectGoogleCalendar(
-                userId = userId,
-                authCode = code,
-                redirectUri = GoogleOAuthConfig.REDIRECT_URI,
-            )
-            googleConnecting = false
-            when (result) {
-                is AppResult.Success -> showGoogleConnectDialog = false
-                is AppResult.Failure -> {
-                    showGoogleConnectDialog = true
-                    googleConnectError = "No se pudo vincular automáticamente con el servidor."
+    LaunchedEffect(userId) {
+        GoogleOAuthDeepLinkBus.pending.collect { event ->
+            if (event == null) return@collect
+            GoogleOAuthDeepLinkBus.consume()
+            val code = event.code
+            if (!code.isNullOrBlank()) {
+                googleConnectError = null
+                googleConnecting = true
+                val result = integrationsRepository.connectGoogleCalendar(
+                    userId = userId,
+                    authCode = code,
+                    redirectUri = GoogleOAuthConfig.REDIRECT_URI,
+                )
+                googleConnecting = false
+                when (result) {
+                    is AppResult.Success -> showGoogleConnectDialog = false
+                    is AppResult.Failure -> {
+                        showGoogleConnectDialog = true
+                        googleConnectError = when (val err = result.error) {
+                            is com.beckarby.daio.core.common.AppError.Validation ->
+                                err.message ?: "El código de Google fue rechazado por el servidor."
+                            is com.beckarby.daio.core.common.AppError.Network ->
+                                "No se pudo contactar al servidor para vincular Google Calendar."
+                            is com.beckarby.daio.core.common.AppError.Unauthorized ->
+                                "Tu sesión expiró. Inicia sesión nuevamente para vincular Google Calendar."
+                            is com.beckarby.daio.core.common.AppError.Unknown ->
+                                err.message ?: "No se pudo vincular automáticamente con el servidor."
+                        }
+                    }
                 }
+            } else if (!event.error.isNullOrBlank()) {
+                showGoogleConnectDialog = true
+                googleConnectError = "Autorización cancelada o rechazada (${event.error})."
             }
-        } else if (!event.error.isNullOrBlank()) {
-            showGoogleConnectDialog = true
-            googleConnectError = "Autorización cancelada o rechazada (${event.error})."
         }
     }
 
