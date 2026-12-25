@@ -208,6 +208,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
     val scope = rememberCoroutineScope()
     var periodLoaded by remember { mutableStateOf(false) }
     var authInitialDestination by remember { mutableStateOf(AuthDestination.Welcome) }
+    var manualRefreshing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val initialToken = secureStorage.getToken()
@@ -433,6 +434,25 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         clock = clock,
                         syncStatus = syncStatus,
                         isRemoteAccount = isRemoteAccount,
+                        isRefreshing = manualRefreshing || (isRemoteAccount && syncStatus == SyncStatus.Syncing),
+                        onRefresh = {
+                            if (!manualRefreshing) {
+                                scope.launch {
+                                    manualRefreshing = true
+                                    try {
+                                        if (isRemoteAccount && connectivityMonitor.isOnline.value) {
+                                            syncEngine.syncNow(activeUserId)
+                                            settingsRepository.syncRemoteSettings(activeUserId)
+                                            integrationsRepository.syncRemoteIntegrations(activeUserId)
+                                        } else {
+                                            delay(350L)
+                                        }
+                                    } finally {
+                                        manualRefreshing = false
+                                    }
+                                }
+                            }
+                        },
                         onCreateAccountClick = {
                             scope.launch {
                                 authInitialDestination = AuthDestination.Register

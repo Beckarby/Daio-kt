@@ -4,23 +4,33 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -36,7 +46,9 @@ import com.beckarby.daio.core.platform.Notifier
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.beckarby.daio.core.common.ActivePeriod
 import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.common.AppResult
@@ -47,6 +59,7 @@ import com.beckarby.daio.core.designsystem.components.DaioBottomBar
 import com.beckarby.daio.core.designsystem.components.DaioBottomBarItem
 import com.beckarby.daio.core.designsystem.components.DaioButton
 import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
+import com.beckarby.daio.core.designsystem.components.DaioNavigationRail
 import com.beckarby.daio.core.designsystem.theme.daioOverlayTransitionSpec
 import com.beckarby.daio.core.designsystem.components.DaioIcons
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
@@ -96,6 +109,7 @@ enum class MainTab(val id: String, val label: String) {
     Settings("settings", "Ajustes"),
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MainShell(
     userId: String,
@@ -115,6 +129,8 @@ internal fun MainShell(
     clock: DaioClock,
     syncStatus: SyncStatus,
     isRemoteAccount: Boolean,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
     onCreateAccountClick: () -> Unit,
     onExportSubjectPdf: (suspend (subjectId: String, subjectName: String) -> String?)? = null,
     onExportProgramPdf: (suspend (curriculumId: String, programName: String) -> String?)? = null,
@@ -316,70 +332,106 @@ internal fun MainShell(
                     selectedTab == MainTab.Calendar ||
                     selectedTab == MainTab.Settings
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            if (!hideMainChrome || !isFlowTab) {
-                val tabTitle = when (selectedTab) {
-                    MainTab.Summary -> strings.tabSummary
-                    MainTab.Subjects -> strings.tabSubjects
-                    MainTab.Tasks -> strings.tabTasks
-                    MainTab.Calendar -> strings.tabCalendar
-                    MainTab.Settings -> strings.settingsTitle
+    val onSelectTabId: (String) -> Unit = { id ->
+        val nextTab = MainTab.entries.firstOrNull { it.id == id } ?: MainTab.Summary
+        if (nextTab == MainTab.Settings) {
+            settingsStartDestination = SettingsDestination.Home
+            hideMainChrome = false
+        }
+        selectedTab = nextTab
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isExpandedLayout = maxWidth >= 840.dp
+        val pullToRefreshState = rememberPullToRefreshState()
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = {
+                if (!hideMainChrome || !isFlowTab) {
+                    val tabTitle = when (selectedTab) {
+                        MainTab.Summary -> strings.tabSummary
+                        MainTab.Subjects -> strings.tabSubjects
+                        MainTab.Tasks -> strings.tabTasks
+                        MainTab.Calendar -> strings.tabCalendar
+                        MainTab.Settings -> strings.settingsTitle
+                    }
+                    DaioTopBar(
+                        title = tabTitle,
+                        centered = false,
+                        actions = {
+                            IconButton(onClick = { overlay = MainOverlay.Search }) {
+                                Icon(DaioIcons.Search, contentDescription = strings.searchContentDesc)
+                            }
+                            IconButton(onClick = { overlay = MainOverlay.Notifications }) {
+                                Icon(DaioIcons.Bell, contentDescription = strings.notificationsContentDesc)
+                            }
+                            IconButton(
+                                onClick = {
+                                    settingsStartDestination = SettingsDestination.Profile
+                                    selectedTab = MainTab.Settings
+                                },
+                            ) {
+                                Icon(DaioIcons.Person, contentDescription = strings.profileContentDesc)
+                            }
+                        },
+                    )
                 }
-                DaioTopBar(
-                    title = tabTitle,
-                    centered = false,
-                    actions = {
-                        IconButton(onClick = { overlay = MainOverlay.Search }) {
-                            Icon(DaioIcons.Search, contentDescription = "Búsqueda unificada")
-                        }
-                        IconButton(onClick = { overlay = MainOverlay.Notifications }) {
-                            Icon(DaioIcons.Bell, contentDescription = "Notificaciones")
-                        }
-                        IconButton(
-                            onClick = {
-                                settingsStartDestination = SettingsDestination.Profile
-                                selectedTab = MainTab.Settings
-                            },
+            },
+            bottomBar = {
+                if (!isExpandedLayout && (!hideMainChrome || !isFlowTab)) {
+                    DaioBottomBar(
+                        items = bottomItems,
+                        selectedId = MainTab.entries[pagerState.currentPage].id,
+                        onItemSelected = onSelectTabId,
+                    )
+                }
+            },
+        ) { innerPadding ->
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (isExpandedLayout && (!hideMainChrome || !isFlowTab)) {
+                        DaioNavigationRail(
+                            items = bottomItems,
+                            selectedId = MainTab.entries[pagerState.currentPage].id,
+                            onItemSelected = onSelectTabId,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .pullToRefresh(
+                                isRefreshing = isRefreshing,
+                                state = pullToRefreshState,
+                                enabled = !hideMainChrome,
+                                onRefresh = onRefresh,
+                            ),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .then(
+                                    if (isExpandedLayout) {
+                                        Modifier.widthIn(max = 960.dp).fillMaxWidth()
+                                    } else {
+                                        Modifier.fillMaxWidth()
+                                    },
+                                ),
                         ) {
-                            Icon(DaioIcons.Person, contentDescription = "Perfil de usuario")
-                        }
-                    },
-                )
-            }
-        },
-        bottomBar = {
-            if (!hideMainChrome || !isFlowTab) {
-                DaioBottomBar(
-                    items = bottomItems,
-                    selectedId = MainTab.entries[pagerState.currentPage].id,
-                    onItemSelected = { id ->
-                        val nextTab = MainTab.entries.firstOrNull { it.id == id } ?: MainTab.Summary
-                        if (nextTab == MainTab.Settings) {
-                            settingsStartDestination = SettingsDestination.Home
-                            hideMainChrome = false
-                        }
-                        selectedTab = nextTab
-                    },
-                )
-            }
-        },
-    ) { innerPadding ->
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                HorizontalPager(
-                    state = pagerState,
-                    userScrollEnabled = !hideMainChrome,
-                    beyondViewportPageCount = 0,
-                    modifier = Modifier.fillMaxSize(),
-                ) { page ->
+                            HorizontalPager(
+                                state = pagerState,
+                                userScrollEnabled = !hideMainChrome,
+                                beyondViewportPageCount = 0,
+                                modifier = Modifier.fillMaxSize(),
+                            ) { page ->
                     val tab = MainTab.entries[page]
                     when (tab) {
                         MainTab.Summary -> SummaryFlow(
@@ -454,6 +506,14 @@ internal fun MainShell(
                         )
                     }
                 }
+                        }
+                        PullToRefreshDefaults.Indicator(
+                            state = pullToRefreshState,
+                            isRefreshing = isRefreshing,
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
+                    }
+                }
             }
         }
     }
@@ -490,57 +550,63 @@ internal fun MainShell(
 
     if (showGoogleConnectDialog) {
         val isEnglish = DaioTheme.strings.tabSettings == "Settings"
-        AlertDialog(
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = { if (!googleConnecting) showGoogleConnectDialog = false },
-            title = {
-                Text(if (isEnglish) "Connect Google Calendar" else "Conectar Google Calendar")
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = DaioSpacing.lg)
+                    .padding(bottom = DaioSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
+            ) {
+                Text(
+                    text = if (isEnglish) "Connect Google Calendar" else "Conectar Google Calendar",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                )
+                Text(
+                    text = if (isEnglish) {
+                        "Authorize access in Google to sync your events automatically. After approving, you will return to DAIO automatically."
+                    } else {
+                        "Autoriza el acceso en Google para sincronizar tus eventos automáticamente. Al aprobar, volverás a DAIO de forma automática."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (googleConnecting) {
                     Text(
-                        text = if (isEnglish) {
-                            "Authorize access in Google to sync your events automatically. After approving, you will return to DAIO automatically."
-                        } else {
-                            "Autoriza el acceso en Google para sincronizar tus eventos automáticamente. Al aprobar, volverás a DAIO de forma automática."
-                        },
+                        text = if (isEnglish) "Linking your Google account..." else "Vinculando tu cuenta de Google...",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.primary,
                     )
-                    if (googleConnecting) {
-                        Text(
-                            text = if (isEnglish) "Linking your Google account..." else "Vinculando tu cuenta de Google...",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    if (googleConnectError != null) {
-                        Text(
-                            text = googleConnectError.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
                 }
-            },
-            confirmButton = {
-                TextButton(
+                if (googleConnectError != null) {
+                    Text(
+                        text = googleConnectError.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                DaioButton(
+                    text = if (isEnglish) "Authorize with Google" else "Autorizar con Google",
                     enabled = !googleConnecting,
                     onClick = {
                         googleConnectError = null
                         externalBrowser.openUrl(GoogleOAuthConfig.buildAuthorizationUrl())
                     },
-                ) {
-                    Text(if (isEnglish) "Authorize with Google" else "Autorizar con Google")
-                }
-            },
-            dismissButton = {
-                TextButton(
+                    variant = DaioButtonVariant.Primary,
+                )
+                DaioButton(
+                    text = DaioTheme.strings.cancelLabel,
                     enabled = !googleConnecting,
                     onClick = { showGoogleConnectDialog = false },
-                ) {
-                    Text(DaioTheme.strings.cancelLabel)
-                }
-            },
-        )
+                    variant = DaioButtonVariant.Secondary,
+                )
+            }
+        }
     }
 }
