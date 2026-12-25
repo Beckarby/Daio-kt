@@ -34,8 +34,8 @@ import com.beckarby.daio.core.designsystem.components.DaioButtonVariant
 import com.beckarby.daio.core.designsystem.components.DaioCard
 import com.beckarby.daio.core.designsystem.components.DaioCardVariant
 import com.beckarby.daio.core.designsystem.components.DaioEmptyState
-import com.beckarby.daio.core.designsystem.components.DaioFilterChip
 import com.beckarby.daio.core.designsystem.components.DaioIcons
+import com.beckarby.daio.core.designsystem.components.DaioSegmentedControl
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
@@ -98,42 +98,32 @@ fun NotificationsScreen(
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 if (onRefreshShares != null) {
-                    Row(
+                    val reminderLabel = if (state.unreadCount > 0) {
+                        "Recordatorios (${state.unreadCount})"
+                    } else {
+                        "Recordatorios"
+                    }
+                    val invitesLabel = if (incomingShares.isNotEmpty()) {
+                        "Invitaciones (${incomingShares.size})"
+                    } else {
+                        "Invitaciones"
+                    }
+                    DaioSegmentedControl(
+                        options = listOf(reminderLabel, invitesLabel),
+                        selectedIndex = if (showInvitationsTab) 1 else 0,
+                        onOptionSelected = { idx ->
+                            val nextShowInvitations = idx == 1
+                            if (nextShowInvitations && !showInvitationsTab) {
+                                showInvitationsTab = true
+                                onRefreshShares()
+                            } else {
+                                showInvitationsTab = nextShowInvitations
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = DaioSpacing.lg, vertical = DaioSpacing.sm),
-                        horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
-                    ) {
-                        val reminderLabel = if (state.unreadCount > 0) {
-                            "Recordatorios (${state.unreadCount})"
-                        } else {
-                            "Recordatorios"
-                        }
-                        val invitesLabel = if (incomingShares.isNotEmpty()) {
-                            "Invitaciones (${incomingShares.size})"
-                        } else {
-                            "Invitaciones"
-                        }
-                        DaioFilterChip(
-                            label = reminderLabel,
-                            selected = !showInvitationsTab,
-                            onClick = { showInvitationsTab = false },
-                            centerLabel = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        DaioFilterChip(
-                            label = invitesLabel,
-                            selected = showInvitationsTab,
-                            onClick = {
-                                if (!showInvitationsTab) {
-                                    showInvitationsTab = true
-                                    onRefreshShares()
-                                }
-                            },
-                            centerLabel = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                    )
                 }
 
                 if (showInvitationsTab) {

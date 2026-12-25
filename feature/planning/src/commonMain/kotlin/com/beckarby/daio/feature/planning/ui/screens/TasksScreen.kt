@@ -28,8 +28,8 @@ import com.beckarby.daio.core.designsystem.components.DaioCard
 import com.beckarby.daio.core.designsystem.components.DaioCardVariant
 import com.beckarby.daio.core.designsystem.components.DaioDialog
 import com.beckarby.daio.core.designsystem.components.DaioEmptyState
-import com.beckarby.daio.core.designsystem.components.DaioFilterChip
 import com.beckarby.daio.core.designsystem.components.DaioIcons
+import com.beckarby.daio.core.designsystem.components.DaioSegmentedControl
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
 import com.beckarby.daio.feature.planning.domain.model.TaskStatus
@@ -107,20 +107,13 @@ internal fun TasksScreen(
             }
 
             item {
-                Row(
+                val filters = TaskFilter.entries
+                DaioSegmentedControl(
+                    options = filters.map { it.label },
+                    selectedIndex = filters.indexOf(state.filter).coerceAtLeast(0),
+                    onOptionSelected = { idx -> onFilterSelected(filters[idx]) },
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
-                ) {
-                    TaskFilter.entries.forEach { filter ->
-                        DaioFilterChip(
-                            label = filter.label,
-                            selected = state.filter == filter,
-                            onClick = { onFilterSelected(filter) },
-                            centerLabel = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+                )
             }
 
             if (state.tasks.isEmpty()) {

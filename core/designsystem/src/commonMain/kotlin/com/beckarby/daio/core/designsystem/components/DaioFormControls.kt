@@ -1,15 +1,26 @@
 package com.beckarby.daio.core.designsystem.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -154,58 +165,94 @@ fun DaioSegmentedControl(
     onOptionSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (options.isEmpty()) return
+    val clampedIndex = selectedIndex.coerceIn(0, options.lastIndex)
+    val gap = 2.dp
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Row(
-            modifier = Modifier.padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
         ) {
-            options.forEachIndexed { index, label ->
-                val selected = index == selectedIndex
+            val count = options.size
+            val segmentWidth = ((maxWidth - gap * (count - 1)) / count).coerceAtLeast(0.dp)
+            val indicatorOffset by animateDpAsState(
+                targetValue = (segmentWidth + gap) * clampedIndex,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+                label = "segmentedIndicatorOffset",
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+            ) {
                 Surface(
                     modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = DaioSpacing.minTouchTarget)
-                        .clip(MaterialTheme.shapes.small)
-                        .clickable { onOptionSelected(index) },
+                        .offset(x = indicatorOffset)
+                        .width(segmentWidth)
+                        .fillMaxHeight(),
                     shape = MaterialTheme.shapes.small,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.surfaceContainerLowest
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    },
-                    shadowElevation = if (selected) 1.dp else 0.dp,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    shadowElevation = 1.dp,
+                ) {}
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
                 ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = DaioSpacing.xs, vertical = DaioSpacing.xs),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val baseStyle = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        )
-                        var adjustedStyle by remember(label, baseStyle.fontSize) { mutableStateOf<TextStyle?>(null) }
-                        val activeStyle = adjustedStyle ?: baseStyle
-                        Text(
-                            text = label,
-                            style = activeStyle,
-                            color = if (selected) {
+                    options.forEachIndexed { index, label ->
+                        val selected = index == clampedIndex
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val textColor by animateColorAsState(
+                            targetValue = if (selected) {
                                 MaterialTheme.colorScheme.onSurface
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Clip,
-                            onTextLayout = { result ->
-                                if (result.hasVisualOverflow && activeStyle.fontSize > 10.sp) {
-                                    adjustedStyle = activeStyle.copy(fontSize = (activeStyle.fontSize.value - 1f).sp)
-                                }
-                            },
+                            animationSpec = tween(durationMillis = 180),
+                            label = "segmentedTextColor",
                         )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = DaioSpacing.minTouchTarget)
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null,
+                                ) { onOptionSelected(index) }
+                                .padding(horizontal = 2.dp, vertical = DaioSpacing.xs),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val baseStyle = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            )
+                            var adjustedStyle by remember(label, baseStyle.fontSize) { mutableStateOf<TextStyle?>(null) }
+                            val activeStyle = adjustedStyle ?: baseStyle
+                            Text(
+                                text = label,
+                                style = activeStyle,
+                                color = textColor,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Clip,
+                                onTextLayout = { result ->
+                                    if (result.hasVisualOverflow && activeStyle.fontSize > 9.sp) {
+                                        adjustedStyle = activeStyle.copy(fontSize = (activeStyle.fontSize.value - 0.5f).sp)
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
