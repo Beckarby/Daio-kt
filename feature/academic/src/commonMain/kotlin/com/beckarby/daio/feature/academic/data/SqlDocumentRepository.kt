@@ -66,7 +66,7 @@ class SqlDocumentRepository(
             .uppercase()
             .take(6)
 
-        val remoteUpload = if (isOnline && input.subjectId != null && input.localPath != null && apiClient != null) {
+        val remoteUpload = if (userId != "local-user" && isOnline && input.subjectId != null && input.localPath != null && apiClient != null) {
             val bytes = documentActions.readDocumentBytes(input.localPath)
             if (bytes != null) {
                 apiClient.uploadSubjectDocument(
@@ -124,7 +124,7 @@ class SqlDocumentRepository(
         }
 
     private suspend fun processUploadQueueInternal(userId: String, isOnline: Boolean): AppResult<Int> {
-        if (!isOnline || apiClient == null) return AppResult.Success(0)
+        if (userId == "local-user" || !isOnline || apiClient == null) return AppResult.Success(0)
         val pending = database.documentQueries.selectPendingUploadDocuments(userId).executeAsList()
         if (pending.isEmpty()) return AppResult.Success(0)
 
@@ -188,7 +188,7 @@ class SqlDocumentRepository(
 
         val subjectId = row.subject_id
         val localPath = row.local_path
-        if (apiClient != null && subjectId != null && localPath != null) {
+        if (userId != "local-user" && apiClient != null && subjectId != null && localPath != null) {
             val bytes = documentActions.readDocumentBytes(localPath)
             if (bytes != null) {
                 when (
@@ -256,7 +256,7 @@ class SqlDocumentRepository(
             if (!isOnline) {
                 return AppResult.Failure(AppError.Network("Sin conexión para descargar este archivo"))
             }
-            if (apiClient != null) {
+            if (userId != "local-user" && apiClient != null) {
                 when (val download = apiClient.downloadDocument(documentId)) {
                     is AppResult.Success -> {
                         val savedPath = documentActions.writeDocumentBytes(row.file_name, download.value)
@@ -284,7 +284,9 @@ class SqlDocumentRepository(
 
     override suspend fun deleteDocument(userId: String, documentId: String): AppResult<Unit> =
         withContext(Dispatchers.Default) {
-            apiClient?.deleteDocument(documentId)
+            if (userId != "local-user") {
+                apiClient?.deleteDocument(documentId)
+            }
             val now = clock.nowMillis()
             database.documentQueries.softDeleteDocument(
                 deleted_at = now,

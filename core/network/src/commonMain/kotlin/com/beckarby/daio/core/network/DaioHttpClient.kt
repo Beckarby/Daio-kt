@@ -32,6 +32,9 @@ class SessionExpiryBus {
     }
 }
 
+private fun isLocalOnlyToken(token: String?): Boolean =
+    token == "daio-offline-session" || token?.startsWith("daio-token-") == true
+
 fun createDaioHttpClient(
     secureStorage: SecureStorage,
     sessionExpiryBus: SessionExpiryBus,
@@ -59,8 +62,11 @@ fun createDaioHttpClient(
         HttpResponseValidator {
             validateResponse { response ->
                 if (response.status == HttpStatusCode.Unauthorized) {
-                    secureStorage.clearToken()
-                    sessionExpiryBus.notifyExpired()
+                    val currentToken = secureStorage.getToken()
+                    if (!currentToken.isNullOrBlank() && !isLocalOnlyToken(currentToken)) {
+                        secureStorage.clearToken()
+                        sessionExpiryBus.notifyExpired()
+                    }
                 }
             }
         }
@@ -68,7 +74,7 @@ fun createDaioHttpClient(
 
     client.plugin(HttpSend).intercept { request ->
         val token = secureStorage.getToken()
-        if (!token.isNullOrBlank() && !request.headers.contains(HttpHeaders.Authorization)) {
+        if (!token.isNullOrBlank() && !isLocalOnlyToken(token) && !request.headers.contains(HttpHeaders.Authorization)) {
             request.headers.append(HttpHeaders.Authorization, "Bearer $token")
         }
         execute(request)

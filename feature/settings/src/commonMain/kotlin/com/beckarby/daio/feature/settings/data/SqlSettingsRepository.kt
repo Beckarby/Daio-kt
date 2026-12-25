@@ -85,17 +85,19 @@ class SqlSettingsRepository(
             current_semester_label = profile.currentSemesterLabel.trim(),
             updated_at = clock.nowMillis(),
         )
-        val parts = trimmedName.split(Regex("\\s+"), limit = 2)
-        apiClient?.updateProfile(
-            UpdateProfileRequestDto(
-                first_name = parts.firstOrNull().orEmpty(),
-                last_name = parts.getOrNull(1).orEmpty(),
-                phone = profile.phone.trim().ifBlank { null },
-                photo_path = profile.photoPath,
-                program_name = profile.programName.trim().ifBlank { null },
-                current_semester_label = profile.currentSemesterLabel.trim().ifBlank { null },
-            ),
-        )
+        if (userId != "local-user") {
+            val parts = trimmedName.split(Regex("\\s+"), limit = 2)
+            apiClient?.updateProfile(
+                UpdateProfileRequestDto(
+                    first_name = parts.firstOrNull().orEmpty(),
+                    last_name = parts.getOrNull(1).orEmpty(),
+                    phone = profile.phone.trim().ifBlank { null },
+                    photo_path = profile.photoPath,
+                    program_name = profile.programName.trim().ifBlank { null },
+                    current_semester_label = profile.currentSemesterLabel.trim().ifBlank { null },
+                ),
+            )
+        }
         return AppResult.Success(Unit)
     }
 
@@ -121,7 +123,7 @@ class SqlSettingsRepository(
             "webp" -> "image/webp"
             else -> "image/jpeg"
         }
-        val remotePhotoPath = if (client != null && bytes != null) {
+        val remotePhotoPath = if (userId != "local-user" && client != null && bytes != null) {
             when (val res = client.uploadProfilePhoto(fileName, bytes, mime)) {
                 is AppResult.Success -> res.value.photo_path ?: localPath
                 is AppResult.Failure -> return@withContext res
@@ -160,21 +162,24 @@ class SqlSettingsRepository(
             calendar_initial_view = updated.calendarInitialView.name,
             updated_at = clock.nowMillis(),
         )
-        apiClient?.updatePreferences(
-            UpdatePreferencesRequestDto(
-                theme = updated.themeMode.toBackendTheme(),
-                theme_id = updated.themeId.name,
-                language = updated.language.code,
-                font_scale_preset = updated.fontScalePreset.name,
-                calendar_initial_view = updated.calendarInitialView.name,
-                notifications_enabled = updated.pushNotificationsEnabled,
-                reminder_alerts_enabled = updated.reminderAlertsEnabled,
-            ),
-        )
+        if (userId != "local-user") {
+            apiClient?.updatePreferences(
+                UpdatePreferencesRequestDto(
+                    theme = updated.themeMode.toBackendTheme(),
+                    theme_id = updated.themeId.name,
+                    language = updated.language.code,
+                    font_scale_preset = updated.fontScalePreset.name,
+                    calendar_initial_view = updated.calendarInitialView.name,
+                    notifications_enabled = updated.pushNotificationsEnabled,
+                    reminder_alerts_enabled = updated.reminderAlertsEnabled,
+                ),
+            )
+        }
         AppResult.Success(Unit)
     }
 
     suspend fun syncRemoteSettings(userId: String) {
+        if (userId == "local-user") return
         val client = apiClient ?: return
         withContext(Dispatchers.Default) {
             when (val meResult = client.getCurrentUser()) {

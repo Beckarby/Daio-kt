@@ -40,4 +40,31 @@ class DaioHttpClientTest {
         assertNull(storage.getToken())
         assertEquals(Unit, bus.events.first())
     }
+
+    @Test
+    fun offlineSessionTokenIsNotSentAndNotClearedOn401() = runBlocking {
+        val storage = InMemorySecureStorage(initialToken = "daio-offline-session")
+        val bus = SessionExpiryBus()
+        var capturedAuthHeader: String? = "initial"
+
+        val mockEngine = MockEngine { request ->
+            capturedAuthHeader = request.headers[HttpHeaders.Authorization]
+            respond(
+                content = "",
+                status = HttpStatusCode.Unauthorized,
+            )
+        }
+
+        val client = createDaioHttpClient(
+            secureStorage = storage,
+            sessionExpiryBus = bus,
+            engine = mockEngine,
+        )
+
+        client.get("/auth/me")
+        client.close()
+
+        assertNull(capturedAuthHeader)
+        assertEquals("daio-offline-session", storage.getToken())
+    }
 }

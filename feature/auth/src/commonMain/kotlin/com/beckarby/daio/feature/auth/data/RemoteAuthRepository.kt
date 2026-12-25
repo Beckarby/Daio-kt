@@ -82,7 +82,10 @@ class RemoteAuthRepository(
         localFallback.resetPassword(token, newPassword)
 
     override suspend fun logout(): AppResult<Unit> {
-        apiClient.logout()
+        val token = secureStorage.getToken()
+        if (!token.isNullOrBlank() && token != "daio-offline-session" && !token.startsWith("daio-token-")) {
+            apiClient.logout()
+        }
         return localFallback.logout()
     }
 

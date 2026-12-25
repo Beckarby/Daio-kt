@@ -82,6 +82,7 @@ class SqlIntegrationsRepository(
             }
 
     suspend fun syncRemoteIntegrations(userId: String) {
+        if (userId == "local-user") return
         val client = apiClient ?: return
         withContext(Dispatchers.Default) {
             when (val labelsResult = client.listLabels()) {
@@ -149,7 +150,7 @@ class SqlIntegrationsRepository(
     private suspend fun searchUnifiedInternal(userId: String, query: String): List<SearchHit> {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return emptyList()
-        val remote = apiClient?.searchUnified(trimmed)
+        val remote = if (userId != "local-user") apiClient?.searchUnified(trimmed) else null
         if (remote is AppResult.Success && remote.value.isNotEmpty()) {
             return remote.value.map {
                 SearchHit(
@@ -191,7 +192,7 @@ class SqlIntegrationsRepository(
         if (trimmedName.isBlank()) {
             return AppResult.Failure(AppError.Validation(message = "Ingresa un nombre de etiqueta"))
         }
-        val remote = apiClient?.createLabel(trimmedName, trimmedColor)
+        val remote = if (userId != "local-user") apiClient?.createLabel(trimmedName, trimmedColor) else null
         val id = if (remote is AppResult.Success) remote.value.label_id else idGenerator.nextId()
         database.integrationsQueries.upsertLabelLocal(
             id = id,
@@ -206,7 +207,9 @@ class SqlIntegrationsRepository(
 
     override suspend fun deleteLabel(userId: String, labelId: String): AppResult<Unit> =
         withContext(Dispatchers.Default) {
-            apiClient?.deleteLabel(labelId)
+            if (userId != "local-user") {
+                apiClient?.deleteLabel(labelId)
+            }
             val now = clock.nowMillis()
             database.integrationsQueries.softDeleteLabel(now, now, labelId)
             syncEngine?.refreshPendingStatus(userId)
@@ -263,13 +266,15 @@ class SqlIntegrationsRepository(
             scheduled_at = triggerAtMillis,
             created_at = now,
         )
-        apiClient?.createReminder(
-            CreateReminderRequestDto(
-                reminder_title = trimmedTitle,
-                fk_task_id = relatedId,
-                dates = listOf(triggerAtMillis.toString()),
-            ),
-        )
+        if (userId != "local-user") {
+            apiClient?.createReminder(
+                CreateReminderRequestDto(
+                    reminder_title = trimmedTitle,
+                    fk_task_id = relatedId,
+                    dates = listOf(triggerAtMillis.toString()),
+                ),
+            )
+        }
         return AppResult.Success(id)
     }
 
@@ -299,7 +304,7 @@ class SqlIntegrationsRepository(
         redirectUri: String?,
     ): AppResult<GoogleIntegrationState> {
         val current = observeGoogleIntegration(userId).first()
-        val remote = if (authCode != "oauth-local-demo") {
+        val remote = if (userId != "local-user" && authCode != "oauth-local-demo") {
             apiClient?.connectGoogleIntegration(authCode, redirectUri)
         } else {
             null
@@ -345,7 +350,9 @@ class SqlIntegrationsRepository(
 
     override suspend fun disconnectGoogleCalendar(userId: String): AppResult<Unit> =
         withContext(Dispatchers.Default) {
-            apiClient?.disconnectGoogleIntegration()
+            if (userId != "local-user") {
+                apiClient?.disconnectGoogleIntegration()
+            }
             val current = observeGoogleIntegration(userId).first()
             database.integrationsQueries.upsertGoogleIntegration(
                 user_id = userId,
