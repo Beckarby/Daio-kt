@@ -166,7 +166,7 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: [android, ios]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.android.result == 'success' && needs.ios.result != 'failure'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -185,6 +185,7 @@ jobs:
           path: release-assets/android-debug
 
       - name: Download iOS Unsigned IPA
+        if: needs.ios.result == 'success'
         uses: actions/download-artifact@v8
         with:
           name: daio-ios-unsigned-ipa
@@ -195,7 +196,11 @@ jobs:
           mkdir -p dist
           cp release-assets/android-release/*.apk dist/Daio-android-release.apk
           cp release-assets/android-debug/*.apk dist/Daio-android-debug.apk
-          cp release-assets/ios/*.ipa dist/Daio-ios-unsigned.ipa
+          if [ -d release-assets/ios ] && compgen -G "release-assets/ios/*.ipa" >/dev/null; then
+            cp release-assets/ios/*.ipa dist/Daio-ios-unsigned.ipa
+          else
+            echo "iOS job was not completed (runner unavailable); publishing Android release assets only."
+          fi
           ls -lh dist/
 
       - name: Create or update GitHub Release
