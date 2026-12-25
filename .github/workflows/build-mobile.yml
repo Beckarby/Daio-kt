@@ -1,0 +1,160 @@
+name: Build Android & iOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_ios_ipa:
+        description: "Empaquetar .ipa sin firmar para dispositivo iOS (iphoneos)"
+        type: boolean
+        default: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android (Tests + Debug & Release APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Zulu)
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew
+
+      - name: Run JVM tests & build Android APKs
+        run: ./gradlew jvmTest :androidApp:assembleDebug :androidApp:assembleRelease --no-daemon --stacktrace
+
+      - name: Upload Android Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: daio-android-debug-apk
+          path: androidApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Android Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: daio-android-release-apk
+          path: androidApp/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    name: iOS (Simulator + Unsigned Device IPA)
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Zulu)
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Select latest Xcode
+        run: |
+          LATEST_XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$LATEST_XCODE" ]; then
+            sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          fi
+          xcodebuild -version
+          echo "JAVA_HOME=$JAVA_HOME"
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew
+
+      - name: Build iOS Simulator app (arm64 Debug)
+        run: |
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -target iosApp \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath iosApp/build/sim \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Build iOS Device app (arm64 Release, unsigned)
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_ios_ipa }}
+        run: |
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -target iosApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath iosApp/build/device \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package unsigned IPA
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_ios_ipa }}
+        run: |
+          APP_PATH=$(find iosApp/build/device/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "No se encontró el bundle .app en Release-iphoneos"
+            exit 1
+          fi
+          echo "Empaquetando $APP_PATH"
+          mkdir -p iosApp/build/ipa/Payload
+          cp -R "$APP_PATH" iosApp/build/ipa/Payload/
+          (cd iosApp/build/ipa && zip -qr Daio-kt-ios-unsigned.ipa Payload)
+          ls -lh iosApp/build/ipa/Daio-kt-ios-unsigned.ipa
+
+      - name: Upload iOS Simulator .app (zipped)
+        uses: actions/upload-artifact@v4
+        with:
+          name: daio-ios-simulator-app
+          path: iosApp/build/sim/Build/Products/Debug-iphonesimulator/*.app
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload iOS Unsigned IPA
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_ios_ipa }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: daio-ios-unsigned-ipa
+          path: iosApp/build/ipa/Daio-kt-ios-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
