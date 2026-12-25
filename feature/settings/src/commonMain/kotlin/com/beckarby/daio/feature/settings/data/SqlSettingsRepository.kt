@@ -123,13 +123,11 @@ class SqlSettingsRepository(
             "webp" -> "image/webp"
             else -> "image/jpeg"
         }
-        val remotePhotoPath = if (userId != "local-user" && client != null && bytes != null) {
+        if (userId != "local-user" && client != null && bytes != null) {
             when (val res = client.uploadProfilePhoto(fileName, bytes, mime)) {
-                is AppResult.Success -> res.value.photo_path ?: localPath
+                is AppResult.Success -> Unit
                 is AppResult.Failure -> return@withContext res
             }
-        } else {
-            localPath
         }
         database.userSettingsQueries.upsertProfile(
             user_id = userId,
@@ -137,12 +135,12 @@ class SqlSettingsRepository(
             email = current.email,
             email_verified = 0L,
             phone = current.phone,
-            photo_path = remotePhotoPath,
+            photo_path = localPath,
             program_name = current.programName,
             current_semester_label = current.currentSemesterLabel,
             updated_at = clock.nowMillis(),
         )
-        AppResult.Success(remotePhotoPath)
+        AppResult.Success(localPath)
     }
 
     override suspend fun updatePreferences(
@@ -185,6 +183,18 @@ class SqlSettingsRepository(
             when (val meResult = client.getCurrentUser()) {
                 is AppResult.Success -> {
                     val remote = meResult.value
+                    val existingLocal = observeProfile(userId).first().photoPath
+                    val resolvedPhotoPath = when {
+                        !existingLocal.isNullOrBlank() && documentActions.readDocumentBytes(existingLocal) != null -> existingLocal
+                        !remote.photo_path.isNullOrBlank() -> {
+                            when (val dl = client.downloadProfilePhoto()) {
+                                is AppResult.Success -> documentActions.writeDocumentBytes("profile_avatar.jpg", dl.value)
+                                    ?: remote.photo_path
+                                is AppResult.Failure -> remote.photo_path
+                            }
+                        }
+                        else -> existingLocal
+                    }
                     val fullName = listOf(remote.users_first_name, remote.users_last_name)
                         .filter { it.isNotBlank() }
                         .joinToString(" ")
@@ -195,7 +205,7 @@ class SqlSettingsRepository(
                         email = remote.users_username,
                         email_verified = 0L,
                         phone = remote.phone.orEmpty(),
-                        photo_path = remote.photo_path,
+                        photo_path = resolvedPhotoPath,
                         program_name = remote.program_name.orEmpty(),
                         current_semester_label = remote.current_semester_label.orEmpty(),
                         updated_at = clock.nowMillis(),

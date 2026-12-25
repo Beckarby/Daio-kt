@@ -50,6 +50,7 @@ import com.beckarby.daio.core.platform.createPlatformFilePicker
 import com.beckarby.daio.core.sync.SyncStatus
 import com.beckarby.daio.feature.settings.domain.model.UserProfile
 import com.beckarby.daio.feature.settings.presentation.summaryLabel
+import com.beckarby.daio.feature.settings.ui.components.ProfileAvatarImage
 import kotlinx.coroutines.launch
 
 /**
@@ -111,20 +112,10 @@ internal fun ProfileScreen(
                         verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm),
                     ) {
                         Box(contentAlignment = Alignment.BottomEnd) {
-                            Box(
-                                modifier = Modifier
-                                    .size(84.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = DaioIcons.Person,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(40.dp),
-                                )
-                            }
+                            ProfileAvatarImage(
+                                photoPath = draft.photoPath,
+                                size = 84.dp,
+                            )
                             Surface(
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.primary,
@@ -132,18 +123,18 @@ internal fun ProfileScreen(
                                 IconButton(
                                     onClick = {
                                         scope.launch {
-                                            val picked = filePicker.pickFile()
+                                            val picked = filePicker.pickFile(listOf("image/*"))
                                             if (picked != null) {
                                                 onUpdateDraft { it.copy(photoPath = picked.uriOrPath) }
                                                 onUploadPhoto?.invoke(picked.uriOrPath, picked.name)
                                             }
                                         }
                                     },
-                                    modifier = Modifier.size(48.dp),
+                                    modifier = Modifier.size(40.dp),
                                 ) {
                                     Icon(
                                         imageVector = DaioIcons.Camera,
-                                        contentDescription = "Cambiar foto",
+                                        contentDescription = strings.tr("Cambiar foto", "Change photo"),
                                         tint = MaterialTheme.colorScheme.onPrimary,
                                         modifier = Modifier.size(16.dp),
                                     )
@@ -221,13 +212,13 @@ internal fun ProfileScreen(
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             )
                             Text(
-                                text = "Actualiza tu contraseña de acceso",
+                                text = strings.tr("Actualiza tu contraseña de acceso", "Update your account password"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         TextButton(onClick = onChangePasswordClick) {
-                            Text("Cambiar >")
+                            Text(strings.tr("Cambiar >", "Change >"))
                         }
                     }
                 }
@@ -237,7 +228,7 @@ internal fun ProfileScreen(
                     Spacer(Modifier.height(4.dp))
                     if (isRemoteAccount) {
                         Text(
-                            text = syncStatus.summaryLabel(),
+                            text = syncStatus.summaryLabel(strings),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

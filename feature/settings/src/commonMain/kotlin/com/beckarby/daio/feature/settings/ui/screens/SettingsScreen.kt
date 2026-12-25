@@ -60,6 +60,7 @@ import com.beckarby.daio.feature.settings.domain.model.FontScalePreset
 import com.beckarby.daio.feature.settings.presentation.BackupDialogState
 import com.beckarby.daio.feature.settings.presentation.SettingsUiState
 import com.beckarby.daio.feature.settings.presentation.summaryLabel
+import com.beckarby.daio.feature.settings.ui.components.ProfileAvatarImage
 
 /**
  * 21_Configuracion
@@ -134,19 +135,10 @@ internal fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = DaioIcons.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
+                        ProfileAvatarImage(
+                            photoPath = state.profile.photoPath,
+                            size = 48.dp,
+                        )
                         Spacer(Modifier.width(DaioSpacing.md))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -178,7 +170,7 @@ internal fun SettingsScreen(
                     Spacer(Modifier.height(4.dp))
                     if (isRemoteAccount) {
                         Text(
-                            text = syncStatus.summaryLabel(),
+                            text = syncStatus.summaryLabel(strings),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -263,7 +255,7 @@ internal fun SettingsScreen(
                     if (state.activePeriod != null) {
                         Spacer(Modifier.height(DaioSpacing.xs))
                         Text(
-                            text = "Ciclo Académico Actual: ${state.activePeriod.name} (${state.activePeriod.totalWeeks} semanas)",
+                            text = "${strings.tr("Ciclo Académico Actual", "Current Academic Term")}: ${state.activePeriod.name} (${state.activePeriod.totalWeeks} ${strings.tr("semanas", "weeks")})",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
