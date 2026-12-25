@@ -15,6 +15,8 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true
+            binaryOption("bundleId", "com.beckarby.daio.shared")
+            linkerOpts("-lsqlite3")
         }
     }
     jvm()
