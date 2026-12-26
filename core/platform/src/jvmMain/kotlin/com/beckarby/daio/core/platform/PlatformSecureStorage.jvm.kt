@@ -8,6 +8,7 @@ import java.util.prefs.Preferences
 private class JvmPreferencesSecureStorage : SecureStorage {
     private val prefs = Preferences.userRoot().node("com.beckarby.daio.secure")
     private val key = "session_token"
+    private val userIdKey = "session_user_id"
     private val state = MutableStateFlow(prefs.get(key, null))
 
     override val tokenFlow: Flow<String?> = state.asStateFlow()
@@ -22,8 +23,16 @@ private class JvmPreferencesSecureStorage : SecureStorage {
 
     override suspend fun clearToken() {
         prefs.remove(key)
+        prefs.remove(userIdKey)
         prefs.flush()
         state.value = null
+    }
+
+    override suspend fun getUserId(): String? = prefs.get(userIdKey, null)
+
+    override suspend fun saveUserId(userId: String) {
+        prefs.put(userIdKey, userId)
+        prefs.flush()
     }
 }
 

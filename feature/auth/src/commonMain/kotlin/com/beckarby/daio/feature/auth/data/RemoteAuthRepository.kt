@@ -29,18 +29,24 @@ class RemoteAuthRepository(
         return when (val res = apiClient.login(username = email, password = password)) {
             is AppResult.Success -> {
                 val dto = res.value
+                val resolvedUserId = dto.user.users_id.ifBlank { "local-user" }
+                secureStorage.saveUserId(resolvedUserId)
                 secureStorage.saveToken(dto.token)
                 AppResult.Success(
                     AuthSession(
                         token = dto.token,
                         email = dto.user.users_username,
                         fullName = "${dto.user.users_first_name} ${dto.user.users_last_name}".trim(),
-                        userId = dto.user.users_id.ifBlank { "local-user" },
+                        userId = resolvedUserId,
                     ),
                 )
             }
             is AppResult.Failure -> when (res.error) {
-                is AppError.Network -> localFallback.login(email, password, rememberSession)
+                is AppError.Network -> AppResult.Failure(
+                    AppError.Validation(
+                        message = "Sin conexión con el servidor. Verifica tu internet o usa «Continuar sin conexión».",
+                    ),
+                )
                 else -> res
             }
         }
@@ -58,18 +64,24 @@ class RemoteAuthRepository(
         return when (val res = apiClient.register(email, password, firstName, lastName)) {
             is AppResult.Success -> {
                 val dto = res.value
+                val resolvedUserId = dto.user.users_id.ifBlank { "local-user" }
+                secureStorage.saveUserId(resolvedUserId)
                 secureStorage.saveToken(dto.token)
                 AppResult.Success(
                     AuthSession(
                         token = dto.token,
                         email = dto.user.users_username,
                         fullName = "${dto.user.users_first_name} ${dto.user.users_last_name}".trim(),
-                        userId = dto.user.users_id.ifBlank { "local-user" },
+                        userId = resolvedUserId,
                     ),
                 )
             }
             is AppResult.Failure -> when (res.error) {
-                is AppError.Network -> localFallback.register(fullName, email, password)
+                is AppError.Network -> AppResult.Failure(
+                    AppError.Validation(
+                        message = "Sin conexión con el servidor. Verifica tu internet o usa «Continuar sin conexión».",
+                    ),
+                )
                 else -> res
             }
         }
@@ -89,8 +101,10 @@ class RemoteAuthRepository(
         return localFallback.logout()
     }
 
-    override suspend fun continueOffline(): AppResult<AuthSession> =
-        localFallback.continueOffline()
+    override suspend fun continueOffline(): AppResult<AuthSession> {
+        secureStorage.saveUserId("local-user")
+        return localFallback.continueOffline()
+    }
 
     override suspend fun simulateSessionExpired() {
         localFallback.simulateSessionExpired()

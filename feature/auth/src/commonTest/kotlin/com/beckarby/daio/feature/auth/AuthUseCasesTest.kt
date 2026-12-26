@@ -38,7 +38,6 @@ class AuthUseCasesTest {
             email = "carlos@ejemplo.com",
             password = "Password1",
             confirmPassword = "Password1",
-            acceptedTerms = true,
         )
         assertIs<AppResult.Success<*>>(regResult)
         assertTrue(repository.isAuthenticated.first())

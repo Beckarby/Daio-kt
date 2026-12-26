@@ -61,7 +61,6 @@ class RegisterUseCase(
         email: String,
         password: String,
         confirmPassword: String,
-        acceptedTerms: Boolean,
     ): AppResult<AuthSession> {
         val errors = buildMap {
             if (fullName.trim().length < 2) {
@@ -75,9 +74,6 @@ class RegisterUseCase(
             }
             if (confirmPassword != password) {
                 put("confirmPassword", "Las contraseñas no coinciden")
-            }
-            if (!acceptedTerms) {
-                put("terms", "Debes aceptar los términos y la política de privacidad")
             }
         }
         if (errors.isNotEmpty()) {

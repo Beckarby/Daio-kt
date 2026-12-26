@@ -21,6 +21,7 @@ private class AndroidKeystoreSecureStorage(
     private val keyAlias = "daio_session_key"
     private val tokenKey = "encrypted_session_token"
     private val ivKey = "encrypted_session_iv"
+    private val userIdKey = "session_user_id"
 
     private val state = MutableStateFlow(readDecryptedToken())
 
@@ -40,8 +41,14 @@ private class AndroidKeystoreSecureStorage(
     }
 
     override suspend fun clearToken() {
-        prefs.edit().remove(tokenKey).remove(ivKey).apply()
+        prefs.edit().remove(tokenKey).remove(ivKey).remove(userIdKey).apply()
         state.value = null
+    }
+
+    override suspend fun getUserId(): String? = prefs.getString(userIdKey, null)
+
+    override suspend fun saveUserId(userId: String) {
+        prefs.edit().putString(userIdKey, userId).apply()
     }
 
     private fun readDecryptedToken(): String? {

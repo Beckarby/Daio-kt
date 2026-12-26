@@ -40,9 +40,10 @@ fun AuthFlow(
     repository: AuthRepository,
     onAuthenticated: (AuthSession) -> Unit,
     initialDestination: AuthDestination = AuthDestination.Welcome,
+    sessionKey: Int = 0,
 ) {
-    val viewModel: AuthViewModel = viewModel { AuthViewModel(repository) }
-    val backStack = remember(initialDestination) { mutableStateListOf(initialDestination) }
+    val viewModel: AuthViewModel = viewModel(key = "auth-$sessionKey") { AuthViewModel(repository) }
+    val backStack = remember(initialDestination, sessionKey) { mutableStateListOf(initialDestination) }
     val current = backStack.lastOrNull() ?: AuthDestination.Welcome
 
     fun navigateTo(destination: AuthDestination) {
@@ -112,7 +113,6 @@ fun AuthFlow(
                 onEmailChange = viewModel::onRegisterEmailChange,
                 onPasswordChange = viewModel::onRegisterPasswordChange,
                 onConfirmPasswordChange = viewModel::onRegisterConfirmPasswordChange,
-                onTermsChange = viewModel::onRegisterTermsChange,
                 onSubmitClick = viewModel::submitRegister,
                 onLoginClick = { navigateTo(AuthDestination.Login) },
             )

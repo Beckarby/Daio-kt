@@ -111,6 +111,9 @@ DELETE FROM task_criterion WHERE user_id = ?;
 deleteTaskAttachmentsByUser:
 DELETE FROM task_attachment WHERE user_id = ?;
 
+deleteTaskLogsByUser:
+DELETE FROM task_log WHERE user_id = ?;
+
 deleteTasksByUser:
 DELETE FROM task WHERE user_id = ?;
 

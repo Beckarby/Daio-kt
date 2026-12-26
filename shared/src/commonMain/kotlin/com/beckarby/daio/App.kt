@@ -207,37 +207,69 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
         .collectAsState(initial = UserPreferences())
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var sessionResolved by remember { mutableStateOf(false) }
     var periodLoaded by remember { mutableStateOf(false) }
     var authInitialDestination by remember { mutableStateOf(AuthDestination.Welcome) }
+    var authSessionKey by remember { mutableStateOf(0) }
     var manualRefreshing by remember { mutableStateOf(false) }
+
+    fun resetClientSession(nextAuthDestination: AuthDestination = AuthDestination.Welcome) {
+        authInitialDestination = nextAuthDestination
+        authSessionKey += 1
+        activePeriodStore.set(null)
+        syncEngine.resetSession()
+        periodLoaded = false
+        activeUserId = "local-user"
+    }
 
     LaunchedEffect(Unit) {
         val initialToken = secureStorage.getToken()
+        val savedUserId = secureStorage.getUserId()?.takeIf { it.isNotBlank() }
         if (initialToken == "daio-offline-session") {
+            activeUserId = "local-user"
             withContext(Dispatchers.Default) {
-                onboardingStore.loadActivePeriod(activeUserId)
+                onboardingStore.loadActivePeriod("local-user")
             }
             if (activePeriodStore.activePeriod.value == null) {
                 authRepository.logout()
             }
+            sessionResolved = true
         } else if (!initialToken.isNullOrBlank() && !initialToken.startsWith("daio-token-")) {
+            if (savedUserId != null) {
+                activeUserId = savedUserId
+                sessionResolved = true
+            }
             when (val me = apiClient.getCurrentUser()) {
                 is AppResult.Success -> {
-                    val resolvedId = me.value.users_id.ifBlank { "local-user" }
+                    val resolvedId = me.value.users_id.ifBlank { savedUserId ?: "local-user" }
+                    secureStorage.saveUserId(resolvedId)
                     activeUserId = resolvedId
+                    sessionResolved = true
                     settingsRepository.syncRemoteSettings(resolvedId)
                     integrationsRepository.syncRemoteIntegrations(resolvedId)
                     syncEngine.syncNow(resolvedId)
                 }
-                is AppResult.Failure -> Unit
+                is AppResult.Failure -> {
+                    sessionResolved = true
+                }
             }
+        } else {
+            sessionResolved = true
         }
     }
 
-    LaunchedEffect(isAuthenticated, activeUserId) {
+    LaunchedEffect(isAuthenticated, activeUserId, sessionResolved) {
+        if (!sessionResolved) return@LaunchedEffect
         if (isAuthenticated) {
-            withContext(Dispatchers.Default) {
+            periodLoaded = false
+            var loaded = withContext(Dispatchers.Default) {
                 onboardingStore.loadActivePeriod(activeUserId)
+            }
+            if (loaded == null && activeUserId != "local-user" && connectivityMonitor.isOnline.value) {
+                syncEngine.syncNow(activeUserId)
+                loaded = withContext(Dispatchers.Default) {
+                    onboardingStore.loadActivePeriod(activeUserId)
+                }
             }
             periodLoaded = true
         } else {
@@ -328,6 +360,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
 
     LaunchedEffect(authRepository, sessionExpiryBus) {
         merge(authRepository.sessionExpiredEvents, sessionExpiryBus.events).collect {
+            resetClientSession(AuthDestination.Login)
             snackbarHostState.showSnackbar("Tu sesión expiró (401). Inicia sesión nuevamente.")
         }
     }
@@ -346,6 +379,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
     ) {
         val currentPeriod = activePeriod
         val rootState: RootScreenState = when {
+            !sessionResolved -> RootScreenState.LoadingPeriod
             !isAuthenticated -> RootScreenState.Auth
             !periodLoaded -> RootScreenState.LoadingPeriod
             currentPeriod == null -> RootScreenState.FirstUse
@@ -370,19 +404,30 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         onAuthenticated = { session ->
                             authInitialDestination = AuthDestination.Welcome
                             val resolvedUserId = session.userId.ifBlank { "local-user" }
+                            syncEngine.resetSession()
+                            activePeriodStore.set(null)
+                            periodLoaded = false
                             activeUserId = resolvedUserId
+                            sessionResolved = true
                             scope.launch {
-                                val current = settingsRepository.observeProfile(resolvedUserId).first()
-                                settingsRepository.saveProfile(
-                                    userId = resolvedUserId,
-                                    profile = current.copy(
-                                        fullName = session.fullName.ifBlank { current.fullName },
-                                        email = session.email.ifBlank { current.email },
-                                    ),
-                                )
+                                secureStorage.saveUserId(resolvedUserId)
+                                if (resolvedUserId != "local-user") {
+                                    settingsRepository.syncRemoteSettings(resolvedUserId)
+                                    integrationsRepository.syncRemoteIntegrations(resolvedUserId)
+                                } else {
+                                    val current = settingsRepository.observeProfile(resolvedUserId).first()
+                                    settingsRepository.saveProfile(
+                                        userId = resolvedUserId,
+                                        profile = current.copy(
+                                            fullName = session.fullName.ifBlank { current.fullName },
+                                            email = session.email.ifBlank { current.email },
+                                        ),
+                                    )
+                                }
                             }
                         },
                         initialDestination = authInitialDestination,
+                        sessionKey = authSessionKey,
                     )
 
                     RootScreenState.LoadingPeriod -> Box(
@@ -406,6 +451,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                                         totalWeeks = totalWeeks,
                                         currentWeek = currentWeek,
                                     )
+                                    syncEngine.refreshPendingStatus(activeUserId)
                                 }
                                 val current = settingsRepository.observeProfile(activeUserId).first()
                                 settingsRepository.saveProfile(
@@ -460,9 +506,8 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         },
                         onCreateAccountClick = {
                             scope.launch {
-                                authInitialDestination = AuthDestination.Register
                                 authRepository.logout()
-                                activeUserId = "local-user"
+                                resetClientSession(AuthDestination.Register)
                             }
                         },
                         onExportSubjectPdf = if (isRemoteAccount) {
@@ -477,10 +522,19 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         },
                         onExportProgramPdf = if (isRemoteAccount) {
                             { curriculumId, programName ->
-                                exportPdfHelper(
-                                    fileName = "daio-pensum-${sanitizePdfName(programName)}.pdf",
-                                    fetch = { apiClient.exportProgramPdf(curriculumId) },
+                                val resolvedProgramId = resolveRemoteInstitutionProgramId(
+                                    apiClient = apiClient,
+                                    curriculumId = curriculumId,
+                                    programName = programName,
                                 )
+                                if (resolvedProgramId == null) {
+                                    "Este pensum es local y no tiene un programa en la nube asociado para exportar en PDF."
+                                } else {
+                                    exportPdfHelper(
+                                        fileName = "daio-pensum-${sanitizePdfName(programName)}.pdf",
+                                        fetch = { apiClient.exportProgramPdf(resolvedProgramId) },
+                                    )
+                                }
                             }
                         } else {
                             null
@@ -618,17 +672,14 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         },
                         onLogoutClick = {
                             scope.launch {
-                                authInitialDestination = AuthDestination.Welcome
                                 authRepository.logout()
-                                activeUserId = "local-user"
+                                resetClientSession(AuthDestination.Welcome)
                             }
                         },
                         onAccountDeleted = {
                             scope.launch {
-                                authInitialDestination = AuthDestination.Welcome
-                                activePeriodStore.set(null)
                                 authRepository.logout()
-                                activeUserId = "local-user"
+                                resetClientSession(AuthDestination.Welcome)
                             }
                         },
                     )
@@ -653,6 +704,25 @@ private fun sanitizePdfName(raw: String): String =
         .trim('-')
         .ifBlank { "reporte" }
         .take(40)
+
+private suspend fun resolveRemoteInstitutionProgramId(
+    apiClient: com.beckarby.daio.core.network.DaioApiClient,
+    curriculumId: String,
+    programName: String,
+): String? {
+    val currs = (apiClient.listCurriculums() as? AppResult.Success)?.value.orEmpty()
+    currs.firstOrNull { it.curriculum_id == curriculumId }?.let { return it.fk_institution_degree_id }
+    val normalizedName = programName.trim()
+    if (normalizedName.isBlank()) return null
+    val progs = (apiClient.listPrograms() as? AppResult.Success)?.value.orEmpty()
+    val matchingProgIds = progs
+        .filter { it.program_name.trim().equals(normalizedName, ignoreCase = true) }
+        .map { it.program_id }
+        .toSet()
+    if (matchingProgIds.isEmpty()) return null
+    val links = (apiClient.listInstitutionPrograms() as? AppResult.Success)?.value.orEmpty()
+    return links.firstOrNull { it.fk_program_id in matchingProgIds }?.institution_program_id
+}
 
 private suspend fun exportPdfHelper(
     fileName: String,

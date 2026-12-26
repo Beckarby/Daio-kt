@@ -124,10 +124,6 @@ class AuthViewModel(
         _registerState.update { it.copy(confirmPassword = value, confirmPasswordError = null, generalError = null) }
     }
 
-    fun onRegisterTermsChange(checked: Boolean) {
-        _registerState.update { it.copy(acceptedTerms = checked, termsError = null) }
-    }
-
     fun submitRegister() {
         val state = _registerState.value
         if (state.isLoading) return
@@ -139,7 +135,6 @@ class AuthViewModel(
                 email = state.email,
                 password = state.password,
                 confirmPassword = state.confirmPassword,
-                acceptedTerms = true,
             )
             when (result) {
                 is AppResult.Success -> {
@@ -155,7 +150,6 @@ class AuthViewModel(
                             emailError = validation?.fieldErrors?.get("email"),
                             passwordError = validation?.fieldErrors?.get("password"),
                             confirmPasswordError = validation?.fieldErrors?.get("confirmPassword"),
-                            termsError = validation?.fieldErrors?.get("terms"),
                             generalError = if (validation == null) "No se pudo crear la cuenta" else validation.message,
                         )
                     }

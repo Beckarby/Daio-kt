@@ -89,8 +89,8 @@ class SqlSettingsRepository(
             val parts = trimmedName.split(Regex("\\s+"), limit = 2)
             apiClient?.updateProfile(
                 UpdateProfileRequestDto(
-                    first_name = parts.firstOrNull().orEmpty(),
-                    last_name = parts.getOrNull(1).orEmpty(),
+                    first_name = parts.firstOrNull()?.takeIf { it.isNotBlank() },
+                    last_name = parts.getOrNull(1)?.takeIf { it.isNotBlank() },
                     phone = profile.phone.trim().ifBlank { null },
                     photo_path = profile.photoPath,
                     program_name = profile.programName.trim().ifBlank { null },
@@ -187,8 +187,9 @@ class SqlSettingsRepository(
                     val resolvedPhotoPath = when {
                         !existingLocal.isNullOrBlank() && documentActions.readDocumentBytes(existingLocal) != null -> existingLocal
                         !remote.photo_path.isNullOrBlank() -> {
+                            val safeUserTag = userId.filter { it.isLetterOrDigit() }.take(16).ifBlank { "user" }
                             when (val dl = client.downloadProfilePhoto()) {
-                                is AppResult.Success -> documentActions.writeDocumentBytes("profile_avatar.jpg", dl.value)
+                                is AppResult.Success -> documentActions.writeDocumentBytes("profile_avatar_$safeUserTag.jpg", dl.value)
                                     ?: remote.photo_path
                                 is AppResult.Failure -> remote.photo_path
                             }
@@ -203,7 +204,7 @@ class SqlSettingsRepository(
                         user_id = userId,
                         full_name = fullName,
                         email = remote.users_username,
-                        email_verified = 0L,
+                        email_verified = if (remote.email_verified) 1L else 0L,
                         phone = remote.phone.orEmpty(),
                         photo_path = resolvedPhotoPath,
                         program_name = remote.program_name.orEmpty(),
@@ -312,7 +313,7 @@ class SqlSettingsRepository(
         val themeMode = DaioThemeMode.entries.firstOrNull { it.name == payload.preferences.themeMode }
             ?: DaioThemeMode.Light
 
-        saveProfile(
+        val profileResult = saveProfile(
             userId = userId,
             profile = UserProfile(
                 userId = userId,
@@ -324,6 +325,9 @@ class SqlSettingsRepository(
                 currentSemesterLabel = payload.profile.currentSemesterLabel,
             ),
         )
+        if (profileResult is AppResult.Failure) {
+            return profileResult
+        }
         updatePreferences(userId) {
             UserPreferences(
                 language = AppLanguage.fromCode(payload.preferences.languageCode),
@@ -365,6 +369,7 @@ class SqlSettingsRepository(
             q.deleteEventsByUser(userId)
             q.deleteTaskCriteriaByUser(userId)
             q.deleteTaskAttachmentsByUser(userId)
+            q.deleteTaskLogsByUser(userId)
             q.deleteTasksByUser(userId)
             q.deleteEvaluationsByUser(userId)
             q.deleteScheduleBlocksByUser(userId)
