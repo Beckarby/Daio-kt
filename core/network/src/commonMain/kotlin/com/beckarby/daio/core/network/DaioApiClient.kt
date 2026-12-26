@@ -32,9 +32,12 @@ import com.beckarby.daio.core.network.dto.TaskLogDto
 import com.beckarby.daio.core.network.dto.UpdatePreferencesRequestDto
 import com.beckarby.daio.core.network.dto.UpdateProfileRequestDto
 import com.beckarby.daio.core.network.dto.UserPreferencesDto
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.delete
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
@@ -136,7 +139,10 @@ class DaioApiClient(
             )
         }
         if (response.status == HttpStatusCode.Unauthorized) {
-            return AppResult.Failure(AppError.Validation(message = "La contraseña actual es incorrecta."))
+            return AppResult.Failure(AppError.Unauthorized)
+        }
+        if (response.status == HttpStatusCode.BadRequest) {
+            return AppResult.Failure(AppError.Validation(message = "La contraseña actual es incorrecta o la nueva contraseña no cumple los requisitos."))
         }
         if (!response.status.isSuccess()) {
             return AppResult.Failure(AppError.Validation(message = "No se pudo cambiar la contraseña (${response.status.value})"))
@@ -160,6 +166,7 @@ class DaioApiClient(
         bytes: ByteArray,
         mimeType: String = "image/jpeg",
     ): AppResult<AuthUserDto> = safeCall {
+        val safeName = sanitizeMultipartFileName(fileName)
         val response = httpClient.submitFormWithBinaryData(
             url = "auth/me/photo",
             formData = formData {
@@ -168,11 +175,16 @@ class DaioApiClient(
                     value = bytes,
                     headers = Headers.build {
                         append(HttpHeaders.ContentType, mimeType)
-                        append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                        append(HttpHeaders.ContentDisposition, "filename=\"$safeName\"")
                     },
                 )
             },
-        )
+        ) {
+            timeout {
+                requestTimeoutMillis = 60_000
+                socketTimeoutMillis = 60_000
+            }
+        }
         if (response.status == HttpStatusCode.Unauthorized) {
             return AppResult.Failure(AppError.Unauthorized)
         }
@@ -211,6 +223,10 @@ class DaioApiClient(
 
     suspend fun sync(payload: SyncPayloadDto): AppResult<SyncResponseDto> = safeCall {
         val response = httpClient.post("sync") {
+            timeout {
+                requestTimeoutMillis = 30_000
+                socketTimeoutMillis = 30_000
+            }
             contentType(ContentType.Application.Json)
             setBody(payload)
         }
@@ -296,6 +312,7 @@ class DaioApiClient(
         bytes: ByteArray,
         mimeType: String = "application/octet-stream",
     ): AppResult<SubjectDocumentDto> = safeCall {
+        val safeName = sanitizeMultipartFileName(fileName)
         val response = httpClient.submitFormWithBinaryData(
             url = "academic/user-subjects/$userSubjectId/documents/upload",
             formData = formData {
@@ -304,11 +321,16 @@ class DaioApiClient(
                     value = bytes,
                     headers = Headers.build {
                         append(HttpHeaders.ContentType, mimeType)
-                        append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                        append(HttpHeaders.ContentDisposition, "filename=\"$safeName\"")
                     },
                 )
             },
-        )
+        ) {
+            timeout {
+                requestTimeoutMillis = 60_000
+                socketTimeoutMillis = 60_000
+            }
+        }
         if (response.status == HttpStatusCode.Unauthorized) {
             return AppResult.Failure(AppError.Unauthorized)
         }
@@ -319,7 +341,12 @@ class DaioApiClient(
     }
 
     suspend fun downloadDocument(documentId: String): AppResult<ByteArray> = safeCall {
-        val response = httpClient.get("academic/documents/$documentId/download")
+        val response = httpClient.get("academic/documents/$documentId/download") {
+            timeout {
+                requestTimeoutMillis = 60_000
+                socketTimeoutMillis = 60_000
+            }
+        }
         if (response.status == HttpStatusCode.Unauthorized) {
             return AppResult.Failure(AppError.Unauthorized)
         }
@@ -514,7 +541,12 @@ class DaioApiClient(
     }
 
     private suspend fun getBytes(path: String): AppResult<ByteArray> = safeCall {
-        val response = httpClient.get(path)
+        val response = httpClient.get(path) {
+            timeout {
+                requestTimeoutMillis = 60_000
+                socketTimeoutMillis = 60_000
+            }
+        }
         if (response.status == HttpStatusCode.Unauthorized) {
             return AppResult.Failure(AppError.Unauthorized)
         }
@@ -524,11 +556,23 @@ class DaioApiClient(
         AppResult.Success(response.readRawBytes())
     }
 
+    private fun sanitizeMultipartFileName(raw: String): String =
+        raw.replace(Regex("[\\r\\n\";\\\\/]"), "_").trim().ifBlank { "file" }
+
     private inline fun <T> safeCall(block: () -> AppResult<T>): AppResult<T> =
         try {
             block()
+        } catch (c: CancellationException) {
+            throw c
+        } catch (s: SerializationException) {
+            AppResult.Failure(AppError.Unknown("Error al interpretar la respuesta del servidor: ${s.message}"))
         } catch (t: Throwable) {
-            AppResult.Failure(AppError.Network(t.message))
+            val simpleName = t::class.simpleName.orEmpty()
+            if (simpleName.contains("JsonConvert", ignoreCase = true) || simpleName.contains("ContentConvert", ignoreCase = true)) {
+                AppResult.Failure(AppError.Unknown("Error al procesar datos del servidor: ${t.message}"))
+            } else {
+                AppResult.Failure(AppError.Network(t.message))
+            }
         }
 }
 

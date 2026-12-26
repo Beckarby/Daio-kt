@@ -35,6 +35,14 @@ class SessionExpiryBus {
 private fun isLocalOnlyToken(token: String?): Boolean =
     token == "daio-offline-session" || token?.startsWith("daio-token-") == true
 
+private fun isPublicAuthPath(encodedPath: String): Boolean {
+    val clean = encodedPath.trimEnd('/')
+    return clean.endsWith("auth/login") ||
+        clean.endsWith("auth/register") ||
+        clean.endsWith("auth/forgot-password") ||
+        clean.endsWith("auth/reset-password")
+}
+
 fun createDaioHttpClient(
     secureStorage: SecureStorage,
     sessionExpiryBus: SessionExpiryBus,
@@ -62,8 +70,15 @@ fun createDaioHttpClient(
         HttpResponseValidator {
             validateResponse { response ->
                 if (response.status == HttpStatusCode.Unauthorized) {
+                    val reqPath = response.call.request.url.encodedPath
+                    if (isPublicAuthPath(reqPath)) return@validateResponse
+                    val sentAuth = response.call.request.headers[HttpHeaders.Authorization]
                     val currentToken = secureStorage.getToken()
-                    if (!currentToken.isNullOrBlank() && !isLocalOnlyToken(currentToken)) {
+                    if (
+                        !currentToken.isNullOrBlank() &&
+                        !isLocalOnlyToken(currentToken) &&
+                        sentAuth == "Bearer $currentToken"
+                    ) {
                         secureStorage.clearToken()
                         sessionExpiryBus.notifyExpired()
                     }
@@ -73,9 +88,11 @@ fun createDaioHttpClient(
     }
 
     client.plugin(HttpSend).intercept { request ->
-        val token = secureStorage.getToken()
-        if (!token.isNullOrBlank() && !isLocalOnlyToken(token) && !request.headers.contains(HttpHeaders.Authorization)) {
-            request.headers.append(HttpHeaders.Authorization, "Bearer $token")
+        if (!isPublicAuthPath(request.url.encodedPathSegments.joinToString("/"))) {
+            val token = secureStorage.getToken()
+            if (!token.isNullOrBlank() && !isLocalOnlyToken(token) && !request.headers.contains(HttpHeaders.Authorization)) {
+                request.headers.append(HttpHeaders.Authorization, "Bearer $token")
+            }
         }
         execute(request)
     }

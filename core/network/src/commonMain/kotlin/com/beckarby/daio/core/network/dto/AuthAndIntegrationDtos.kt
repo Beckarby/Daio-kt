@@ -22,6 +22,7 @@ data class AuthUserDto(
     val users_username: String,
     val users_first_name: String,
     val users_last_name: String,
+    val email_verified: Boolean = false,
     val phone: String? = null,
     val photo_path: String? = null,
     val program_name: String? = null,
@@ -145,8 +146,10 @@ data class ReminderDto(
 data class ReminderDateDto(
     val reminder_date_id: String? = null,
     val fk_reminder_id: String? = null,
+    val reminder_date_date: String? = null,
     val reminder_date_at: String? = null,
     val date: String? = null,
+    val updated_at: String? = null,
 )
 
 @Serializable

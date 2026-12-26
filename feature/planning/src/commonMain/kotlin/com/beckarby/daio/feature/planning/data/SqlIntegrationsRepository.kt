@@ -122,7 +122,9 @@ class SqlIntegrationsRepository(
                     val now = clock.nowMillis()
                     database.transaction {
                         remindersResult.value.forEach { item ->
-                            val firstDate = item.dates.firstOrNull()?.let { it.reminder_date_at ?: it.date }
+                            val firstDate = item.dates.firstOrNull()?.let {
+                                it.reminder_date_date ?: it.reminder_date_at ?: it.date
+                            }
                             database.integrationsQueries.upsertNotification(
                                 id = item.reminder.reminder_id,
                                 user_id = userId,
@@ -266,16 +268,38 @@ class SqlIntegrationsRepository(
             scheduled_at = triggerAtMillis,
             created_at = now,
         )
-        if (userId != "local-user") {
+        if (userId != "local-user" && !relatedId.isNullOrBlank()) {
+            val isEvent = database.eventQueries.selectEventById(relatedId).executeAsOneOrNull() != null
             apiClient?.createReminder(
                 CreateReminderRequestDto(
                     reminder_title = trimmedTitle,
-                    fk_task_id = relatedId,
-                    dates = listOf(triggerAtMillis.toString()),
+                    fk_task_id = if (isEvent) null else relatedId,
+                    fk_event_id = if (isEvent) relatedId else null,
+                    dates = listOf(epochMillisToNaiveIso(triggerAtMillis)),
                 ),
             )
         }
         return AppResult.Success(id)
+    }
+
+    private fun epochMillisToNaiveIso(millis: Long): String {
+        val totalSeconds = millis.floorDiv(1_000L)
+        val epochDays = totalSeconds.floorDiv(86_400L)
+        val secsOfDay = totalSeconds.mod(86_400L).toInt()
+        val hh = (secsOfDay / 3600).toString().padStart(2, '0')
+        val mm = ((secsOfDay % 3600) / 60).toString().padStart(2, '0')
+        val ss = (secsOfDay % 60).toString().padStart(2, '0')
+        val z = epochDays + 719_468L
+        val era = (if (z >= 0) z else z - 146_096L) / 146_097L
+        val doe = z - era * 146_097L
+        val yoe = (doe - doe / 1_460L + doe / 36_524L - doe / 146_096L) / 365L
+        val y = yoe + era * 400L
+        val doy = doe - (365L * yoe + yoe / 4L - yoe / 100L)
+        val mp = (5L * doy + 2L) / 153L
+        val d = (doy - (153L * mp + 2L) / 5L + 1L).toInt()
+        val m = (mp + (if (mp < 10L) 3L else -9L)).toInt()
+        val year = (y + (if (m <= 2) 1L else 0L)).toInt()
+        return "${year.toString().padStart(4, '0')}-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}T$hh:$mm:$ss"
     }
 
     override suspend fun markNotificationRead(notificationId: String): AppResult<Unit> =
