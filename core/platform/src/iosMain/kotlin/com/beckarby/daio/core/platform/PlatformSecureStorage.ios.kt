@@ -1,5 +1,6 @@
 package com.beckarby.daio.core.platform
 
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import platform.CoreFoundation.CFDictionaryAddValue
 import platform.CoreFoundation.CFDictionaryCreateMutable
 import platform.CoreFoundation.CFRelease
+import platform.CoreFoundation.CFTypeRef
 import platform.CoreFoundation.CFTypeRefVar
 import platform.CoreFoundation.kCFBooleanTrue
 import platform.Foundation.CFBridgingRelease
@@ -33,43 +35,63 @@ import platform.Security.kSecMatchLimitOne
 import platform.Security.kSecReturnData
 import platform.Security.kSecValueData
 
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 private class IosKeychainSecureStorage : SecureStorage {
     private val service = "com.beckarby.daio.secure"
-    private val account = "session_token"
-    private val state = MutableStateFlow(readKeychain())
+    private val tokenAccount = "session_token"
+    private val userIdAccount = "session_user_id"
+    private val state = MutableStateFlow(readKeychainValue(tokenAccount))
 
     override val tokenFlow: Flow<String?> = state.asStateFlow()
 
-    override suspend fun getToken(): String? = readKeychain()
+    override suspend fun getToken(): String? = readKeychainValue(tokenAccount)
 
     override suspend fun saveToken(token: String) {
-        deleteKeychain()
-        val data = (token as NSString).dataUsingEncoding(NSUTF8StringEncoding) ?: return
-        val query = CFDictionaryCreateMutable(null, 4, null, null)
-        try {
-            CFDictionaryAddValue(query, kSecClass, kSecClassGenericPassword)
-            CFDictionaryAddValue(query, kSecAttrService, CFBridgingRetain(service))
-            CFDictionaryAddValue(query, kSecAttrAccount, CFBridgingRetain(account))
-            CFDictionaryAddValue(query, kSecValueData, CFBridgingRetain(data))
-            SecItemAdd(query, null)
-        } finally {
-            if (query != null) CFRelease(query)
-        }
+        saveKeychainValue(tokenAccount, token)
         state.value = token
     }
 
     override suspend fun clearToken() {
-        deleteKeychain()
+        deleteKeychainValue(tokenAccount)
+        deleteKeychainValue(userIdAccount)
         state.value = null
     }
 
-    private fun readKeychain(): String? = memScoped {
+    override suspend fun getUserId(): String? = readKeychainValue(userIdAccount)
+
+    override suspend fun saveUserId(userId: String) {
+        saveKeychainValue(userIdAccount, userId)
+    }
+
+    private fun saveKeychainValue(account: String, value: String) {
+        deleteKeychainValue(account)
+        val data = NSString.create(string = value).dataUsingEncoding(NSUTF8StringEncoding) ?: return
+        val retained = mutableListOf<CFTypeRef?>()
+        val query = CFDictionaryCreateMutable(null, 4, null, null)
+        try {
+            val serviceRef = CFBridgingRetain(service).also { retained += it }
+            val accountRef = CFBridgingRetain(account).also { retained += it }
+            val dataRef = CFBridgingRetain(data).also { retained += it }
+            CFDictionaryAddValue(query, kSecClass, kSecClassGenericPassword)
+            CFDictionaryAddValue(query, kSecAttrService, serviceRef)
+            CFDictionaryAddValue(query, kSecAttrAccount, accountRef)
+            CFDictionaryAddValue(query, kSecValueData, dataRef)
+            SecItemAdd(query, null)
+        } finally {
+            if (query != null) CFRelease(query)
+            retained.forEach { if (it != null) CFRelease(it) }
+        }
+    }
+
+    private fun readKeychainValue(account: String): String? = memScoped {
+        val retained = mutableListOf<CFTypeRef?>()
         val query = CFDictionaryCreateMutable(null, 5, null, null)
         try {
+            val serviceRef = CFBridgingRetain(service).also { retained += it }
+            val accountRef = CFBridgingRetain(account).also { retained += it }
             CFDictionaryAddValue(query, kSecClass, kSecClassGenericPassword)
-            CFDictionaryAddValue(query, kSecAttrService, CFBridgingRetain(service))
-            CFDictionaryAddValue(query, kSecAttrAccount, CFBridgingRetain(account))
+            CFDictionaryAddValue(query, kSecAttrService, serviceRef)
+            CFDictionaryAddValue(query, kSecAttrAccount, accountRef)
             CFDictionaryAddValue(query, kSecReturnData, kCFBooleanTrue)
             CFDictionaryAddValue(query, kSecMatchLimit, kSecMatchLimitOne)
 
@@ -77,21 +99,26 @@ private class IosKeychainSecureStorage : SecureStorage {
             val status = SecItemCopyMatching(query, result.ptr)
             if (status != errSecSuccess) return@memScoped null
             val data = CFBridgingRelease(result.value) as? NSData ?: return@memScoped null
-            NSString.create(data = data, encoding = NSUTF8StringEncoding) as? String
+            NSString.create(data = data, encoding = NSUTF8StringEncoding)?.toString()
         } finally {
             if (query != null) CFRelease(query)
+            retained.forEach { if (it != null) CFRelease(it) }
         }
     }
 
-    private fun deleteKeychain() {
+    private fun deleteKeychainValue(account: String) {
+        val retained = mutableListOf<CFTypeRef?>()
         val query = CFDictionaryCreateMutable(null, 3, null, null)
         try {
+            val serviceRef = CFBridgingRetain(service).also { retained += it }
+            val accountRef = CFBridgingRetain(account).also { retained += it }
             CFDictionaryAddValue(query, kSecClass, kSecClassGenericPassword)
-            CFDictionaryAddValue(query, kSecAttrService, CFBridgingRetain(service))
-            CFDictionaryAddValue(query, kSecAttrAccount, CFBridgingRetain(account))
+            CFDictionaryAddValue(query, kSecAttrService, serviceRef)
+            CFDictionaryAddValue(query, kSecAttrAccount, accountRef)
             SecItemDelete(query)
         } finally {
             if (query != null) CFRelease(query)
+            retained.forEach { if (it != null) CFRelease(it) }
         }
     }
 }
