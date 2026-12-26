@@ -9,6 +9,7 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep,includedescriptorclasses class com.beckarby.daio.**$$serializer { *; }
+-keep class com.beckarby.daio.core.network.dto.** { *; }
 -keepclassmembers class com.beckarby.daio.** {
     *** Companion;
 }

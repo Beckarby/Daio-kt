@@ -29,6 +29,7 @@ import com.beckarby.daio.core.network.dto.TaskCriterionSyncDto
 import com.beckarby.daio.core.network.dto.TaskSyncDto
 import com.beckarby.daio.core.network.dto.TeacherSyncDto
 import com.beckarby.daio.core.platform.ConnectivityMonitor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -114,10 +115,35 @@ class SyncEngine(
         _status.value = SyncStatus.Syncing
         try {
             if (remoteSyncGateway != null && remoteSyncGateway.isRemoteSessionActive()) {
+                val subjectsById = linkedMapOf<String, com.beckarby.daio.core.database.Subject>()
+                pendingSubjects.forEach { subjectsById[it.id] = it }
+                buildSet {
+                    pendingEvaluations.forEach { if (it.subject_id.isNotBlank()) add(it.subject_id) }
+                    pendingBlocks.forEach { if (it.subject_id.isNotBlank()) add(it.subject_id) }
+                    pendingTasks.forEach { it.subject_id?.takeIf(String::isNotBlank)?.let(::add) }
+                    pendingEvents.forEach { it.subject_id?.takeIf(String::isNotBlank)?.let(::add) }
+                }.forEach { sid ->
+                    if (sid !in subjectsById) {
+                        database.subjectQueries.selectSubjectById(sid).executeAsOneOrNull()?.let {
+                            subjectsById[it.id] = it
+                        }
+                    }
+                }
+
+                val teachersById = linkedMapOf<String, com.beckarby.daio.core.database.Teacher>()
+                pendingTeachers.forEach { teachersById[it.id] = it }
+                subjectsById.values.mapNotNull { it.teacher_id?.takeIf(String::isNotBlank) }.forEach { tid ->
+                    if (tid !in teachersById) {
+                        database.teacherQueries.selectById(tid).executeAsOneOrNull()?.let {
+                            teachersById[it.id] = it
+                        }
+                    }
+                }
+
                 val periodsById = linkedMapOf<String, com.beckarby.daio.core.database.Academic_period>()
                 pendingPeriods.forEach { periodsById[it.id] = it }
                 buildSet {
-                    pendingSubjects.forEach { if (it.period_id.isNotBlank()) add(it.period_id) }
+                    subjectsById.values.forEach { if (it.period_id.isNotBlank()) add(it.period_id) }
                     pendingEvents.forEach { if (it.period_id.isNotBlank()) add(it.period_id) }
                     pendingTasks.forEach { if (it.period_id.isNotBlank()) add(it.period_id) }
                 }.forEach { pid ->
@@ -142,7 +168,7 @@ class SyncEngine(
                     last_sync_at = lastSyncAtIso,
                     changes = SyncChangesDto(
                         periods = periodsToPush,
-                        teachers = pendingTeachers.map {
+                        teachers = teachersById.values.map {
                             SyncTeacherRemoteDto(
                                 teacher_id = it.id,
                                 teacher_name = it.name,
@@ -151,7 +177,7 @@ class SyncEngine(
                                 deleted_at = it.deleted_at?.let(::epochMillisToIsoUtc),
                             )
                         },
-                        user_subjects = pendingSubjects.map {
+                        user_subjects = subjectsById.values.map {
                             SyncUserSubjectDto(
                                 users_subject_id = it.id,
                                 fk_subject_id = it.id,
@@ -625,10 +651,12 @@ class SyncEngine(
                         _status.value = if (remaining > 0) SyncStatus.Pending(remaining) else SyncStatus.Synced
                     }
                     is AppResult.Failure -> {
-                        _status.value = when (remoteResult.error) {
+                        _status.value = when (val err = remoteResult.error) {
                             is AppError.Network ->
                                 if (totalPending > 0) SyncStatus.Pending(totalPending) else SyncStatus.Offline
-                            else -> SyncStatus.Error("Error de sincronización con el servidor")
+                            is AppError.Unauthorized -> SyncStatus.Error("Sesión expirada")
+                            is AppError.Validation -> SyncStatus.Error(err.message ?: "Error de validación al sincronizar")
+                            is AppError.Unknown -> SyncStatus.Error(err.message ?: "Error de sincronización con el servidor")
                         }
                     }
                 }
@@ -1013,6 +1041,9 @@ class SyncEngine(
             lastSyncedAtMillis = clock.nowMillis()
             val remaining = countPending(userId)
             _status.value = if (remaining > 0) SyncStatus.Pending(remaining) else SyncStatus.Synced
+        } catch (c: CancellationException) {
+            refreshPendingStatus(userId)
+            throw c
         } catch (t: Throwable) {
             _status.value = SyncStatus.Error(t.message ?: "Error de sincronización")
         }

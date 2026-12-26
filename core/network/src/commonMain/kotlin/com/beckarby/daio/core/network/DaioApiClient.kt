@@ -47,6 +47,7 @@ import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
@@ -234,7 +235,9 @@ class DaioApiClient(
             return AppResult.Failure(AppError.Unauthorized)
         }
         if (!response.status.isSuccess()) {
-            return AppResult.Failure(AppError.Unknown("Sync error ${response.status.value}"))
+            val detail = runCatching { response.bodyAsText().trim() }.getOrNull().orEmpty().take(200)
+            val suffix = if (detail.isNotBlank()) ": $detail" else ""
+            return AppResult.Failure(AppError.Unknown("Sync error ${response.status.value}$suffix"))
         }
         AppResult.Success(response.body<SyncResponseDto>())
     }

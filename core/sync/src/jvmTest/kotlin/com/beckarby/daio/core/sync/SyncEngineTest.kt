@@ -527,4 +527,36 @@ class SyncEngineTest {
 
         driver.close()
     }
+
+    @Test
+    fun syncEngineRethrowsCancellationWithoutSettingErrorStatus() = runBlocking {
+        val driver = createInMemoryDriver()
+        val database = createDaioDatabase(driver)
+        val cancellingGateway = object : RemoteSyncGateway {
+            override suspend fun isRemoteSessionActive(): Boolean = true
+            override suspend fun sync(payload: SyncPayloadDto): AppResult<SyncResponseDto> {
+                throw kotlinx.coroutines.CancellationException("The coroutine scope left the composition")
+            }
+        }
+        val connectivity = MutableConnectivityMonitor(initialOnline = true)
+        val clock = FakeClock(40_000L)
+        val engine = SyncEngine(
+            database = database,
+            teacherGateway = InMemoryTeacherSyncGateway(),
+            connectivityMonitor = connectivity,
+            clock = clock,
+            remoteSyncGateway = cancellingGateway,
+        )
+
+        var caughtCancellation = false
+        try {
+            engine.syncNow("user-cancel")
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            caughtCancellation = true
+        }
+        assertTrue(caughtCancellation)
+        assertEquals(SyncStatus.Synced, engine.status.value)
+
+        driver.close()
+    }
 }
