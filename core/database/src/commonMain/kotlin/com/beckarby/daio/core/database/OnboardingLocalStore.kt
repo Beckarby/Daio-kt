@@ -13,6 +13,7 @@ class OnboardingLocalStore(
 ) {
     fun loadActivePeriod(userId: String): ActivePeriod? {
         val row = database.academicPeriodQueries.selectActiveByUser(userId).executeAsOneOrNull()
+            ?: database.academicPeriodQueries.selectAllByUser(userId).executeAsList().firstOrNull()
         val period = row?.let {
             ActivePeriod(
                 id = it.id,
