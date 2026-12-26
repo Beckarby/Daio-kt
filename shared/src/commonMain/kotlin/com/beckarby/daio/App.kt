@@ -224,81 +224,127 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
 
     LaunchedEffect(Unit) {
         val initialToken = secureStorage.getToken()
-        val savedUserId = secureStorage.getUserId()?.takeIf { it.isNotBlank() }
         if (initialToken == "daio-offline-session") {
-            activeUserId = "local-user"
-            withContext(Dispatchers.Default) {
+            val period = withContext(Dispatchers.Default) {
                 onboardingStore.loadActivePeriod("local-user")
             }
-            if (activePeriodStore.activePeriod.value == null) {
+            if (period == null) {
                 authRepository.logout()
             }
-            sessionResolved = true
-        } else if (!initialToken.isNullOrBlank() && !initialToken.startsWith("daio-token-")) {
-            if (savedUserId != null) {
-                activeUserId = savedUserId
-                sessionResolved = true
-            }
-            when (val me = apiClient.getCurrentUser()) {
-                is AppResult.Success -> {
-                    val resolvedId = me.value.users_id.ifBlank { savedUserId ?: "local-user" }
-                    secureStorage.saveUserId(resolvedId)
-                    activeUserId = resolvedId
-                    sessionResolved = true
-                    settingsRepository.syncRemoteSettings(resolvedId)
-                    integrationsRepository.syncRemoteIntegrations(resolvedId)
-                    syncEngine.syncNow(resolvedId)
-                }
-                is AppResult.Failure -> {
-                    sessionResolved = true
-                }
-            }
-        } else {
-            sessionResolved = true
         }
+        sessionResolved = true
     }
 
-    LaunchedEffect(isAuthenticated, activeUserId, sessionResolved) {
+    LaunchedEffect(isAuthenticated, sessionResolved) {
         if (!sessionResolved) return@LaunchedEffect
-        if (isAuthenticated) {
+        if (!isAuthenticated) {
             periodLoaded = false
-            var loaded = withContext(Dispatchers.Default) {
-                onboardingStore.loadActivePeriod(activeUserId)
-            }
-            if (loaded == null && activeUserId != "local-user" && connectivityMonitor.isOnline.value) {
-                syncEngine.syncNow(activeUserId)
-                loaded = withContext(Dispatchers.Default) {
-                    onboardingStore.loadActivePeriod(activeUserId)
-                }
-            }
-            periodLoaded = true
+            return@LaunchedEffect
+        }
+
+        periodLoaded = false
+        val token = secureStorage.getToken()
+        val isLocalOnly = token == null ||
+            token == "daio-offline-session" ||
+            token.startsWith("daio-token-")
+
+        val resolvedUserId = if (isLocalOnly) {
+            "local-user"
         } else {
-            periodLoaded = false
+            secureStorage.getUserId()?.takeIf { it.isNotBlank() && it != "local-user" }
+                ?: when (val me = apiClient.getCurrentUser()) {
+                    is AppResult.Success -> me.value.users_id.ifBlank { "local-user" }.also { id ->
+                        if (id != "local-user") secureStorage.saveUserId(id)
+                    }
+                    is AppResult.Failure -> "local-user"
+                }
+        }
+
+        activeUserId = resolvedUserId
+        val initialPeriod = withContext(Dispatchers.Default) {
+            onboardingStore.loadActivePeriod(resolvedUserId)
+        }
+
+        if (resolvedUserId != "local-user" && connectivityMonitor.isOnline.value) {
+            if (initialPeriod != null) {
+                // Warm start with local cache; refresh preferences, integrations, and cloud data in background
+                periodLoaded = true
+                settingsRepository.syncRemoteSettings(resolvedUserId)
+                integrationsRepository.syncRemoteIntegrations(resolvedUserId)
+                syncEngine.syncNow(resolvedUserId)
+                withContext(Dispatchers.Default) {
+                    onboardingStore.loadActivePeriod(resolvedUserId)
+                }
+            } else {
+                // Fresh install / cleared data / post-logout: pull settings & cloud data BEFORE deciding FirstUse
+                settingsRepository.syncRemoteSettings(resolvedUserId)
+                integrationsRepository.syncRemoteIntegrations(resolvedUserId)
+                syncEngine.syncNow(resolvedUserId)
+                val syncedPeriod = withContext(Dispatchers.Default) {
+                    onboardingStore.loadActivePeriod(resolvedUserId)
+                }
+                if (syncedPeriod == null) {
+                    val remoteProfile = settingsRepository.observeProfile(resolvedUserId).first()
+                    if (remoteProfile.programName.isNotBlank() || remoteProfile.currentSemesterLabel.isNotBlank()) {
+                        withContext(Dispatchers.Default) {
+                            onboardingStore.completeFirstUse(
+                                userId = resolvedUserId,
+                                programName = remoteProfile.programName.ifBlank { "Mi carrera" },
+                                curriculumName = "Pensum principal",
+                                periodName = remoteProfile.currentSemesterLabel.ifBlank { "Período actual" },
+                                totalWeeks = 16,
+                                currentWeek = 1,
+                            )
+                            syncEngine.refreshPendingStatus(resolvedUserId)
+                        }
+                    }
+                }
+                periodLoaded = true
+            }
+        } else {
+            periodLoaded = true
         }
     }
 
-    // Automatic cloud sync only for authenticated remote accounts when internet is available
+    // Automatic cloud sync when connectivity transitions back online
     LaunchedEffect(isAuthenticated, activeUserId) {
         if (!isAuthenticated || activeUserId == "local-user") return@LaunchedEffect
+        var wasOffline = false
         connectivityMonitor.isOnline.collect { online ->
             if (online) {
-                syncEngine.syncNow(activeUserId)
+                if (wasOffline) {
+                    wasOffline = false
+                    syncEngine.syncNow(activeUserId)
+                }
             } else {
+                wasOffline = true
                 syncEngine.refreshPendingStatus(activeUserId)
             }
         }
     }
 
-    var lastAutoPendingSyncAt by remember { mutableStateOf(0L) }
-    LaunchedEffect(isAuthenticated, activeUserId, syncStatus) {
+    LaunchedEffect(isAuthenticated, activeUserId) {
         if (!isAuthenticated || activeUserId == "local-user") return@LaunchedEffect
-        if (syncStatus is SyncStatus.Pending && connectivityMonitor.isOnline.value) {
-            val now = clock.nowMillis()
-            val waitMs = if (now - lastAutoPendingSyncAt < 30_000L) 30_000L else 2_000L
-            delay(waitMs)
-            if (connectivityMonitor.isOnline.value) {
-                lastAutoPendingSyncAt = clock.nowMillis()
-                syncEngine.syncNow(activeUserId)
+        var consecutivePendingRetries = 0
+        syncEngine.status.collect { status ->
+            when (status) {
+                is SyncStatus.Pending -> {
+                    while (connectivityMonitor.isOnline.value && syncEngine.status.value is SyncStatus.Pending) {
+                        val waitMs = if (consecutivePendingRetries > 0) 15_000L else 1_500L
+                        delay(waitMs)
+                        if (!connectivityMonitor.isOnline.value || syncEngine.status.value !is SyncStatus.Pending) break
+                        consecutivePendingRetries += 1
+                        syncEngine.syncNow(activeUserId)
+                        if (syncEngine.status.value is SyncStatus.Synced) {
+                            consecutivePendingRetries = 0
+                            break
+                        }
+                    }
+                }
+                SyncStatus.Synced -> {
+                    consecutivePendingRetries = 0
+                }
+                else -> Unit
             }
         }
     }
@@ -404,17 +450,8 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         onAuthenticated = { session ->
                             authInitialDestination = AuthDestination.Welcome
                             val resolvedUserId = session.userId.ifBlank { "local-user" }
-                            syncEngine.resetSession()
-                            activePeriodStore.set(null)
-                            periodLoaded = false
-                            activeUserId = resolvedUserId
-                            sessionResolved = true
-                            scope.launch {
-                                secureStorage.saveUserId(resolvedUserId)
-                                if (resolvedUserId != "local-user") {
-                                    settingsRepository.syncRemoteSettings(resolvedUserId)
-                                    integrationsRepository.syncRemoteIntegrations(resolvedUserId)
-                                } else {
+                            if (resolvedUserId == "local-user") {
+                                scope.launch {
                                     val current = settingsRepository.observeProfile(resolvedUserId).first()
                                     settingsRepository.saveProfile(
                                         userId = resolvedUserId,
@@ -672,7 +709,11 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         },
                         onLogoutClick = {
                             scope.launch {
+                                val closingUserId = activeUserId
                                 authRepository.logout()
+                                if (closingUserId != "local-user") {
+                                    settingsRepository.clearLocalUserData(closingUserId)
+                                }
                                 resetClientSession(AuthDestination.Welcome)
                             }
                         },

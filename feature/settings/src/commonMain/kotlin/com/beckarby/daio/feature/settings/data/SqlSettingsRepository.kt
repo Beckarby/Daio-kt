@@ -347,6 +347,10 @@ class SqlSettingsRepository(
             deleteAccountInternal(userId)
         }
 
+    suspend fun clearLocalUserData(userId: String) = withContext(Dispatchers.Default) {
+        clearLocalUserDataInternal(userId)
+    }
+
     private suspend fun deleteAccountInternal(userId: String): AppResult<Unit> {
         if (userId != "local-user" && apiClient != null) {
             when (val res = apiClient.deleteAccount()) {
@@ -354,6 +358,11 @@ class SqlSettingsRepository(
                 is AppResult.Failure -> return res
             }
         }
+        clearLocalUserDataInternal(userId)
+        return AppResult.Success(Unit)
+    }
+
+    private fun clearLocalUserDataInternal(userId: String) {
         database.transaction {
             val q = database.userSettingsQueries
             q.deleteNotificationsByUser(userId)
@@ -379,7 +388,6 @@ class SqlSettingsRepository(
             q.deletePreferencesByUser(userId)
             q.deleteProfileByUser(userId)
         }
-        return AppResult.Success(Unit)
     }
 }
 
