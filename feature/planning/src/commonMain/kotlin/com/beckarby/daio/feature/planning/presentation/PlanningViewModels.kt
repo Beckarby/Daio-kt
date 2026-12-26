@@ -63,7 +63,7 @@ class TasksViewModel(
             TaskFilter.Completed -> tasks.filter { it.status.isCompleted }
         }
 
-        val todayEpochDays = clock.nowMillis().floorDiv(86_400_000L)
+        val todayEpochDays = CalendarEngine.todayEpochDays(clock)
         TasksUiState(
             filter = currentFilter,
             pendingCount = pendingCount,

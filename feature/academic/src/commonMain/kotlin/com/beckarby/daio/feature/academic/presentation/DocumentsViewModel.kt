@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -357,25 +358,30 @@ class DocumentsViewModel(
     fun downloadDocument(documentId: String) {
         viewModelScope.launch {
             downloadingIds.update { it + documentId }
-            val doc = uiState.value.documents.firstOrNull { it.id == documentId }
-            val savedPath = if (doc?.localPath != null) {
-                documentActions.saveCopyToDownloads(doc.localPath, doc.fileName)
-            } else {
-                null
-            }
             val res = documentRepository.downloadDocument(userId, documentId, connectivityMonitor.isOnline.value)
-            downloadingIds.update { it - documentId }
             when (res) {
                 is AppResult.Success -> {
-                    statusMessage.value = if (savedPath != null) {
-                        "Copia guardada en $savedPath"
-                    } else if (doc?.localPath == null) {
-                        "Este archivo aún no tiene copia local en el dispositivo."
+                    val refreshed = documentRepository.observeDocuments(userId)
+                        .first()
+                        .firstOrNull { it.id == documentId }
+                        ?: uiState.value.documents.firstOrNull { it.id == documentId }
+                    val localPath = refreshed?.localPath
+                    val savedPath = if (localPath != null) {
+                        documentActions.saveCopyToDownloads(localPath, refreshed.fileName)
                     } else {
-                        "No se pudo guardar la copia en Descargas."
+                        null
+                    }
+                    downloadingIds.update { it - documentId }
+                    statusMessage.value = when {
+                        savedPath != null -> "Copia guardada en $savedPath"
+                        localPath != null -> "Archivo descargado y listo en la app."
+                        else -> "No se pudo guardar la copia en Descargas."
                     }
                 }
-                is AppResult.Failure -> statusMessage.value = res.error.readableMessage()
+                is AppResult.Failure -> {
+                    downloadingIds.update { it - documentId }
+                    statusMessage.value = res.error.readableMessage()
+                }
             }
         }
     }

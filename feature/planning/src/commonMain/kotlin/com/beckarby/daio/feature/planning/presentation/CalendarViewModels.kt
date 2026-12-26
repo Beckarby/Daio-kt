@@ -7,6 +7,7 @@ import com.beckarby.daio.core.common.AppError
 import com.beckarby.daio.core.common.AppResult
 import com.beckarby.daio.core.common.DaioClock
 import com.beckarby.daio.core.common.SystemDaioClock
+import com.beckarby.daio.core.platform.ReminderScheduler
 import com.beckarby.daio.feature.planning.domain.model.AttendanceModality
 import com.beckarby.daio.feature.planning.domain.model.CalendarEvent
 import com.beckarby.daio.feature.planning.domain.model.EvaluationOption
@@ -45,7 +46,7 @@ class CalendarViewModel(
     initialViewMode: CalendarViewMode = CalendarViewMode.Month,
 ) : ViewModel() {
 
-    private val todayEpochDay = clock.nowMillis().floorDiv(86_400_000L)
+    private val todayEpochDay = CalendarEngine.todayEpochDays(clock)
     private val initialTriple = CalendarEngine.fromEpochDays(todayEpochDay)
     private val currentYearMonth = MutableStateFlow(initialTriple.first to initialTriple.second)
     private val selectedDate = MutableStateFlow(
@@ -444,7 +445,7 @@ class ScheduleViewModel(
     private val activePeriodStore: ActivePeriodStore,
 ) : ViewModel() {
 
-    private val orderedDays = listOf("LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB")
+    private val orderedDays = listOf("LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM")
 
     val scheduleGroups: StateFlow<List<ScheduleDayGroupUi>> =
         activePeriodStore.activePeriod.flatMapLatest { period ->
@@ -458,7 +459,11 @@ class ScheduleViewModel(
                             CalendarEngine.normalizeDayToken(it) == CalendarEngine.normalizeDayToken(day)
                         }
                     }
-                    .sortedBy { it.startTime }
+                    .sortedWith(
+                        compareBy<com.beckarby.daio.feature.planning.domain.model.ScheduleSlot> {
+                            ReminderScheduler.parseTimeToMinutes(it.startTime) ?: Int.MAX_VALUE
+                        }.thenBy { it.startTime },
+                    )
                 ScheduleDayGroupUi(dayLabel = day, slots = daySlots)
             }
         }.stateIn(

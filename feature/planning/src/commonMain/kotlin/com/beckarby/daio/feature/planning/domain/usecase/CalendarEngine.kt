@@ -1,6 +1,9 @@
 package com.beckarby.daio.feature.planning.domain.usecase
 
 import com.beckarby.daio.core.common.DaioClock
+import com.beckarby.daio.core.common.SystemDaioClock
+import com.beckarby.daio.core.platform.ReminderScheduler
+import com.beckarby.daio.core.platform.currentLocalDateTime
 import com.beckarby.daio.feature.planning.domain.model.CalendarAgendaItem
 import com.beckarby.daio.feature.planning.domain.model.CalendarEvent
 import com.beckarby.daio.feature.planning.domain.model.EvaluationOption
@@ -46,9 +49,16 @@ object CalendarEngine {
         return "$day $monthLabel $year"
     }
 
+    fun todayEpochDays(clock: DaioClock): Long {
+        if (clock is SystemDaioClock) {
+            val local = currentLocalDateTime()
+            return toEpochDays(local.year, local.month, local.day)
+        }
+        return clock.nowMillis().floorDiv(86_400_000L)
+    }
+
     fun todayIso(clock: DaioClock): String {
-        val todayEpochDay = clock.nowMillis().floorDiv(86_400_000L)
-        val (y, m, d) = fromEpochDays(todayEpochDay)
+        val (y, m, d) = fromEpochDays(todayEpochDays(clock))
         return formatIso(y, m, d)
     }
 
@@ -185,7 +195,10 @@ object CalendarEngine {
                 )
             }
 
-        return items.values.sortedBy { it.sortTime }
+        return items.values.sortedWith(
+            compareBy<CalendarAgendaItem> { ReminderScheduler.parseTimeToMinutes(it.sortTime) ?: Int.MAX_VALUE }
+                .thenBy { it.sortTime },
+        )
     }
 
     fun normalizeDayToken(token: String): String = token.trim().uppercase()

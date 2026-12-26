@@ -75,14 +75,14 @@ fun AcademicFlow(
     var pendingPensumCourse by remember { mutableStateOf<CurriculumCourse?>(null) }
     var remoteCatalog by remember { mutableStateOf<List<RemoteCatalogItemUi>>(emptyList()) }
     var isLoadingCatalog by remember { mutableStateOf(false) }
-    val backStack = remember(openSubjectDetailId, onBackFromInitialDetail) {
+    val backStack = remember(userId, openSubjectDetailId, onBackFromInitialDetail) {
         if (openSubjectDetailId != null && onBackFromInitialDetail != null) {
             mutableStateListOf<AcademicDestination>(AcademicDestination.Detail(openSubjectDetailId))
         } else {
             mutableStateListOf<AcademicDestination>(AcademicDestination.List)
         }
     }
-    var formNonce by remember { androidx.compose.runtime.mutableStateOf(0) }
+    var formNonce by remember(userId) { mutableStateOf(0) }
     val current = backStack.lastOrNull() ?: AcademicDestination.List
     val activePeriod by activePeriodStore.activePeriod.collectAsState()
 
@@ -141,7 +141,10 @@ fun AcademicFlow(
                     backStack.add(AcademicDestination.Form(subjectId = null, nonce = formNonce))
                 },
                 onSubjectClick = { subjectId -> backStack.add(AcademicDestination.Detail(subjectId)) },
-                onEditSubjectClick = { subjectId -> backStack.add(AcademicDestination.Form(subjectId)) },
+                onEditSubjectClick = { subjectId ->
+                    formNonce += 1
+                    backStack.add(AcademicDestination.Form(subjectId = subjectId, nonce = formNonce))
+                },
                 onDeleteSubjectConfirm = viewModel::deleteSubject,
                 onPensumFilterSelected = pensumViewModel::onFilterSelected,
                 onSelectCurriculum = pensumViewModel::selectCurriculum,
@@ -305,7 +308,7 @@ fun AcademicFlow(
         }
 
         is AcademicDestination.Detail -> {
-            val viewModel: SubjectDetailViewModel = viewModel(key = "detail-${dest.subjectId}") {
+            val viewModel: SubjectDetailViewModel = viewModel(key = "detail-$userId-${dest.subjectId}") {
                 SubjectDetailViewModel(userId, dest.subjectId, repository, activePeriodStore)
             }
             val detail by viewModel.detailState.collectAsState()
@@ -314,7 +317,10 @@ fun AcademicFlow(
                 detail = detail,
                 evaluationDialog = dialog,
                 onBackClick = ::popBack,
-                onEditClick = { backStack.add(AcademicDestination.Form(dest.subjectId)) },
+                onEditClick = {
+                    formNonce += 1
+                    backStack.add(AcademicDestination.Form(subjectId = dest.subjectId, nonce = formNonce))
+                },
                 onOpenDocumentsClick = { backStack.add(AcademicDestination.Documents(dest.subjectId)) },
                 onExportPdfClick = onExportSubjectPdf?.let { export ->
                     {
@@ -346,7 +352,7 @@ fun AcademicFlow(
         }
 
         is AcademicDestination.Form -> {
-            val formKey = "form-${dest.subjectId ?: "new-${dest.nonce}"}"
+            val formKey = "form-$userId-${dest.subjectId ?: "new"}-${dest.nonce}"
             val viewModel: SubjectFormViewModel = viewModel(key = formKey) {
                 SubjectFormViewModel(userId, dest.subjectId, repository, activePeriodStore)
             }

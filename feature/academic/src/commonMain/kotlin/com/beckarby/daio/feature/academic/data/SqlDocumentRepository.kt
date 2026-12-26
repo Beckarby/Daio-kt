@@ -143,13 +143,38 @@ class SqlDocumentRepository(
                 )
             ) {
                 is AppResult.Success -> {
-                    database.documentQueries.updateDocumentUploadStatus(
-                        upload_status = DocumentUploadStatus.Uploaded.name,
-                        remote_url = res.value.document_url,
-                        sync_state = 0L,
-                        updated_at = now,
-                        id = row.id,
-                    )
+                    val serverId = res.value.document_id
+                    database.transaction {
+                        if (serverId.isNotBlank() && serverId != row.id) {
+                            database.documentQueries.hardDeleteDocumentById(row.id)
+                            database.documentQueries.upsertDocumentLocal(
+                                id = serverId,
+                                user_id = row.user_id,
+                                subject_id = row.subject_id,
+                                title = row.title,
+                                file_name = row.file_name,
+                                file_extension = row.file_extension,
+                                size_bytes = row.size_bytes,
+                                category = row.category,
+                                unit_label = row.unit_label,
+                                local_path = row.local_path,
+                                remote_url = res.value.document_url,
+                                upload_status = DocumentUploadStatus.Uploaded.name,
+                                download_status = row.download_status,
+                                source_type = row.source_type,
+                                updated_at = now,
+                                sync_state = 0L,
+                            )
+                        } else {
+                            database.documentQueries.updateDocumentUploadStatus(
+                                upload_status = DocumentUploadStatus.Uploaded.name,
+                                remote_url = res.value.document_url,
+                                sync_state = 0L,
+                                updated_at = now,
+                                id = row.id,
+                            )
+                        }
+                    }
                     uploadedCount++
                 }
                 is AppResult.Failure -> Unit
@@ -200,13 +225,38 @@ class SqlDocumentRepository(
                     )
                 ) {
                     is AppResult.Success -> {
-                        database.documentQueries.updateDocumentUploadStatus(
-                            upload_status = DocumentUploadStatus.Uploaded.name,
-                            remote_url = res.value.document_url,
-                            sync_state = 0L,
-                            updated_at = now,
-                            id = documentId,
-                        )
+                        val serverId = res.value.document_id
+                        database.transaction {
+                            if (serverId.isNotBlank() && serverId != documentId) {
+                                database.documentQueries.hardDeleteDocumentById(documentId)
+                                database.documentQueries.upsertDocumentLocal(
+                                    id = serverId,
+                                    user_id = row.user_id,
+                                    subject_id = row.subject_id,
+                                    title = row.title,
+                                    file_name = row.file_name,
+                                    file_extension = row.file_extension,
+                                    size_bytes = row.size_bytes,
+                                    category = row.category,
+                                    unit_label = row.unit_label,
+                                    local_path = row.local_path,
+                                    remote_url = res.value.document_url,
+                                    upload_status = DocumentUploadStatus.Uploaded.name,
+                                    download_status = row.download_status,
+                                    source_type = row.source_type,
+                                    updated_at = now,
+                                    sync_state = 0L,
+                                )
+                            } else {
+                                database.documentQueries.updateDocumentUploadStatus(
+                                    upload_status = DocumentUploadStatus.Uploaded.name,
+                                    remote_url = res.value.document_url,
+                                    sync_state = 0L,
+                                    updated_at = now,
+                                    id = documentId,
+                                )
+                            }
+                        }
                         syncEngine?.refreshPendingStatus(userId)
                         return AppResult.Success(Unit)
                     }
@@ -257,7 +307,7 @@ class SqlDocumentRepository(
                 return AppResult.Failure(AppError.Network("Sin conexión para descargar este archivo"))
             }
             if (userId != "local-user" && apiClient != null) {
-                when (val download = apiClient.downloadDocument(documentId)) {
+                return when (val download = apiClient.downloadDocument(documentId)) {
                     is AppResult.Success -> {
                         val savedPath = documentActions.writeDocumentBytes(row.file_name, download.value)
                         if (savedPath != null) {
@@ -267,12 +317,15 @@ class SqlDocumentRepository(
                                 updated_at = clock.nowMillis(),
                                 id = documentId,
                             )
-                            return AppResult.Success(Unit)
+                            AppResult.Success(Unit)
+                        } else {
+                            AppResult.Failure(AppError.Unknown("No se pudo guardar el archivo en el dispositivo."))
                         }
                     }
-                    is AppResult.Failure -> return download
+                    is AppResult.Failure -> download
                 }
             }
+            return AppResult.Failure(AppError.Validation(message = "Este archivo aún no tiene copia local disponible."))
         }
         database.documentQueries.updateDocumentDownloadStatus(
             download_status = DocumentDownloadStatus.Downloaded.name,

@@ -174,18 +174,24 @@ class SqlCalendarRepository(
                 updated_at = now,
             )
 
+            val existingTopicsReviewed = database.eventQueries
+                .selectActiveTopicsByEvent(eventId)
+                .executeAsList()
+                .associate { it.title.trim().lowercase() to it.is_reviewed }
+
             database.eventQueries.softDeleteTopicsByEvent(
                 deleted_at = now,
                 updated_at = now,
                 event_id = eventId,
             )
             input.topics.filter { it.isNotBlank() }.forEachIndexed { index, topicTitle ->
+                val trimmed = topicTitle.trim()
                 database.eventQueries.upsertEventTopicLocal(
                     id = idGenerator.nextId(),
                     user_id = userId,
                     event_id = eventId,
-                    title = topicTitle.trim(),
-                    is_reviewed = 0L,
+                    title = trimmed,
+                    is_reviewed = existingTopicsReviewed[trimmed.lowercase()] ?: 0L,
                     position = index.toLong(),
                     updated_at = now,
                 )
@@ -304,6 +310,7 @@ class SqlCalendarRepository(
                 id = eventId,
             )
         }
+        notifier?.let { ReminderScheduler.cancelEventReminders(it, eventId) }
         syncEngine?.refreshPendingStatus(userId)
         return AppResult.Success(Unit)
     }

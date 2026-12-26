@@ -6,7 +6,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.beckarby.daio.core.common.ActivePeriodStore
 import com.beckarby.daio.core.common.DaioClock
@@ -27,7 +29,7 @@ sealed interface CalendarDestination {
     data object Calendar : CalendarDestination
     data object Schedule : CalendarDestination
     data class Detail(val eventId: String) : CalendarDestination
-    data class Form(val eventId: String? = null, val initialDateIso: String = "") : CalendarDestination
+    data class Form(val eventId: String? = null, val initialDateIso: String = "", val nonce: Int = 0) : CalendarDestination
 }
 
 @Composable
@@ -43,7 +45,8 @@ fun CalendarFlow(
     onOpenSubjectDetail: (String) -> Unit = {},
     onSubScreenChanged: (Boolean) -> Unit = {},
 ) {
-    val backStack = remember { mutableStateListOf<CalendarDestination>(CalendarDestination.Calendar) }
+    val backStack = remember(userId) { mutableStateListOf<CalendarDestination>(CalendarDestination.Calendar) }
+    var formNonce by remember(userId) { mutableStateOf(0) }
     val current = backStack.lastOrNull() ?: CalendarDestination.Calendar
 
     LaunchedEffect(current) {
@@ -85,7 +88,8 @@ fun CalendarFlow(
                 onViewModeSelected = viewModel::onViewModeSelected,
                 onDateSelected = viewModel::onDateSelected,
                 onCreateEventClick = {
-                    backStack.add(CalendarDestination.Form(initialDateIso = state.selectedDateIso))
+                    formNonce += 1
+                    backStack.add(CalendarDestination.Form(initialDateIso = state.selectedDateIso, nonce = formNonce))
                 },
                 onOpenScheduleClick = { backStack.add(CalendarDestination.Schedule) },
                 onEventClick = { eventId -> backStack.add(CalendarDestination.Detail(eventId)) },
@@ -107,7 +111,7 @@ fun CalendarFlow(
         }
 
         is CalendarDestination.Detail -> {
-            val viewModel: EventDetailViewModel = viewModel(key = "event-detail-${dest.eventId}") {
+            val viewModel: EventDetailViewModel = viewModel(key = "event-detail-$userId-${dest.eventId}") {
                 EventDetailViewModel(userId, dest.eventId, calendarRepository)
             }
             val detail by viewModel.detailState.collectAsState()
@@ -121,13 +125,16 @@ fun CalendarFlow(
                 onBackClick = ::popBack,
                 onToggleTopic = viewModel::toggleTopic,
                 onToggleReminder = viewModel::toggleReminder,
-                onEditClick = { backStack.add(CalendarDestination.Form(eventId = dest.eventId)) },
+                onEditClick = {
+                    formNonce += 1
+                    backStack.add(CalendarDestination.Form(eventId = dest.eventId, nonce = formNonce))
+                },
                 onDeleteConfirm = viewModel::deleteEvent,
             )
         }
 
         is CalendarDestination.Form -> {
-            val viewModel: EventFormViewModel = viewModel(key = "event-form-${dest.eventId ?: "new"}") {
+            val viewModel: EventFormViewModel = viewModel(key = "event-form-$userId-${dest.eventId ?: "new"}-${dest.nonce}") {
                 EventFormViewModel(
                     userId = userId,
                     editingEventId = dest.eventId,

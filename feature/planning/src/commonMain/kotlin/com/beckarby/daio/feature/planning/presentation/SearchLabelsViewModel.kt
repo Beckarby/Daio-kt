@@ -7,6 +7,8 @@ import com.beckarby.daio.feature.planning.domain.model.PlanningLabel
 import com.beckarby.daio.feature.planning.domain.model.SearchHit
 import com.beckarby.daio.feature.planning.domain.model.SearchHitKind
 import com.beckarby.daio.feature.planning.domain.repository.IntegrationsRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +32,7 @@ class SearchLabelsViewModel(
     private val query = MutableStateFlow("")
     private val selectedKind = MutableStateFlow<SearchHitKind?>(null)
     private val rawHits = MutableStateFlow<List<SearchHit>>(emptyList())
+    private var searchJob: Job? = null
 
     val uiState: StateFlow<SearchLabelsUiState> = combine(
         query,
@@ -52,8 +55,17 @@ class SearchLabelsViewModel(
 
     fun onQueryChange(newQuery: String) {
         query.value = newQuery
-        viewModelScope.launch {
-            rawHits.value = repository.searchUnified(userId, newQuery)
+        searchJob?.cancel()
+        if (newQuery.isBlank()) {
+            rawHits.value = emptyList()
+            return
+        }
+        searchJob = viewModelScope.launch {
+            delay(180L)
+            val results = repository.searchUnified(userId, newQuery)
+            if (query.value == newQuery) {
+                rawHits.value = results
+            }
         }
     }
 

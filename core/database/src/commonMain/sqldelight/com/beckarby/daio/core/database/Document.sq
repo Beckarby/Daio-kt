@@ -81,3 +81,7 @@ softDeleteDocument:
 UPDATE document
 SET deleted_at = ?, updated_at = ?, sync_state = 1
 WHERE id = ?;
+
+hardDeleteDocumentById:
+DELETE FROM document
+WHERE id = ?;

@@ -31,7 +31,23 @@ object ReminderScheduler {
     fun taskReminderId2h(taskId: String): String = "task-2h:$taskId"
     fun eventReminderId(eventId: String, leadMinutes: Int): String = "event-$leadMinutes:$eventId"
     fun classReminderId(subjectId: String, dayOfWeekIso: Int, startTime: String): String =
-        "class:$subjectId:$dayOfWeekIso:${startTime.trim().take(5)}"
+        "class:$subjectId:$dayOfWeekIso:${formatTime24h(startTime)}"
+
+    fun parseTimeToMinutes(raw: String): Int? {
+        val (h, m) = parseTime(raw) ?: return null
+        return h * 60 + m
+    }
+
+    fun formatTime24h(raw: String): String {
+        val (h, m) = parseTime(raw) ?: return raw.trim().take(5)
+        return "${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}"
+    }
+
+    suspend fun cancelEventReminders(notifier: Notifier, eventId: String) {
+        listOf(10, 60, 1440).forEach { lead ->
+            notifier.cancelReminder(eventReminderId(eventId, lead))
+        }
+    }
 
     suspend fun scheduleEventReminders(
         notifier: Notifier,
@@ -103,11 +119,12 @@ object ReminderScheduler {
         if (remind1dBefore) {
             val trigger = dueMillis - 86_400_000L
             if (trigger > nowMillis + 5_000L) {
+                val displayTime = dueTime.trim().ifBlank { "23:59" }
                 notifier.scheduleReminder(
                     LocalReminderNotification(
                         id = id1d,
                         title = "Mañana vence: $title",
-                        body = "Entrega programada para el $dueDate a las ${dueTime.ifBlank { "23:59" }.take(5)}.",
+                        body = "Entrega programada para el $dueDate a las $displayTime.",
                         triggerAtMillis = trigger,
                     ),
                 )
@@ -121,11 +138,12 @@ object ReminderScheduler {
         if (remind2hBefore) {
             val trigger = dueMillis - 7_200_000L
             if (trigger > nowMillis + 5_000L) {
+                val displayTime = dueTime.trim().ifBlank { "23:59" }
                 notifier.scheduleReminder(
                     LocalReminderNotification(
                         id = id2h,
                         title = "En 2 horas vence: $title",
-                        body = "Recuerda entregar antes de las ${dueTime.ifBlank { "23:59" }.take(5)}.",
+                        body = "Recuerda entregar antes de las $displayTime.",
                         triggerAtMillis = trigger,
                     ),
                 )
@@ -176,7 +194,7 @@ object ReminderScheduler {
                     LocalReminderNotification(
                         id = classReminderId(subjectId, targetDow, startTime),
                         title = "Clase próxima: $subjectName",
-                        body = "Inicia a las ${startTime.trim().take(5)}$roomSuffix.",
+                        body = "Inicia a las ${startTime.trim()}$roomSuffix.",
                         triggerAtMillis = triggerMillis,
                     ),
                 )
