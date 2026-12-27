@@ -27,7 +27,9 @@ data class ShareOfferUi(
     val typeLabel: String
         get() = when {
             resourceType.equals("document", ignoreCase = true) -> "Documento"
-            domain.equals("planning", ignoreCase = true) -> "Planificación"
+            resourceType.equals("task", ignoreCase = true) -> "Tarea"
+            resourceType.equals("event", ignoreCase = true) -> "Evento"
+            domain.equals("planning", ignoreCase = true) -> "Tarea"
             else -> "Materia"
         }
 }

@@ -3,6 +3,7 @@ package com.beckarby.daio
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,10 +16,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,14 +42,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.beckarby.daio.core.platform.LocalReminderNotification
+import com.beckarby.daio.core.platform.NotificationDeepLinkBus
 import com.beckarby.daio.core.platform.Notifier
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -96,7 +106,7 @@ import com.beckarby.daio.feature.settings.navigation.SettingsFlow
 sealed interface MainOverlay {
     data object None : MainOverlay
     data object Search : MainOverlay
-    data object Notifications : MainOverlay
+    data class Notifications(val openInvitations: Boolean = false) : MainOverlay
     data class TaskDetail(val taskId: String) : MainOverlay
     data class SubjectDetail(val subjectId: String) : MainOverlay
 }
@@ -125,6 +135,7 @@ internal fun MainShell(
     integrationsRepository: IntegrationsRepository,
     settingsRepository: SettingsRepository,
     initialCalendarWeekView: Boolean,
+    pushNotificationsEnabled: Boolean = true,
     notifier: Notifier,
     clock: DaioClock,
     syncStatus: SyncStatus,
@@ -140,6 +151,7 @@ internal fun MainShell(
     onLoadIncomingShares: (suspend () -> Pair<List<ShareOfferUi>, String?>)? = null,
     onAcceptShare: (suspend (String) -> String?)? = null,
     onRejectShare: (suspend (String) -> String?)? = null,
+    onUpdateActivePeriod: ((name: String, totalWeeks: Int, currentWeek: Int) -> Unit)? = null,
     onLogoutClick: () -> Unit,
     onAccountDeleted: () -> Unit,
     modifier: Modifier = Modifier,
@@ -152,9 +164,93 @@ internal fun MainShell(
     var hideMainChrome by remember { mutableStateOf(false) }
     var overlay by remember { mutableStateOf<MainOverlay>(MainOverlay.None) }
     var settingsStartDestination by remember { mutableStateOf<SettingsDestination>(SettingsDestination.Home) }
-    var incomingShares by remember { mutableStateOf<List<ShareOfferUi>>(emptyList()) }
-    var isLoadingShares by remember { mutableStateOf(false) }
-    var sharesFeedback by remember { mutableStateOf<String?>(null) }
+    var incomingShares by remember(userId) { mutableStateOf<List<ShareOfferUi>>(emptyList()) }
+    var isLoadingShares by remember(userId) { mutableStateOf(false) }
+    var sharesFeedback by remember(userId) { mutableStateOf<String?>(null) }
+    val notifiedShareOfferIds = remember(userId) { mutableSetOf<String>() }
+    val localNotifications by integrationsRepository.observeNotifications(userId)
+        .collectAsState(initial = emptyList())
+    val unreadNotificationsCount = remember(localNotifications) {
+        localNotifications.count { !it.isRead }
+    }
+    val hasBellBadge = unreadNotificationsCount > 0 || incomingShares.isNotEmpty()
+    val latestStrings by rememberUpdatedState(DaioTheme.strings)
+    val latestPushEnabled by rememberUpdatedState(pushNotificationsEnabled)
+
+    suspend fun pollIncomingSharesAndNotify() {
+        val loader = onLoadIncomingShares ?: return
+        if (!isRemoteAccount || !connectivityMonitor.isOnline.value) return
+        val (offers, err) = loader()
+        if (err != null) return
+        incomingShares = offers
+        if (latestPushEnabled) {
+            offers.forEach { offer ->
+                if (notifiedShareOfferIds.add(offer.offerId)) {
+                    val resourcePhrase = when {
+                        offer.resourceType.equals("document", ignoreCase = true) ->
+                            latestStrings.tr("el documento", "the document")
+                        offer.resourceType.equals("task", ignoreCase = true) ->
+                            latestStrings.tr("la tarea", "the task")
+                        offer.resourceType.equals("event", ignoreCase = true) ->
+                            latestStrings.tr("el evento", "the event")
+                        offer.domain.equals("planning", ignoreCase = true) ->
+                            latestStrings.tr("la tarea", "the task")
+                        else ->
+                            latestStrings.tr("la materia", "the subject")
+                    }
+                    val title = latestStrings.tr("Nueva invitación en Daio", "New invitation in Daio")
+                    val body = latestStrings.tr(
+                        "${offer.fromUsername} te envió $resourcePhrase «${offer.title}».",
+                        "${offer.fromUsername} sent you $resourcePhrase \"${offer.title}\".",
+                    )
+                    notifier.scheduleReminder(
+                        LocalReminderNotification(
+                            id = "share-invite:${offer.offerId}",
+                            title = title,
+                            body = body,
+                            triggerAtMillis = clock.nowMillis(),
+                            deepLinkUri = "daio://invitations",
+                        ),
+                    )
+                }
+            }
+        } else {
+            offers.forEach { notifiedShareOfferIds.add(it.offerId) }
+        }
+    }
+
+    LaunchedEffect(userId, isRemoteAccount, onLoadIncomingShares != null) {
+        if (!isRemoteAccount || onLoadIncomingShares == null) return@LaunchedEffect
+        while (true) {
+            pollIncomingSharesAndNotify()
+            delay(20_000L)
+        }
+    }
+
+    LaunchedEffect(userId, isRemoteAccount, onLoadIncomingShares != null) {
+        if (!isRemoteAccount || onLoadIncomingShares == null) return@LaunchedEffect
+        var wasOffline = false
+        connectivityMonitor.isOnline.collect { online ->
+            if (online) {
+                if (wasOffline) {
+                    wasOffline = false
+                    pollIncomingSharesAndNotify()
+                }
+            } else {
+                wasOffline = true
+            }
+        }
+    }
+
+    LaunchedEffect(userId) {
+        NotificationDeepLinkBus.pendingRoute.collect { route ->
+            if (route == "invitations") {
+                NotificationDeepLinkBus.consume()
+                overlay = MainOverlay.Notifications(openInvitations = true)
+                pollIncomingSharesAndNotify()
+            }
+        }
+    }
 
     LaunchedEffect(selectedTab) {
         if (pagerState.currentPage != selectedTab.ordinal) {
@@ -210,7 +306,7 @@ internal fun MainShell(
                 )
             }
 
-            MainOverlay.Notifications -> {
+            is MainOverlay.Notifications -> {
                 val notifVm: NotificationsViewModel = viewModel(key = "notif-$userId") {
                     NotificationsViewModel(userId, integrationsRepository, notifier, clock)
                 }
@@ -222,6 +318,7 @@ internal fun MainShell(
                         isLoadingShares = true
                         val (offers, err) = loader()
                         incomingShares = offers
+                        offers.forEach { notifiedShareOfferIds.add(it.offerId) }
                         isLoadingShares = false
                         if (err != null) sharesFeedback = err
                     }
@@ -240,6 +337,7 @@ internal fun MainShell(
                     incomingShares = incomingShares,
                     isLoadingShares = isLoadingShares,
                     sharesFeedback = sharesFeedback,
+                    initialShowInvitationsTab = activeOverlay.openInvitations,
                     onRefreshShares = if (onLoadIncomingShares != null) ::refreshShares else null,
                     onAcceptShare = onAcceptShare?.let { accept ->
                         { offerId ->
@@ -363,8 +461,26 @@ internal fun MainShell(
                             IconButton(onClick = { overlay = MainOverlay.Search }) {
                                 Icon(DaioIcons.Search, contentDescription = strings.searchContentDesc)
                             }
-                            IconButton(onClick = { overlay = MainOverlay.Notifications }) {
-                                Icon(DaioIcons.Bell, contentDescription = strings.notificationsContentDesc)
+                            IconButton(
+                                onClick = {
+                                    overlay = MainOverlay.Notifications(
+                                        openInvitations = unreadNotificationsCount == 0 && incomingShares.isNotEmpty(),
+                                    )
+                                },
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(DaioIcons.Bell, contentDescription = strings.notificationsContentDesc)
+                                    if (hasBellBadge) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .offset(x = 2.dp, y = (-2).dp)
+                                                .size(9.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFFEF4444)),
+                                        )
+                                    }
+                                }
                             }
                             IconButton(
                                 onClick = {
@@ -411,7 +527,10 @@ internal fun MainShell(
                                 isRefreshing = isRefreshing,
                                 state = pullToRefreshState,
                                 enabled = !hideMainChrome,
-                                onRefresh = onRefresh,
+                                onRefresh = {
+                                    onRefresh()
+                                    scope.launch { pollIncomingSharesAndNotify() }
+                                },
                             ),
                         contentAlignment = Alignment.TopCenter,
                     ) {
@@ -499,6 +618,7 @@ internal fun MainShell(
                                 }
                             },
                             onCreateAccountClick = onCreateAccountClick,
+                            onUpdateActivePeriod = onUpdateActivePeriod,
                             onLogoutClick = onLogoutClick,
                             onAccountDeleted = onAccountDeleted,
                             initialDestination = settingsStartDestination,

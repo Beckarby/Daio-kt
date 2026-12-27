@@ -56,6 +56,7 @@ fun NotificationsScreen(
     incomingShares: List<ShareOfferUi> = emptyList(),
     isLoadingShares: Boolean = false,
     sharesFeedback: String? = null,
+    initialShowInvitationsTab: Boolean = false,
     onRefreshShares: (() -> Unit)? = null,
     onAcceptShare: ((String) -> Unit)? = null,
     onRejectShare: ((String) -> Unit)? = null,
@@ -64,7 +65,15 @@ fun NotificationsScreen(
 ) {
     val strings = DaioTheme.strings
     var selectedNotification by remember { mutableStateOf<NotificationItem?>(null) }
-    var showInvitationsTab by remember { mutableStateOf(false) }
+    var showInvitationsTab by remember(initialShowInvitationsTab) {
+        mutableStateOf(initialShowInvitationsTab && onRefreshShares != null)
+    }
+
+    androidx.compose.runtime.LaunchedEffect(initialShowInvitationsTab) {
+        if (initialShowInvitationsTab && onRefreshShares != null) {
+            onRefreshShares()
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -167,7 +176,7 @@ fun NotificationsScreen(
                                                 label = offer.typeLabel,
                                             )
                                             Text(
-                                                text = "@${offer.fromUsername}",
+                                                text = offer.fromUsername,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )

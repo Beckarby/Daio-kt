@@ -56,15 +56,19 @@ private class IosUserNotificationsNotifier : Notifier {
     override suspend fun scheduleReminder(notification: LocalReminderNotification): Boolean {
         if (_permission.value != NotificationPermissionStatus.Granted) return false
         val delaySeconds = (notification.triggerAtMillis / 1000.0) - NSDate().timeIntervalSince1970
-        if (delaySeconds <= 0.0) return false
+        val effectiveDelay = if (delaySeconds <= 1.0) 1.0 else delaySeconds
 
         val content = UNMutableNotificationContent().apply {
             setTitle(notification.title)
             setBody(notification.body)
             setSound(UNNotificationSound.defaultSound())
+            val deepLink = notification.deepLinkUri
+            if (!deepLink.isNullOrBlank()) {
+                setUserInfo(mapOf<Any?, Any?>("deepLinkUri" to deepLink))
+            }
         }
         val trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(
-            timeInterval = delaySeconds.coerceAtLeast(1.0),
+            timeInterval = effectiveDelay,
             repeats = false,
         )
         val request = UNNotificationRequest.requestWithIdentifier(

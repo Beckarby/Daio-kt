@@ -10,6 +10,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +22,7 @@ private const val CHANNEL_NAME = "Recordatorios de Daio"
 private const val EXTRA_ID = "daio_notification_id"
 private const val EXTRA_TITLE = "daio_notification_title"
 private const val EXTRA_BODY = "daio_notification_body"
+private const val EXTRA_DEEP_LINK = "daio_notification_deep_link"
 
 /**
  * Activity bridge so Android 13+ POST_NOTIFICATIONS runtime permission can be requested safely.
@@ -67,7 +69,8 @@ class ReminderNotificationReceiver : BroadcastReceiver() {
         val id = intent.getStringExtra(EXTRA_ID) ?: return
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "Daio" }
         val body = intent.getStringExtra(EXTRA_BODY).orEmpty()
-        postLocalNotification(context, id, title, body)
+        val deepLinkUri = intent.getStringExtra(EXTRA_DEEP_LINK)
+        postLocalNotification(context, id, title, body, deepLinkUri)
     }
 }
 
@@ -93,6 +96,7 @@ private fun postLocalNotification(
     id: String,
     title: String,
     body: String,
+    deepLinkUri: String? = null,
 ) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -104,6 +108,10 @@ private fun postLocalNotification(
 
     val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
         flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        if (!deepLinkUri.isNullOrBlank()) {
+            action = Intent.ACTION_VIEW
+            data = Uri.parse(deepLinkUri)
+        }
     }
     val contentIntent = launchIntent?.let {
         PendingIntent.getActivity(
@@ -184,7 +192,7 @@ private class AndroidNotifier : Notifier {
 
         val now = System.currentTimeMillis()
         if (notification.triggerAtMillis <= now + 1_000L) {
-            postLocalNotification(ctx, notification.id, notification.title, notification.body)
+            postLocalNotification(ctx, notification.id, notification.title, notification.body, notification.deepLinkUri)
             return true
         }
 
@@ -193,6 +201,9 @@ private class AndroidNotifier : Notifier {
             putExtra(EXTRA_ID, notification.id)
             putExtra(EXTRA_TITLE, notification.title)
             putExtra(EXTRA_BODY, notification.body)
+            if (!notification.deepLinkUri.isNullOrBlank()) {
+                putExtra(EXTRA_DEEP_LINK, notification.deepLinkUri)
+            }
         }
         val pendingIntent = PendingIntent.getBroadcast(
             ctx,

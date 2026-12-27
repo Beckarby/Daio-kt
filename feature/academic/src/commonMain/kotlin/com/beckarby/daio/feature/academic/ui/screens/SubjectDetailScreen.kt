@@ -345,8 +345,8 @@ internal fun SubjectDetailScreen(
                     DaioTextField(
                         value = shareUsername,
                         onValueChange = { shareUsername = it },
-                        label = s.tr("Usuario (@username)", "Username (@username)"),
-                        placeholder = s.tr("ej. angel.cueche", "e.g. alex.smith"),
+                        label = s.tr("Correo electrónico", "Email"),
+                        placeholder = s.tr("ej. correo@ejemplo.com", "e.g. student@example.com"),
                     )
                 }
             },
@@ -354,7 +354,7 @@ internal fun SubjectDetailScreen(
                 TextButton(
                     enabled = shareUsername.isNotBlank(),
                     onClick = {
-                        val cleaned = shareUsername.trim().removePrefix("@")
+                        val cleaned = shareUsername.trim()
                         if (cleaned.isNotBlank()) {
                             onShareSubjectClick(cleaned)
                             shareUsername = ""

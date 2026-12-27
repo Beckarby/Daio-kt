@@ -32,6 +32,9 @@
                     android:host="oauth"
                     android:pathPrefix="/google"
                     android:scheme="daio" />
+                <data
+                    android:host="invitations"
+                    android:scheme="daio" />
             </intent-filter>
         </activity>
 

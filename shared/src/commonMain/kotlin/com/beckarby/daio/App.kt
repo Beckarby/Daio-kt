@@ -47,6 +47,7 @@ import com.beckarby.daio.core.platform.ReminderScheduler
 import com.beckarby.daio.core.platform.createPersistentSecureStorage
 import com.beckarby.daio.core.platform.createPlatformConnectivityMonitor
 import com.beckarby.daio.core.platform.createPlatformNotifier
+import com.beckarby.daio.core.platform.localUtcOffsetMillis
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import com.beckarby.daio.core.sync.HttpRemoteSyncGateway
@@ -113,6 +114,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
             activePeriodStore = activePeriodStore,
             idGenerator = idGenerator,
             clock = clock,
+            localOffsetMillisProvider = ::localUtcOffsetMillis,
         )
     }
     val syncEngine = remember {
@@ -315,6 +317,9 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                 if (wasOffline) {
                     wasOffline = false
                     syncEngine.syncNow(activeUserId)
+                    withContext(Dispatchers.Default) {
+                        onboardingStore.loadActivePeriod(activeUserId)
+                    }
                 }
             } else {
                 wasOffline = true
@@ -355,6 +360,9 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
             delay(60_000L)
             if (connectivityMonitor.isOnline.value) {
                 syncEngine.syncNow(activeUserId)
+            }
+            withContext(Dispatchers.Default) {
+                onboardingStore.loadActivePeriod(activeUserId)
             }
         }
     }
@@ -518,6 +526,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         integrationsRepository = integrationsRepository,
                         settingsRepository = settingsRepository,
                         initialCalendarWeekView = userPreferences.calendarInitialView.name == "Week",
+                        pushNotificationsEnabled = userPreferences.pushNotificationsEnabled,
                         notifier = notifier,
                         clock = clock,
                         syncStatus = syncStatus,
@@ -534,6 +543,9 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                                             integrationsRepository.syncRemoteIntegrations(activeUserId)
                                         } else {
                                             delay(350L)
+                                        }
+                                        withContext(Dispatchers.Default) {
+                                            onboardingStore.loadActivePeriod(activeUserId)
                                         }
                                     } finally {
                                         manualRefreshing = false
@@ -585,8 +597,8 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                                         resourceId = subjectId,
                                     )
                                 ) {
-                                    is AppResult.Success -> "Invitación enviada a @$toUsername."
-                                    is AppResult.Failure -> "No se pudo enviar la invitación. Verifica el usuario y tu conexión."
+                                    is AppResult.Success -> "Invitación enviada a $toUsername."
+                                    is AppResult.Failure -> "No se pudo enviar la invitación. Verifica el correo y tu conexión."
                                 }
                             }
                         } else {
@@ -706,6 +718,19 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                             }
                         } else {
                             null
+                        },
+                        onUpdateActivePeriod = { periodName, totalWeeks, currentWeek ->
+                            scope.launch {
+                                withContext(Dispatchers.Default) {
+                                    onboardingStore.updateActivePeriod(
+                                        userId = activeUserId,
+                                        periodName = periodName,
+                                        totalWeeks = totalWeeks,
+                                        currentWeek = currentWeek,
+                                    )
+                                    syncEngine.refreshPendingStatus(activeUserId)
+                                }
+                            }
                         },
                         onLogoutClick = {
                             scope.launch {
