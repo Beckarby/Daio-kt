@@ -36,6 +36,7 @@ fun SettingsFlow(
     googleConnected: Boolean,
     onToggleGoogleCalendar: (Boolean) -> Unit,
     onCreateAccountClick: () -> Unit,
+    onUpdateActivePeriod: ((name: String, totalWeeks: Int, currentWeek: Int) -> Unit)? = null,
     onLogoutClick: () -> Unit,
     onAccountDeleted: () -> Unit,
     initialDestination: SettingsDestination = SettingsDestination.Home,
@@ -87,6 +88,7 @@ fun SettingsFlow(
             onConfirmRestoreBackup = viewModel::confirmRestoreBackup,
             onDismissBackupDialog = viewModel::dismissBackupDialog,
             onDismissStatusMessage = viewModel::dismissStatusMessage,
+            onUpdateActivePeriod = onUpdateActivePeriod,
             onLogoutClick = onLogoutClick,
         )
 

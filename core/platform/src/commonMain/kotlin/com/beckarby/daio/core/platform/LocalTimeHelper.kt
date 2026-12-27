@@ -21,6 +21,27 @@ expect fun localDateTimeToEpochMillis(
 ): Long
 
 /**
+ * Returns the device's current local UTC offset in milliseconds (e.g. -14_400_000 for UTC-4).
+ */
+fun localUtcOffsetMillis(): Long {
+    val local = currentLocalDateTime()
+    val utcMillis = localDateTimeToEpochMillis(local.year, local.month, local.day, local.hour, local.minute)
+    val localAsUtcMillis = daysFromCivil(local.year, local.month, local.day) * 86_400_000L +
+        (local.hour * 60L + local.minute) * 60_000L
+    return localAsUtcMillis - utcMillis
+}
+
+private fun daysFromCivil(year: Int, month: Int, day: Int): Long {
+    val y = if (month <= 2) year - 1 else year
+    val era = if (y >= 0) y / 400 else (y - 399) / 400
+    val yoe = (y - era * 400).toLong()
+    val m = month.toLong()
+    val doy = (153L * (if (m > 2) m - 3 else m + 9) + 2L) / 5L + day.toLong() - 1L
+    val doe = yoe * 365L + yoe / 4L - yoe / 100L + doy
+    return era.toLong() * 146097L + doe - 719468L
+}
+
+/**
  * Shared local reminder scheduler for tasks and recurring class schedule blocks.
  * Respects device local timezone and avoids exact-alarm permissions.
  */

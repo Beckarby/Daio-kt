@@ -88,6 +88,7 @@ internal fun SettingsScreen(
     onConfirmRestoreBackup: () -> Unit,
     onDismissBackupDialog: () -> Unit,
     onDismissStatusMessage: () -> Unit,
+    onUpdateActivePeriod: ((name: String, totalWeeks: Int, currentWeek: Int) -> Unit)? = null,
     onLogoutClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -97,6 +98,10 @@ internal fun SettingsScreen(
     val fileSaver = remember { createPlatformFileSaver() }
     val scope = rememberCoroutineScope()
     var backupFeedback by remember(backupDialog) { mutableStateOf<String?>(null) }
+    var showPeriodDialog by remember { mutableStateOf(false) }
+    var periodNameDraft by remember { mutableStateOf("") }
+    var totalWeeksDraft by remember { mutableStateOf("") }
+    var currentWeekDraft by remember { mutableStateOf("") }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -254,11 +259,30 @@ internal fun SettingsScreen(
 
                     if (state.activePeriod != null) {
                         Spacer(Modifier.height(DaioSpacing.xs))
-                        Text(
-                            text = "${strings.tr("Ciclo Académico Actual", "Current Academic Term")}: ${state.activePeriod.name} (${state.activePeriod.totalWeeks} ${strings.tr("semanas", "weeks")})",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "${strings.tr("Ciclo Académico Actual", "Current Academic Term")}: ${state.activePeriod.name} · ${strings.tr("Semana", "Week")} ${state.activePeriod.currentWeek} ${strings.tr("de", "of")} ${state.activePeriod.totalWeeks}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (onUpdateActivePeriod != null) {
+                                TextButton(
+                                    onClick = {
+                                        periodNameDraft = state.activePeriod.name
+                                        totalWeeksDraft = state.activePeriod.totalWeeks.toString()
+                                        currentWeekDraft = state.activePeriod.currentWeek.toString()
+                                        showPeriodDialog = true
+                                    },
+                                ) {
+                                    Text(strings.tr("Editar", "Edit"))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -445,6 +469,50 @@ internal fun SettingsScreen(
             dismissButton = {
                 if (!backupDialog.isExport) {
                     TextButton(onClick = onDismissBackupDialog) { Text("Cancelar") }
+                }
+            },
+        )
+    }
+
+    if (showPeriodDialog && onUpdateActivePeriod != null) {
+        AlertDialog(
+            onDismissRequest = { showPeriodDialog = false },
+            title = { Text(strings.tr("Editar período académico", "Edit academic period")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
+                    DaioTextField(
+                        value = periodNameDraft,
+                        onValueChange = { periodNameDraft = it },
+                        label = strings.tr("Nombre del período", "Period name"),
+                    )
+                    DaioTextField(
+                        value = totalWeeksDraft,
+                        onValueChange = { totalWeeksDraft = it.filter(Char::isDigit).take(2) },
+                        label = strings.tr("Duración (semanas)", "Duration (weeks)"),
+                    )
+                    DaioTextField(
+                        value = currentWeekDraft,
+                        onValueChange = { currentWeekDraft = it.filter(Char::isDigit).take(2) },
+                        label = strings.tr("Semana actual", "Current week"),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = periodNameDraft.isNotBlank(),
+                    onClick = {
+                        val total = (totalWeeksDraft.toIntOrNull() ?: state.activePeriod?.totalWeeks ?: 16).coerceIn(1, 52)
+                        val current = (currentWeekDraft.toIntOrNull() ?: state.activePeriod?.currentWeek ?: 1).coerceIn(1, total)
+                        onUpdateActivePeriod(periodNameDraft.trim(), total, current)
+                        showPeriodDialog = false
+                    },
+                ) {
+                    Text(strings.tr("Guardar", "Save"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPeriodDialog = false }) {
+                    Text(strings.cancelLabel)
                 }
             },
         )

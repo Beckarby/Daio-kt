@@ -37,6 +37,9 @@ data class SubjectGradeRowUi(
 @Immutable
 data class SummaryUiState(
     val activePeriodLabel: String = "",
+    val activePeriodName: String = "",
+    val activePeriodCurrentWeek: Int = 0,
+    val activePeriodTotalWeeks: Int = 0,
     val currentAverageLabel: String = "0.00",
     val globalAverageLabel: String = "0.00",
     val currentAverageProgress: Float = 0f,
@@ -91,6 +94,9 @@ class SummaryViewModel(
 
                 SummaryUiState(
                     activePeriodLabel = "${activePeriod.name} · Semana ${activePeriod.currentWeek} de ${activePeriod.totalWeeks}",
+                    activePeriodName = activePeriod.name,
+                    activePeriodCurrentWeek = activePeriod.currentWeek,
+                    activePeriodTotalWeeks = activePeriod.totalWeeks,
                     currentAverageLabel = GradeCalculator.formatGrade(currentAvg, GradingScale.Scale20),
                     globalAverageLabel = GradeCalculator.formatGrade(globalAvg, GradingScale.Scale20),
                     currentAverageProgress = (currentAvg / 20.0).toFloat().coerceIn(0f, 1f),

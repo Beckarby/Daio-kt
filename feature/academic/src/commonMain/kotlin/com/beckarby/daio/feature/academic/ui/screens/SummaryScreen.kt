@@ -62,11 +62,16 @@ internal fun SummaryScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(DaioSpacing.md),
         ) {
-            if (state.activePeriodLabel.isNotBlank()) {
+            val localizedPeriodLabel = if (state.activePeriodName.isNotBlank() && state.activePeriodTotalWeeks > 0) {
+                "${state.activePeriodName} · ${strings.tr("Semana", "Week")} ${state.activePeriodCurrentWeek} ${strings.tr("de", "of")} ${state.activePeriodTotalWeeks}"
+            } else {
+                state.activePeriodLabel
+            }
+            if (localizedPeriodLabel.isNotBlank()) {
                 item {
                     DaioStatusBadge(
                         level = DaioStatusLevel.Info,
-                        label = state.activePeriodLabel,
+                        label = localizedPeriodLabel,
                     )
                 }
             }
