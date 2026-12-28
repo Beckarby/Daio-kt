@@ -2,6 +2,10 @@
 
 countAllPending:
 SELECT
+    (SELECT COUNT(*) FROM curriculum WHERE user_id = :userId AND sync_state = 1) +
+    (SELECT COUNT(*) FROM curriculum_semester WHERE user_id = :userId AND sync_state = 1) +
+    (SELECT COUNT(*) FROM curriculum_course WHERE user_id = :userId AND sync_state = 1) +
+    (SELECT COUNT(*) FROM prelation WHERE user_id = :userId AND sync_state = 1) +
     (SELECT COUNT(*) FROM academic_period WHERE user_id = :userId AND sync_state = 1) +
     (SELECT COUNT(*) FROM teacher WHERE user_id = :userId AND sync_state = 1) +
     (SELECT COUNT(*) FROM subject WHERE user_id = :userId AND sync_state = 1) +
@@ -13,4 +17,5 @@ SELECT
     (SELECT COUNT(*) FROM task_log WHERE user_id = :userId AND sync_state = 1) +
     (SELECT COUNT(*) FROM event WHERE user_id = :userId AND sync_state = 1) +
     (SELECT COUNT(*) FROM event_topic WHERE user_id = :userId AND sync_state = 1) +
-    (SELECT COUNT(*) FROM event_requirement WHERE user_id = :userId AND sync_state = 1);
+    (SELECT COUNT(*) FROM event_requirement WHERE user_id = :userId AND sync_state = 1) +
+    (SELECT COUNT(*) FROM label WHERE user_id = :userId AND sync_state = 1);

@@ -3,6 +3,7 @@ CREATE TABLE subject (
     user_id            TEXT NOT NULL,
     period_id          TEXT NOT NULL,
     teacher_id         TEXT,
+    catalog_subject_id TEXT,
     name               TEXT NOT NULL,
     code               TEXT NOT NULL,
     credits            INTEGER NOT NULL,
@@ -77,13 +78,14 @@ ORDER BY updated_at ASC;
 
 upsertSubjectLocal:
 INSERT INTO subject(
-    id, user_id, period_id, teacher_id, name, code, credits, classroom,
+    id, user_id, period_id, teacher_id, catalog_subject_id, name, code, credits, classroom,
     grading_scale, passing_grade, link_to_curriculum, updated_at, deleted_at, sync_state
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1)
 ON CONFLICT(id) DO UPDATE SET
     period_id = excluded.period_id,
     teacher_id = excluded.teacher_id,
+    catalog_subject_id = COALESCE(excluded.catalog_subject_id, subject.catalog_subject_id),
     name = excluded.name,
     code = excluded.code,
     credits = excluded.credits,
@@ -94,6 +96,11 @@ ON CONFLICT(id) DO UPDATE SET
     updated_at = excluded.updated_at,
     deleted_at = NULL,
     sync_state = 1;
+
+updateSubjectCatalogId:
+UPDATE subject
+SET catalog_subject_id = ?, updated_at = ?, sync_state = 1
+WHERE id = ?;
 
 softDeleteSubject:
 UPDATE subject
@@ -107,13 +114,14 @@ WHERE id = ? AND updated_at <= ?;
 
 upsertSubjectFromServer:
 INSERT INTO subject(
-    id, user_id, period_id, teacher_id, name, code, credits, classroom,
+    id, user_id, period_id, teacher_id, catalog_subject_id, name, code, credits, classroom,
     grading_scale, passing_grade, link_to_curriculum, updated_at, deleted_at, sync_state
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
 ON CONFLICT(id) DO UPDATE SET
     period_id = excluded.period_id,
     teacher_id = excluded.teacher_id,
+    catalog_subject_id = COALESCE(excluded.catalog_subject_id, subject.catalog_subject_id),
     name = excluded.name,
     code = excluded.code,
     credits = excluded.credits,

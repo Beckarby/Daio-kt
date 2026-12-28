@@ -3,6 +3,57 @@ package com.beckarby.daio.core.network.dto
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class SyncInstitutionDto(
+    val institution_id: String,
+    val institution_name: String,
+)
+
+@Serializable
+data class SyncProgramDto(
+    val program_id: String,
+    val program_name: String,
+)
+
+@Serializable
+data class SyncInstitutionProgramDto(
+    val institution_program_id: String,
+    val fk_institution_id: String,
+    val fk_program_id: String,
+)
+
+@Serializable
+data class SyncCurriculumDto(
+    val curriculum_id: String,
+    val fk_institution_degree_id: String,
+)
+
+@Serializable
+data class SyncCurriculumSubjectDto(
+    val subject_curriculum_id: String,
+    val fk_curriculum_id: String,
+    val fk_subject_id: String,
+    val subject_name: String,
+    val subject_code: String? = null,
+    val credits: Int,
+    val semester: Int = 1,
+    val is_elective: Boolean = false,
+)
+
+@Serializable
+data class SyncSubjectPrelationDto(
+    val fk_prerequisite_subject: String,
+    val fk_subsequent_subject: String,
+)
+
+@Serializable
+data class SyncUserProgramDto(
+    val users_program_id: String,
+    val fk_institution_program_id: String,
+    val updated_at: String,
+    val deleted_at: String? = null,
+)
+
+@Serializable
 data class SyncPeriodDto(
     val period_id: String,
     val period_name: String,
@@ -241,6 +292,13 @@ data class SyncUserPreferencesDto(
 @Serializable
 data class SyncChangesDto(
     val preferences: SyncUserPreferencesDto? = null,
+    val institutions: List<SyncInstitutionDto> = emptyList(),
+    val programs: List<SyncProgramDto> = emptyList(),
+    val institution_programs: List<SyncInstitutionProgramDto> = emptyList(),
+    val curriculums: List<SyncCurriculumDto> = emptyList(),
+    val curriculum_subjects: List<SyncCurriculumSubjectDto> = emptyList(),
+    val subject_prelations: List<SyncSubjectPrelationDto> = emptyList(),
+    val user_programs: List<SyncUserProgramDto> = emptyList(),
     val periods: List<SyncPeriodDto> = emptyList(),
     val teachers: List<SyncTeacherRemoteDto> = emptyList(),
     val user_subjects: List<SyncUserSubjectDto> = emptyList(),

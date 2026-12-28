@@ -13,6 +13,7 @@ import com.beckarby.daio.core.network.dto.CreatePlanningShareRequestDto
 import com.beckarby.daio.core.network.dto.CreateReminderRequestDto
 import com.beckarby.daio.core.network.dto.CreateTaskLogRequestDto
 import com.beckarby.daio.core.network.dto.CurriculumDto
+import com.beckarby.daio.core.network.dto.CurriculumPrelationDto
 import com.beckarby.daio.core.network.dto.CurriculumSubjectDto
 import com.beckarby.daio.core.network.dto.GoogleConnectRequestDto
 import com.beckarby.daio.core.network.dto.GoogleIntegrationStatusDto
@@ -453,6 +454,12 @@ class DaioApiClient(
         val response = httpClient.get("academic/curriculums/$curriculumId/subjects")
         if (!response.status.isSuccess()) return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
         AppResult.Success(response.body<List<CurriculumSubjectDto>>())
+    }
+
+    suspend fun listCurriculumPrelations(curriculumId: String): AppResult<List<CurriculumPrelationDto>> = safeCall {
+        val response = httpClient.get("academic/curriculums/$curriculumId/prelations")
+        if (!response.status.isSuccess()) return AppResult.Failure(AppError.Unknown("Error ${response.status.value}"))
+        AppResult.Success(response.body<List<CurriculumPrelationDto>>())
     }
 
     suspend fun getPeriodSummary(periodId: String): AppResult<JsonElement> =

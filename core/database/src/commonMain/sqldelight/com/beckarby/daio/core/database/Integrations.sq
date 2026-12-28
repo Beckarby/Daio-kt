@@ -40,6 +40,12 @@ FROM label
 WHERE user_id = ? AND deleted_at IS NULL
 ORDER BY label_name COLLATE NOCASE ASC;
 
+selectPendingLabels:
+SELECT *
+FROM label
+WHERE user_id = ? AND sync_state = 1
+ORDER BY updated_at ASC;
+
 upsertLabelLocal:
 INSERT INTO label(id, user_id, label_name, label_color, updated_at, deleted_at, sync_state)
 VALUES (?, ?, ?, ?, ?, NULL, 1)
@@ -54,6 +60,22 @@ softDeleteLabel:
 UPDATE label
 SET deleted_at = ?, updated_at = ?, sync_state = 1
 WHERE id = ?;
+
+markLabelSynced:
+UPDATE label
+SET sync_state = 0
+WHERE id = ? AND updated_at <= ?;
+
+upsertLabelFromServer:
+INSERT INTO label(id, user_id, label_name, label_color, updated_at, deleted_at, sync_state)
+VALUES (?, ?, ?, ?, ?, ?, 0)
+ON CONFLICT(id) DO UPDATE SET
+    label_name = excluded.label_name,
+    label_color = excluded.label_color,
+    updated_at = excluded.updated_at,
+    deleted_at = excluded.deleted_at,
+    sync_state = 0
+WHERE excluded.updated_at >= label.updated_at;
 
 -- Notifications Inbox
 selectNotificationsByUser:
@@ -81,6 +103,10 @@ markAllNotificationsRead:
 UPDATE notification_item
 SET is_read = 1
 WHERE user_id = ?;
+
+deleteNotificationById:
+DELETE FROM notification_item
+WHERE id = ?;
 
 -- Google Calendar & Push Token
 selectGoogleIntegration:

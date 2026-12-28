@@ -233,5 +233,14 @@ data class CurriculumSubjectDto(
     val fk_curriculum_id: String,
     val fk_subject_id: String,
     val subject_name: String,
+    val subject_code: String? = null,
     val credits: Int = 0,
+    val semester: Int = 1,
+    val is_elective: Boolean = false,
+)
+
+@Serializable
+data class CurriculumPrelationDto(
+    val fk_prerequisite_subject: String,
+    val fk_subsequent_subject: String,
 )

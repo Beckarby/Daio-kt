@@ -18,6 +18,7 @@ CREATE TABLE curriculum_course (
     user_id       TEXT NOT NULL,
     curriculum_id TEXT NOT NULL,
     semester_id   TEXT NOT NULL,
+    subject_id    TEXT,
     code          TEXT NOT NULL,
     name          TEXT NOT NULL,
     credits       INTEGER NOT NULL,
@@ -52,6 +53,32 @@ FROM curriculum_semester
 WHERE curriculum_id = ? AND deleted_at IS NULL
 ORDER BY position ASC, semester_number ASC;
 
+selectPendingSemesters:
+SELECT *
+FROM curriculum_semester
+WHERE user_id = ? AND sync_state = 1
+ORDER BY updated_at ASC;
+
+markSemesterSynced:
+UPDATE curriculum_semester
+SET sync_state = 0
+WHERE id = ? AND updated_at <= ?;
+
+upsertSemesterFromServer:
+INSERT INTO curriculum_semester(
+    id, user_id, curriculum_id, name, semester_number, is_projected, position, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+ON CONFLICT(id) DO UPDATE SET
+    name = excluded.name,
+    semester_number = excluded.semester_number,
+    is_projected = excluded.is_projected,
+    position = excluded.position,
+    updated_at = excluded.updated_at,
+    deleted_at = excluded.deleted_at,
+    sync_state = 0
+WHERE excluded.updated_at >= curriculum_semester.updated_at;
+
 upsertSemesterLocal:
 INSERT INTO curriculum_semester(
     id, user_id, curriculum_id, name, semester_number, is_projected, position, updated_at, deleted_at, sync_state
@@ -84,19 +111,36 @@ FROM curriculum_course
 WHERE curriculum_id = ? AND deleted_at IS NULL
 ORDER BY code COLLATE NOCASE ASC;
 
+selectAllActiveCoursesByUser:
+SELECT *
+FROM curriculum_course
+WHERE user_id = ? AND deleted_at IS NULL;
+
 selectCourseById:
 SELECT *
 FROM curriculum_course
 WHERE id = ? AND deleted_at IS NULL;
 
+selectCourseByIdIncludingDeleted:
+SELECT *
+FROM curriculum_course
+WHERE id = ?;
+
+selectPendingCourses:
+SELECT *
+FROM curriculum_course
+WHERE user_id = ? AND sync_state = 1
+ORDER BY updated_at ASC;
+
 upsertCourseLocal:
 INSERT INTO curriculum_course(
-    id, user_id, curriculum_id, semester_id, code, name, credits, is_elective,
+    id, user_id, curriculum_id, semester_id, subject_id, code, name, credits, is_elective,
     status, final_grade, teacher_id, updated_at, deleted_at, sync_state
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1)
 ON CONFLICT(id) DO UPDATE SET
     semester_id = excluded.semester_id,
+    subject_id = COALESCE(excluded.subject_id, curriculum_course.subject_id),
     code = excluded.code,
     name = excluded.name,
     credits = excluded.credits,
@@ -107,6 +151,37 @@ ON CONFLICT(id) DO UPDATE SET
     updated_at = excluded.updated_at,
     deleted_at = NULL,
     sync_state = 1;
+
+updateCourseSubjectId:
+UPDATE curriculum_course
+SET subject_id = ?
+WHERE id = ?;
+
+markCourseSynced:
+UPDATE curriculum_course
+SET sync_state = 0
+WHERE id = ? AND updated_at <= ?;
+
+upsertCourseFromServer:
+INSERT INTO curriculum_course(
+    id, user_id, curriculum_id, semester_id, subject_id, code, name, credits, is_elective,
+    status, final_grade, teacher_id, updated_at, deleted_at, sync_state
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+ON CONFLICT(id) DO UPDATE SET
+    semester_id = excluded.semester_id,
+    subject_id = COALESCE(excluded.subject_id, curriculum_course.subject_id),
+    code = excluded.code,
+    name = excluded.name,
+    credits = excluded.credits,
+    is_elective = excluded.is_elective,
+    status = excluded.status,
+    final_grade = excluded.final_grade,
+    teacher_id = excluded.teacher_id,
+    updated_at = excluded.updated_at,
+    deleted_at = excluded.deleted_at,
+    sync_state = 0
+WHERE excluded.updated_at >= curriculum_course.updated_at;
 
 updateCourseStatus:
 UPDATE curriculum_course
@@ -125,6 +200,12 @@ SELECT *
 FROM prelation
 WHERE user_id = ? AND deleted_at IS NULL;
 
+selectPendingPrelations:
+SELECT *
+FROM prelation
+WHERE user_id = ? AND sync_state = 1
+ORDER BY updated_at ASC;
+
 upsertPrelationLocal:
 INSERT INTO prelation(id, user_id, course_id, prerequisite_code, updated_at, deleted_at, sync_state)
 VALUES (?, ?, ?, ?, ?, NULL, 1)
@@ -133,6 +214,21 @@ ON CONFLICT(id) DO UPDATE SET
     updated_at = excluded.updated_at,
     deleted_at = NULL,
     sync_state = 1;
+
+markPrelationSynced:
+UPDATE prelation
+SET sync_state = 0
+WHERE id = ? AND updated_at <= ?;
+
+upsertPrelationFromServer:
+INSERT INTO prelation(id, user_id, course_id, prerequisite_code, updated_at, deleted_at, sync_state)
+VALUES (?, ?, ?, ?, ?, ?, 0)
+ON CONFLICT(id) DO UPDATE SET
+    prerequisite_code = excluded.prerequisite_code,
+    updated_at = excluded.updated_at,
+    deleted_at = excluded.deleted_at,
+    sync_state = 0
+WHERE excluded.updated_at >= prelation.updated_at;
 
 softDeletePrelationsByCourse:
 UPDATE prelation

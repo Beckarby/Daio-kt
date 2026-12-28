@@ -3,6 +3,7 @@ package com.beckarby.daio.core.sync
 import com.beckarby.daio.core.common.AppError
 import com.beckarby.daio.core.common.AppResult
 import com.beckarby.daio.core.common.DaioClock
+import com.beckarby.daio.core.common.UuidIdGenerator
 import com.beckarby.daio.core.database.DaioDatabase
 import com.beckarby.daio.core.network.dto.EvaluationSyncDto
 import com.beckarby.daio.core.network.dto.EventRequirementSyncDto
@@ -11,18 +12,26 @@ import com.beckarby.daio.core.network.dto.EventTopicSyncDto
 import com.beckarby.daio.core.network.dto.ScheduleBlockSyncDto
 import com.beckarby.daio.core.network.dto.SubjectSyncDto
 import com.beckarby.daio.core.network.dto.SyncChangesDto
+import com.beckarby.daio.core.network.dto.SyncCurriculumDto
+import com.beckarby.daio.core.network.dto.SyncCurriculumSubjectDto
 import com.beckarby.daio.core.network.dto.SyncEvaluationDto
 import com.beckarby.daio.core.network.dto.SyncEventDto
 import com.beckarby.daio.core.network.dto.SyncEventRequirementDto
 import com.beckarby.daio.core.network.dto.SyncEventTopicDto
+import com.beckarby.daio.core.network.dto.SyncInstitutionDto
+import com.beckarby.daio.core.network.dto.SyncInstitutionProgramDto
+import com.beckarby.daio.core.network.dto.SyncLabelDto
 import com.beckarby.daio.core.network.dto.SyncPayloadDto
 import com.beckarby.daio.core.network.dto.SyncPeriodDto
+import com.beckarby.daio.core.network.dto.SyncProgramDto
 import com.beckarby.daio.core.network.dto.SyncScheduleDto
+import com.beckarby.daio.core.network.dto.SyncSubjectPrelationDto
 import com.beckarby.daio.core.network.dto.SyncTaskAttachmentDto
 import com.beckarby.daio.core.network.dto.SyncTaskCriterionDto
 import com.beckarby.daio.core.network.dto.SyncTaskDto
 import com.beckarby.daio.core.network.dto.SyncTaskLogDto
 import com.beckarby.daio.core.network.dto.SyncTeacherRemoteDto
+import com.beckarby.daio.core.network.dto.SyncUserProgramDto
 import com.beckarby.daio.core.network.dto.SyncUserSubjectDto
 import com.beckarby.daio.core.network.dto.TaskAttachmentSyncDto
 import com.beckarby.daio.core.network.dto.TaskCriterionSyncDto
@@ -56,6 +65,7 @@ class SyncEngine(
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
 
     private val syncMutex = Mutex()
+    private val uuidGenerator = UuidIdGenerator()
     private var lastSyncedUserId: String? = null
     private var lastSyncedAtMillis: Long = 0L
     private var lastSyncAtIso: String? = null
@@ -91,6 +101,10 @@ class SyncEngine(
         }
         lastSyncedUserId = userId
 
+        val pendingCurricula = database.curriculumQueries.selectPendingCurricula(userId).executeAsList()
+        val pendingSemesters = database.pensumQueries.selectPendingSemesters(userId).executeAsList()
+        val pendingCourses = database.pensumQueries.selectPendingCourses(userId).executeAsList()
+        val pendingPrelations = database.pensumQueries.selectPendingPrelations(userId).executeAsList()
         val pendingPeriods = database.academicPeriodQueries.selectPendingPeriods(userId).executeAsList()
         val pendingTeachers = database.teacherQueries.selectPendingSync(userId).executeAsList()
         val pendingSubjects = database.subjectQueries.selectPendingSubjects(userId).executeAsList()
@@ -103,10 +117,12 @@ class SyncEngine(
         val pendingEvents = database.eventQueries.selectPendingEvents(userId).executeAsList()
         val pendingTopics = database.eventQueries.selectPendingEventTopics(userId).executeAsList()
         val pendingRequirements = database.eventQueries.selectPendingEventRequirements(userId).executeAsList()
+        val pendingLabels = database.integrationsQueries.selectPendingLabels(userId).executeAsList()
 
-        val totalPending = pendingPeriods.size + pendingTeachers.size + pendingSubjects.size + pendingBlocks.size +
+        val totalPending = pendingCurricula.size + pendingSemesters.size + pendingCourses.size + pendingPrelations.size +
+            pendingPeriods.size + pendingTeachers.size + pendingSubjects.size + pendingBlocks.size +
             pendingEvaluations.size + pendingTasks.size + pendingTaskLogs.size + pendingCriteria.size + pendingAttachments.size +
-            pendingEvents.size + pendingTopics.size + pendingRequirements.size
+            pendingEvents.size + pendingTopics.size + pendingRequirements.size + pendingLabels.size
         if (!connectivityMonitor.isOnline.value) {
             _status.value = if (totalPending > 0) SyncStatus.Pending(totalPending) else SyncStatus.Offline
             return
@@ -115,6 +131,124 @@ class SyncEngine(
         _status.value = SyncStatus.Syncing
         try {
             if (remoteSyncGateway != null && remoteSyncGateway.isRemoteSessionActive()) {
+                // Build self-contained catalog & pensum payload
+                val curriculaById = linkedMapOf<String, com.beckarby.daio.core.database.Curriculum>()
+                pendingCurricula.forEach { curriculaById[it.id] = it }
+                buildSet {
+                    pendingSemesters.forEach { if (it.curriculum_id.isNotBlank()) add(it.curriculum_id) }
+                    pendingCourses.forEach { if (it.curriculum_id.isNotBlank()) add(it.curriculum_id) }
+                    pendingPrelations.forEach { prel ->
+                        database.pensumQueries.selectCourseByIdIncludingDeleted(prel.course_id)
+                            .executeAsOneOrNull()
+                            ?.curriculum_id
+                            ?.takeIf(String::isNotBlank)
+                            ?.let(::add)
+                    }
+                }.forEach { cid ->
+                    if (cid !in curriculaById) {
+                        database.curriculumQueries.selectById(cid).executeAsOneOrNull()?.let {
+                            curriculaById[it.id] = it
+                        }
+                    }
+                }
+
+                val institutionsToPush = linkedMapOf<String, SyncInstitutionDto>()
+                val programsToPush = linkedMapOf<String, SyncProgramDto>()
+                val institutionProgramsToPush = linkedMapOf<String, SyncInstitutionProgramDto>()
+                val curriculumsToPush = linkedMapOf<String, SyncCurriculumDto>()
+                val curriculumSubjectsToPush = linkedMapOf<String, SyncCurriculumSubjectDto>()
+                val subjectPrelationsToPush = linkedSetOf<SyncSubjectPrelationDto>()
+                val userProgramsToPush = linkedMapOf<String, SyncUserProgramDto>()
+
+                curriculaById.values.forEach { curr ->
+                    val instId = curr.institution_id?.takeIf(String::isNotBlank) ?: uuidGenerator.nextId()
+                    val progId = curr.program_id?.takeIf(String::isNotBlank) ?: uuidGenerator.nextId()
+                    val ipId = curr.institution_program_id?.takeIf(String::isNotBlank) ?: uuidGenerator.nextId()
+                    val upId = curr.user_program_id?.takeIf(String::isNotBlank) ?: uuidGenerator.nextId()
+                    if (curr.institution_id != instId ||
+                        curr.program_id != progId ||
+                        curr.institution_program_id != ipId ||
+                        curr.user_program_id != upId
+                    ) {
+                        database.curriculumQueries.updateCatalogIds(
+                            institution_id = instId,
+                            program_id = progId,
+                            institution_program_id = ipId,
+                            user_program_id = upId,
+                            id = curr.id,
+                        )
+                    }
+
+                    val instName = curr.institution_name.trim().ifBlank { "Mi Institución" }
+                    val progName = curr.program.trim().ifBlank { curr.name.trim() }.ifBlank { "Mi Carrera" }
+                    institutionsToPush[instId] = SyncInstitutionDto(
+                        institution_id = instId,
+                        institution_name = instName,
+                    )
+                    programsToPush[progId] = SyncProgramDto(
+                        program_id = progId,
+                        program_name = progName,
+                    )
+                    institutionProgramsToPush[ipId] = SyncInstitutionProgramDto(
+                        institution_program_id = ipId,
+                        fk_institution_id = instId,
+                        fk_program_id = progId,
+                    )
+                    curriculumsToPush[curr.id] = SyncCurriculumDto(
+                        curriculum_id = curr.id,
+                        fk_institution_degree_id = ipId,
+                    )
+                    userProgramsToPush[upId] = SyncUserProgramDto(
+                        users_program_id = upId,
+                        fk_institution_program_id = ipId,
+                        updated_at = epochMillisToIsoUtc(curr.updated_at),
+                        deleted_at = curr.deleted_at?.let(::epochMillisToIsoUtc),
+                    )
+
+                    if (curr.deleted_at == null) {
+                        val semNumById = database.pensumQueries.selectSemestersByCurriculum(curr.id)
+                            .executeAsList()
+                            .associate { it.id to it.semester_number.toInt().coerceAtLeast(1) }
+                        val allActiveCourses = database.pensumQueries.selectCoursesByCurriculum(curr.id)
+                            .executeAsList()
+                        val subjectIdByCourseId = mutableMapOf<String, String>()
+                        val subjectIdByCode = mutableMapOf<String, String>()
+                        allActiveCourses.forEach { course ->
+                            val sid = course.subject_id?.takeIf(String::isNotBlank) ?: course.id
+                            if (course.subject_id != sid) {
+                                database.pensumQueries.updateCourseSubjectId(subject_id = sid, id = course.id)
+                            }
+                            subjectIdByCourseId[course.id] = sid
+                            course.code.trim().uppercase().takeIf(String::isNotBlank)?.let { codeKey ->
+                                subjectIdByCode[codeKey] = sid
+                            }
+                            curriculumSubjectsToPush[course.id] = SyncCurriculumSubjectDto(
+                                subject_curriculum_id = course.id,
+                                fk_curriculum_id = curr.id,
+                                fk_subject_id = sid,
+                                subject_name = course.name.trim().ifBlank { course.code.trim().ifBlank { "Materia" } },
+                                subject_code = course.code.trim().ifBlank { null },
+                                credits = course.credits.toInt().coerceAtLeast(0),
+                                semester = semNumById[course.semester_id] ?: 1,
+                                is_elective = course.is_elective != 0L,
+                            )
+                        }
+                        val activePrelations = database.pensumQueries.selectPrelationsByUser(userId).executeAsList()
+                        activePrelations.forEach { prel ->
+                            val subseqSubjectId = subjectIdByCourseId[prel.course_id] ?: return@forEach
+                            val prereqSubjectId = subjectIdByCode[prel.prerequisite_code.trim().uppercase()] ?: return@forEach
+                            if (prereqSubjectId != subseqSubjectId) {
+                                subjectPrelationsToPush.add(
+                                    SyncSubjectPrelationDto(
+                                        fk_prerequisite_subject = prereqSubjectId,
+                                        fk_subsequent_subject = subseqSubjectId,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+
                 val subjectsById = linkedMapOf<String, com.beckarby.daio.core.database.Subject>()
                 pendingSubjects.forEach { subjectsById[it.id] = it }
                 buildSet {
@@ -164,9 +298,21 @@ class SyncEngine(
                     )
                 }
 
+                val allActiveCoursesForGrades = database.pensumQueries.selectAllActiveCoursesByUser(userId).executeAsList()
+                val approvedGradeBySubjectId = allActiveCoursesForGrades
+                    .filter { it.status == "Approved" && it.final_grade != null }
+                    .associate { (it.subject_id?.takeIf(String::isNotBlank) ?: it.id) to it.final_grade }
+
                 val payload = SyncPayloadDto(
                     last_sync_at = lastSyncAtIso,
                     changes = SyncChangesDto(
+                        institutions = institutionsToPush.values.toList(),
+                        programs = programsToPush.values.toList(),
+                        institution_programs = institutionProgramsToPush.values.toList(),
+                        curriculums = curriculumsToPush.values.toList(),
+                        curriculum_subjects = curriculumSubjectsToPush.values.toList(),
+                        subject_prelations = subjectPrelationsToPush.toList(),
+                        user_programs = userProgramsToPush.values.toList(),
                         periods = periodsToPush,
                         teachers = teachersById.values.map {
                             SyncTeacherRemoteDto(
@@ -178,13 +324,21 @@ class SyncEngine(
                             )
                         },
                         user_subjects = subjectsById.values.map {
+                            val fkSubjectId = it.catalog_subject_id?.takeIf(String::isNotBlank) ?: it.id
+                            val evals = database.subjectQueries.selectActiveEvaluationsBySubject(it.id).executeAsList()
+                            val gradedEvals = evals.filter { e -> e.grade != null }
+                            val computedGrade = if (gradedEvals.isNotEmpty()) {
+                                gradedEvals.sumOf { e -> (e.grade ?: 0.0) * (e.weight_percent / 100.0) }
+                            } else {
+                                approvedGradeBySubjectId[fkSubjectId]
+                            }
                             SyncUserSubjectDto(
                                 users_subject_id = it.id,
-                                fk_subject_id = it.id,
+                                fk_subject_id = fkSubjectId,
                                 fk_period_id = it.period_id,
                                 subject_name = it.name.trim().ifBlank { "Materia" },
                                 subject_code = it.code.trim().ifBlank { null },
-                                users_subject_grade = null,
+                                users_subject_grade = computedGrade,
                                 fk_teacher_id = it.teacher_id?.takeIf { tid -> tid.isNotBlank() },
                                 users_subject_classroom = it.classroom.trim().ifBlank { null },
                                 users_subject_grading_scale = it.grading_scale.trim().ifBlank { null },
@@ -222,6 +376,15 @@ class SyncEngine(
                                 schedule_block_type = it.block_type.trim().ifBlank { null },
                                 schedule_classroom = it.classroom.trim().ifBlank { null },
                                 schedule_position = it.position.toInt(),
+                                updated_at = epochMillisToIsoUtc(it.updated_at),
+                                deleted_at = it.deleted_at?.let(::epochMillisToIsoUtc),
+                            )
+                        },
+                        labels = pendingLabels.map {
+                            SyncLabelDto(
+                                label_id = it.id,
+                                label_name = it.label_name,
+                                label_color = it.label_color,
                                 updated_at = epochMillisToIsoUtc(it.updated_at),
                                 deleted_at = it.deleted_at?.let(::epochMillisToIsoUtc),
                             )
@@ -344,6 +507,10 @@ class SyncEngine(
                         lastSyncedAtMillis = clock.nowMillis()
                         val serverChanges = remoteResult.value.changes
                         database.transaction {
+                            pendingCurricula.forEach { database.curriculumQueries.markCurriculumSynced(it.id, it.updated_at) }
+                            pendingSemesters.forEach { database.pensumQueries.markSemesterSynced(it.id, it.updated_at) }
+                            pendingCourses.forEach { database.pensumQueries.markCourseSynced(it.id, it.updated_at) }
+                            pendingPrelations.forEach { database.pensumQueries.markPrelationSynced(it.id, it.updated_at) }
                             pendingPeriods.forEach { database.academicPeriodQueries.markPeriodSynced(it.id, it.updated_at) }
                             pendingTeachers.forEach { database.teacherQueries.markSynced(it.id, it.updated_at) }
                             pendingSubjects.forEach { database.subjectQueries.markSubjectSynced(it.id, it.updated_at) }
@@ -356,6 +523,7 @@ class SyncEngine(
                             pendingEvents.forEach { database.eventQueries.markEventSynced(it.id, it.updated_at) }
                             pendingTopics.forEach { database.eventQueries.markEventTopicSynced(it.id, it.updated_at) }
                             pendingRequirements.forEach { database.eventQueries.markEventRequirementSynced(it.id, it.updated_at) }
+                            pendingLabels.forEach { database.integrationsQueries.markLabelSynced(it.id, it.updated_at) }
 
                             val pullNow = lastSyncedAtMillis
                             serverChanges.preferences?.takeIf { it.deleted_at == null }?.let { p ->
@@ -376,6 +544,148 @@ class SyncEngine(
                                     updated_at = pullNow,
                                 )
                             }
+                            // Pull catalog & pensum structures
+                            val instById = serverChanges.institutions.associateBy { it.institution_id }
+                            val progById = serverChanges.programs.associateBy { it.program_id }
+                            val ipById = serverChanges.institution_programs.associateBy { it.institution_program_id }
+                            val activeUserProgByIpId = serverChanges.user_programs
+                                .filter { it.deleted_at == null }
+                                .associateBy { it.fk_institution_program_id }
+                            val deletedUserProgIpIds = serverChanges.user_programs
+                                .filter { it.deleted_at != null }
+                                .map { it.fk_institution_program_id }
+                                .toSet()
+
+                            serverChanges.curriculums.forEach { c ->
+                                val ip = ipById[c.fk_institution_degree_id]
+                                val instName = ip?.fk_institution_id?.let { instById[it]?.institution_name }?.trim().orEmpty()
+                                val progName = ip?.fk_program_id?.let { progById[it]?.program_name }?.trim().orEmpty()
+                                val userProg = activeUserProgByIpId[c.fk_institution_degree_id]
+                                val isDeleted = c.fk_institution_degree_id in deletedUserProgIpIds && userProg == null
+                                val existing = database.curriculumQueries.selectById(c.curriculum_id).executeAsOneOrNull()
+                                val resolvedProg = progName.ifBlank { existing?.program ?: "Mi Carrera" }
+                                val resolvedName = existing?.name?.takeIf(String::isNotBlank) ?: "Pensum $resolvedProg"
+                                val resolvedInst = instName.ifBlank { existing?.institution_name ?: "" }
+                                val resolvedInstId = ip?.fk_institution_id ?: existing?.institution_id
+                                val resolvedProgId = ip?.fk_program_id ?: existing?.program_id
+                                val resolvedUpId = userProg?.users_program_id ?: existing?.user_program_id
+                                val unchanged = existing != null &&
+                                    existing.sync_state == 0L &&
+                                    (existing.deleted_at != null) == isDeleted &&
+                                    existing.name == resolvedName &&
+                                    existing.program == resolvedProg &&
+                                    existing.institution_name == resolvedInst &&
+                                    existing.institution_id == resolvedInstId &&
+                                    existing.program_id == resolvedProgId &&
+                                    existing.institution_program_id == c.fk_institution_degree_id &&
+                                    existing.user_program_id == resolvedUpId
+                                if (!unchanged) {
+                                    database.curriculumQueries.upsertCurriculumFromServer(
+                                        id = c.curriculum_id,
+                                        user_id = userId,
+                                        name = resolvedName,
+                                        program = resolvedProg,
+                                        institution_name = resolvedInst,
+                                        institution_id = resolvedInstId,
+                                        program_id = resolvedProgId,
+                                        institution_program_id = c.fk_institution_degree_id,
+                                        user_program_id = resolvedUpId,
+                                        updated_at = pullNow,
+                                        deleted_at = if (isDeleted) pullNow else null,
+                                    )
+                                }
+                            }
+
+                            serverChanges.curriculum_subjects
+                                .groupBy { it.fk_curriculum_id }
+                                .forEach { (currId, csList) ->
+                                    val existingSems = database.pensumQueries.selectSemestersByCurriculum(currId).executeAsList()
+                                    val semIdByNumber = existingSems.associate { it.semester_number.toInt() to it.id }.toMutableMap()
+                                    val neededNumbers = csList.map { it.semester.coerceAtLeast(1) }.distinct().sorted()
+                                    neededNumbers.forEach { semNum ->
+                                        if (semNum !in semIdByNumber) {
+                                            val newSemId = "sem-$currId-$semNum"
+                                            database.pensumQueries.upsertSemesterFromServer(
+                                                id = newSemId,
+                                                user_id = userId,
+                                                curriculum_id = currId,
+                                                name = "Semestre $semNum",
+                                                semester_number = semNum.toLong(),
+                                                is_projected = 0L,
+                                                position = (semNum - 1).toLong(),
+                                                updated_at = pullNow,
+                                                deleted_at = null,
+                                            )
+                                            semIdByNumber[semNum] = newSemId
+                                        }
+                                    }
+                                    csList.forEach { cs ->
+                                        val semNum = cs.semester.coerceAtLeast(1)
+                                        val semId = semIdByNumber[semNum] ?: return@forEach
+                                        val existing = database.pensumQueries
+                                            .selectCourseByIdIncludingDeleted(cs.subject_curriculum_id)
+                                            .executeAsOneOrNull()
+                                        val code = cs.subject_code?.trim()?.takeIf(String::isNotBlank)?.uppercase()
+                                            ?: existing?.code?.takeIf(String::isNotBlank)
+                                            ?: "MAT-${cs.fk_subject_id.take(4).uppercase()}"
+                                        val name = cs.subject_name.trim().ifBlank { existing?.name ?: code }
+                                        val credits = cs.credits.coerceAtLeast(0).toLong()
+                                        val isElective = if (cs.is_elective) 1L else 0L
+                                        val status = existing?.status ?: "Pending"
+                                        val unchanged = existing != null &&
+                                            existing.deleted_at == null &&
+                                            existing.sync_state == 0L &&
+                                            existing.semester_id == semId &&
+                                            existing.subject_id == cs.fk_subject_id &&
+                                            existing.code == code &&
+                                            existing.name == name &&
+                                            existing.credits == credits &&
+                                            existing.is_elective == isElective
+                                        if (!unchanged) {
+                                            database.pensumQueries.upsertCourseFromServer(
+                                                id = cs.subject_curriculum_id,
+                                                user_id = userId,
+                                                curriculum_id = currId,
+                                                semester_id = semId,
+                                                subject_id = cs.fk_subject_id,
+                                                code = code,
+                                                name = name,
+                                                credits = credits,
+                                                is_elective = isElective,
+                                                status = status,
+                                                final_grade = existing?.final_grade,
+                                                teacher_id = existing?.teacher_id,
+                                                updated_at = pullNow,
+                                                deleted_at = null,
+                                            )
+                                        }
+                                    }
+                                }
+
+                            if (serverChanges.subject_prelations.isNotEmpty()) {
+                                val allUserCourses = database.pensumQueries.selectAllActiveCoursesByUser(userId).executeAsList()
+                                val courseBySubjectId = allUserCourses.associateBy { it.subject_id?.takeIf(String::isNotBlank) ?: it.id }
+                                val existingPrelKeys = database.pensumQueries.selectPrelationsByUser(userId)
+                                    .executeAsList()
+                                    .map { it.course_id to it.prerequisite_code.trim().uppercase() }
+                                    .toMutableSet()
+                                serverChanges.subject_prelations.forEach { rel ->
+                                    val prereq = courseBySubjectId[rel.fk_prerequisite_subject] ?: return@forEach
+                                    val subseq = courseBySubjectId[rel.fk_subsequent_subject] ?: return@forEach
+                                    val prereqCode = prereq.code.trim().uppercase()
+                                    if (prereqCode.isNotBlank() && existingPrelKeys.add(subseq.id to prereqCode)) {
+                                        database.pensumQueries.upsertPrelationFromServer(
+                                            id = "prel-${subseq.id}-$prereqCode",
+                                            user_id = userId,
+                                            course_id = subseq.id,
+                                            prerequisite_code = prereqCode,
+                                            updated_at = pullNow,
+                                            deleted_at = null,
+                                        )
+                                    }
+                                }
+                            }
+
                             serverChanges.periods.forEach { p ->
                                 val totalWeeks = p.period_total_weeks.coerceAtLeast(1)
                                 val currentWeek = p.period_current_week.coerceIn(1, totalWeeks)
@@ -412,37 +722,68 @@ class SyncEngine(
                                     deleted_at = if (t.deleted_at != null) pullNow else null,
                                 )
                             }
+                            val pulledCoursesBySubjectId = database.pensumQueries
+                                .selectAllActiveCoursesByUser(userId)
+                                .executeAsList()
+                                .associateBy { it.subject_id?.takeIf(String::isNotBlank) ?: it.id }
                             serverChanges.user_subjects.forEach { us ->
                                 val existing = database.subjectQueries.selectSubjectById(us.users_subject_id).executeAsOneOrNull()
+                                val linkedCourse = pulledCoursesBySubjectId[us.fk_subject_id]
+                                val passingGrade = us.users_subject_passing_grade ?: existing?.passing_grade ?: 10.0
                                 database.subjectQueries.upsertSubjectFromServer(
                                     id = us.users_subject_id,
                                     user_id = userId,
                                     period_id = us.fk_period_id,
                                     teacher_id = us.fk_teacher_id,
+                                    catalog_subject_id = us.fk_subject_id,
                                     name = us.subject_name.trim().ifBlank { existing?.name ?: "Materia" },
-                                    code = us.subject_code?.trim()?.ifBlank { null } ?: existing?.code ?: "",
-                                    credits = existing?.credits ?: 3L,
+                                    code = us.subject_code?.trim()?.ifBlank { null } ?: existing?.code ?: linkedCourse?.code ?: "",
+                                    credits = existing?.credits ?: linkedCourse?.credits ?: 3L,
                                     classroom = us.users_subject_classroom ?: existing?.classroom ?: "",
                                     grading_scale = us.users_subject_grading_scale?.takeIf { it.isNotBlank() }
                                         ?: existing?.grading_scale ?: "Scale20",
-                                    passing_grade = us.users_subject_passing_grade ?: existing?.passing_grade ?: 10.0,
+                                    passing_grade = passingGrade,
                                     link_to_curriculum = if (us.users_subject_link_to_curriculum) 1L else 0L,
                                     updated_at = pullNow,
                                     deleted_at = if (us.deleted_at != null) pullNow else null,
                                 )
+                                if (us.deleted_at == null && linkedCourse != null) {
+                                    val grade = us.users_subject_grade
+                                    val inferredStatus = when {
+                                        grade != null && grade >= passingGrade -> "Approved"
+                                        linkedCourse.status == "Pending" -> "InProgress"
+                                        else -> linkedCourse.status
+                                    }
+                                    val inferredGrade = grade ?: linkedCourse.final_grade
+                                    if (inferredStatus != linkedCourse.status || inferredGrade != linkedCourse.final_grade) {
+                                        database.pensumQueries.upsertCourseFromServer(
+                                            id = linkedCourse.id,
+                                            user_id = userId,
+                                            curriculum_id = linkedCourse.curriculum_id,
+                                            semester_id = linkedCourse.semester_id,
+                                            subject_id = linkedCourse.subject_id ?: us.fk_subject_id,
+                                            code = linkedCourse.code,
+                                            name = linkedCourse.name,
+                                            credits = linkedCourse.credits,
+                                            is_elective = linkedCourse.is_elective,
+                                            status = inferredStatus,
+                                            final_grade = inferredGrade,
+                                            teacher_id = us.fk_teacher_id ?: linkedCourse.teacher_id,
+                                            updated_at = pullNow,
+                                            deleted_at = null,
+                                        )
+                                    }
+                                }
                             }
                             serverChanges.labels.forEach { l ->
-                                if (l.deleted_at == null) {
-                                    database.integrationsQueries.upsertLabelLocal(
-                                        id = l.label_id,
-                                        user_id = userId,
-                                        label_name = l.label_name,
-                                        label_color = l.label_color,
-                                        updated_at = pullNow,
-                                    )
-                                } else {
-                                    database.integrationsQueries.softDeleteLabel(pullNow, pullNow, l.label_id)
-                                }
+                                database.integrationsQueries.upsertLabelFromServer(
+                                    id = l.label_id,
+                                    user_id = userId,
+                                    label_name = l.label_name,
+                                    label_color = l.label_color,
+                                    updated_at = pullNow,
+                                    deleted_at = if (l.deleted_at != null) pullNow else null,
+                                )
                             }
                             serverChanges.schedules.forEachIndexed { idx, s ->
                                 database.subjectQueries.upsertScheduleBlockFromServer(
@@ -901,6 +1242,7 @@ class SyncEngine(
                             user_id = userId,
                             period_id = it.periodId,
                             teacher_id = it.teacherId,
+                            catalog_subject_id = it.id,
                             name = it.name,
                             code = it.code,
                             credits = it.credits.toLong(),

@@ -90,9 +90,14 @@ class OnboardingLocalStore(
         periodName: String,
         totalWeeks: Int,
         currentWeek: Int,
+        institutionName: String = "",
     ): ActivePeriod {
         val now = clock.nowMillis()
         val curriculumId = idGenerator.nextId()
+        val institutionId = idGenerator.nextId()
+        val programId = idGenerator.nextId()
+        val institutionProgramId = idGenerator.nextId()
+        val userProgramId = idGenerator.nextId()
         val periodId = idGenerator.nextId()
 
         database.transaction {
@@ -101,6 +106,11 @@ class OnboardingLocalStore(
                 user_id = userId,
                 name = curriculumName.trim(),
                 program = programName.trim(),
+                institution_name = institutionName.trim(),
+                institution_id = institutionId,
+                program_id = programId,
+                institution_program_id = institutionProgramId,
+                user_program_id = userProgramId,
                 updated_at = now,
             )
             database.academicPeriodQueries.deactivateAllForUser(

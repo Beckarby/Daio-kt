@@ -122,6 +122,7 @@ class SyncEngineTest {
             user_id = userId,
             period_id = "period-1",
             teacher_id = "teacher-1",
+            catalog_subject_id = null,
             name = "Sistemas Distribuidos",
             code = "INF-312",
             credits = 3L,
@@ -202,6 +203,7 @@ class SyncEngineTest {
             user_id = userId,
             period_id = periodId,
             teacher_id = teacherId,
+            catalog_subject_id = null,
             name = "Cálculo II",
             code = "MAT-201",
             credits = 4L,
@@ -558,5 +560,141 @@ class SyncEngineTest {
         assertEquals(SyncStatus.Synced, engine.status.value)
 
         driver.close()
+    }
+
+    @Test
+    fun syncEnginePushesAndPullsCatalogsCurriculumsPrelationsAndAlignedSubjects() = runBlocking {
+        val driver = createInMemoryDriver()
+        val database = createDaioDatabase(driver)
+        val userId = "user-catalog-1"
+        val instId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+        val progId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+        val ipId = "cccccccc-cccc-cccc-cccc-cccccccccccc"
+        val upId = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+        val currId = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
+        val sem1Id = "sem-1"
+        val sem2Id = "sem-2"
+        val course1Id = "10000000-0000-0000-0000-000000000001"
+        val subj1CatalogId = "20000000-0000-0000-0000-000000000001"
+        val course2Id = "10000000-0000-0000-0000-000000000002"
+        val subj2CatalogId = "20000000-0000-0000-0000-000000000002"
+        val periodId = "30000000-0000-0000-0000-000000000001"
+        val enrolledId = "40000000-0000-0000-0000-000000000001"
+
+        database.curriculumQueries.upsertLocal(
+            id = currId,
+            user_id = userId,
+            name = "Pensum 2026",
+            program = "Ingeniería en Computación",
+            institution_name = "URU",
+            institution_id = instId,
+            program_id = progId,
+            institution_program_id = ipId,
+            user_program_id = upId,
+            updated_at = 50_000L,
+        )
+        database.pensumQueries.upsertSemesterLocal(
+            id = sem1Id, user_id = userId, curriculum_id = currId,
+            name = "Semestre 1", semester_number = 1L, is_projected = 0L, position = 0L, updated_at = 50_000L,
+        )
+        database.pensumQueries.upsertSemesterLocal(
+            id = sem2Id, user_id = userId, curriculum_id = currId,
+            name = "Semestre 2", semester_number = 2L, is_projected = 0L, position = 1L, updated_at = 50_000L,
+        )
+        database.pensumQueries.upsertCourseLocal(
+            id = course1Id, user_id = userId, curriculum_id = currId, semester_id = sem1Id,
+            subject_id = subj1CatalogId, code = "MAT-101", name = "Cálculo I", credits = 5L,
+            is_elective = 0L, status = "Approved", final_grade = 18.0, teacher_id = null, updated_at = 50_000L,
+        )
+        database.pensumQueries.upsertCourseLocal(
+            id = course2Id, user_id = userId, curriculum_id = currId, semester_id = sem2Id,
+            subject_id = subj2CatalogId, code = "MAT-201", name = "Cálculo II", credits = 5L,
+            is_elective = 0L, status = "Pending", final_grade = null, teacher_id = null, updated_at = 50_000L,
+        )
+        database.pensumQueries.upsertPrelationLocal(
+            id = "prel-1", user_id = userId, course_id = course2Id,
+            prerequisite_code = "MAT-101", updated_at = 50_000L,
+        )
+        database.academicPeriodQueries.upsertLocal(
+            id = periodId, user_id = userId, name = "2026-I",
+            total_weeks = 16L, current_week = 1L, is_active = 1L, updated_at = 50_000L,
+        )
+        database.subjectQueries.upsertSubjectLocal(
+            id = enrolledId, user_id = userId, period_id = periodId, teacher_id = null,
+            catalog_subject_id = subj1CatalogId, name = "Cálculo I", code = "MAT-101",
+            credits = 5L, classroom = "A-10", grading_scale = "Scale20", passing_grade = 10.0,
+            link_to_curriculum = 1L, updated_at = 50_000L,
+        )
+
+        var captured: SyncPayloadDto? = null
+        val pushGateway = FakeRemoteSyncGateway { payload ->
+            captured = payload
+            SyncResponseDto(server_time = "2026-12-27T20:00:00Z")
+        }
+        val engine = SyncEngine(
+            database = database,
+            teacherGateway = InMemoryTeacherSyncGateway(),
+            connectivityMonitor = MutableConnectivityMonitor(initialOnline = true),
+            clock = FakeClock(55_000L),
+            remoteSyncGateway = pushGateway,
+        )
+        engine.syncNow(userId)
+
+        val ch = assertNotNull(captured).changes
+        assertEquals(1, ch.institutions.size)
+        assertEquals("URU", ch.institutions[0].institution_name)
+        assertEquals(1, ch.programs.size)
+        assertEquals("Ingeniería en Computación", ch.programs[0].program_name)
+        assertEquals(1, ch.institution_programs.size)
+        assertEquals(1, ch.curriculums.size)
+        assertEquals(2, ch.curriculum_subjects.size)
+        assertEquals(1, ch.subject_prelations.size)
+        assertEquals(subj1CatalogId, ch.subject_prelations[0].fk_prerequisite_subject)
+        assertEquals(subj2CatalogId, ch.subject_prelations[0].fk_subsequent_subject)
+        assertEquals(1, ch.user_programs.size)
+        assertEquals(1, ch.user_subjects.size)
+        assertEquals(subj1CatalogId, ch.user_subjects[0].fk_subject_id)
+        assertEquals(18.0, ch.user_subjects[0].users_subject_grade)
+        assertEquals(0L, database.pendingQueries.countAllPending(userId).executeAsOne())
+
+        // Now simulate a brand-new device pulling those exact server changes
+        val driver2 = createInMemoryDriver()
+        val db2 = createDaioDatabase(driver2)
+        val pullGateway = FakeRemoteSyncGateway {
+            SyncResponseDto(
+                server_time = "2026-12-27T20:01:00Z",
+                changes = ch,
+            )
+        }
+        val engine2 = SyncEngine(
+            database = db2,
+            teacherGateway = InMemoryTeacherSyncGateway(),
+            connectivityMonitor = MutableConnectivityMonitor(initialOnline = true),
+            clock = FakeClock(60_000L),
+            remoteSyncGateway = pullGateway,
+        )
+        engine2.syncNow(userId)
+
+        val pulledCurr = db2.curriculumQueries.selectById(currId).executeAsOneOrNull()
+        assertNotNull(pulledCurr)
+        assertEquals("URU", pulledCurr.institution_name)
+        assertEquals("Ingeniería en Computación", pulledCurr.program)
+        assertEquals(ipId, pulledCurr.institution_program_id)
+        assertEquals(upId, pulledCurr.user_program_id)
+
+        val pulledSems = db2.pensumQueries.selectSemestersByCurriculum(currId).executeAsList()
+        assertEquals(2, pulledSems.size)
+        val pulledCourses = db2.pensumQueries.selectCoursesByCurriculum(currId).executeAsList()
+        assertEquals(2, pulledCourses.size)
+        val pulledCalc1 = pulledCourses.first { it.code == "MAT-101" }
+        assertEquals("Approved", pulledCalc1.status)
+        assertEquals(18.0, pulledCalc1.final_grade)
+        val pulledPrels = db2.pensumQueries.selectPrelationsByUser(userId).executeAsList()
+        assertEquals(1, pulledPrels.size)
+        assertEquals("MAT-101", pulledPrels[0].prerequisite_code)
+        assertEquals(0L, db2.pendingQueries.countAllPending(userId).executeAsOne())
+
+        driver.close()
+        driver2.close()
     }
 }
