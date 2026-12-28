@@ -14,12 +14,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +39,7 @@ import com.beckarby.daio.core.designsystem.components.DaioCard
 import com.beckarby.daio.core.designsystem.components.DaioCardVariant
 import com.beckarby.daio.core.designsystem.components.DaioStatusBadge
 import com.beckarby.daio.core.designsystem.components.DaioStatusLevel
+import com.beckarby.daio.core.designsystem.components.DaioTextField
 import com.beckarby.daio.core.designsystem.components.DaioTopBar
 import com.beckarby.daio.core.designsystem.theme.DaioSpacing
 import com.beckarby.daio.core.designsystem.theme.DaioTheme
@@ -49,11 +56,14 @@ internal fun DocumentViewerScreen(
     onBackClick: () -> Unit,
     onOpenFileClick: () -> Unit = {},
     onShareClick: () -> Unit,
+    onShareToDaioUserClick: ((String) -> Unit)? = null,
     onRetryUploadClick: () -> Unit,
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val s = DaioTheme.strings
+    var showShareDialog by remember { mutableStateOf(false) }
+    var shareEmail by remember { mutableStateOf("") }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -160,6 +170,15 @@ internal fun DocumentViewerScreen(
                             variant = DaioButtonVariant.Secondary,
                         )
                     }
+                    if (onShareToDaioUserClick != null &&
+                        document.uploadStatus == DocumentUploadStatus.Uploaded
+                    ) {
+                        DaioButton(
+                            text = s.tr("Enviar a estudiante en Daio", "Send to Daio student"),
+                            onClick = { showShareDialog = true },
+                            variant = DaioButtonVariant.Secondary,
+                        )
+                    }
                     DaioButton(
                         text = s.tr("Compartir documento", "Share document"),
                         onClick = onShareClick,
@@ -173,5 +192,48 @@ internal fun DocumentViewerScreen(
                 }
             }
         }
+    }
+
+    if (showShareDialog && onShareToDaioUserClick != null) {
+        AlertDialog(
+            onDismissRequest = { showShareDialog = false },
+            title = { Text(s.tr("Enviar documento en Daio", "Send document in Daio")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
+                    Text(
+                        text = s.tr(
+                            "Envía una invitación con este documento a otro estudiante de Daio.",
+                            "Send an invitation with this document to another Daio student.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    DaioTextField(
+                        value = shareEmail,
+                        onValueChange = { shareEmail = it },
+                        label = s.tr("Correo electrónico", "Email"),
+                        placeholder = s.tr("ej. correo@ejemplo.com", "e.g. student@example.com"),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = shareEmail.isNotBlank(),
+                    onClick = {
+                        val cleaned = shareEmail.trim()
+                        if (cleaned.isNotBlank()) {
+                            onShareToDaioUserClick(cleaned)
+                            shareEmail = ""
+                            showShareDialog = false
+                        }
+                    },
+                ) {
+                    Text(s.tr("Enviar", "Send"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showShareDialog = false }) { Text(s.cancelLabel) }
+            },
+        )
     }
 }

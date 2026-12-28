@@ -19,6 +19,8 @@ data class PensumCourseSnapshot(
     val isElective: Boolean,
     val teacherRefId: String? = null,
     val prerequisiteCodes: List<String> = emptyList(),
+    val remoteSubjectCurriculumId: String? = null,
+    val remoteSubjectId: String? = null,
 )
 
 @Serializable
@@ -41,6 +43,11 @@ data class PensumSnapshot(
     val curriculumName: String,
     val semesters: List<PensumSemesterSnapshot>,
     val teachers: List<PensumTeacherSnapshot>,
+    val institutionName: String = "",
+    val remoteCurriculumId: String? = null,
+    val remoteInstitutionId: String? = null,
+    val remoteProgramId: String? = null,
+    val remoteInstitutionProgramId: String? = null,
 )
 
 object PensumSnapshotSerializer {
@@ -89,6 +96,7 @@ object PensumSnapshotSerializer {
             curriculumName = overview.curriculumName,
             semesters = semesterSnapshots,
             teachers = teachersMap.values.toList(),
+            institutionName = overview.institutionName,
         )
     }
 

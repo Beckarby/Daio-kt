@@ -123,9 +123,9 @@ class PensumViewModel(
         selectedCurriculumId.value = curriculumId
     }
 
-    fun createCurriculum(programName: String, curriculumName: String) {
+    fun createCurriculum(programName: String, curriculumName: String, institutionName: String = "") {
         viewModelScope.launch {
-            val res = repository.createCurriculum(userId, programName, curriculumName)
+            val res = repository.createCurriculum(userId, programName, curriculumName, institutionName)
             if (res is AppResult.Success) {
                 selectedCurriculumId.value = res.value
             }

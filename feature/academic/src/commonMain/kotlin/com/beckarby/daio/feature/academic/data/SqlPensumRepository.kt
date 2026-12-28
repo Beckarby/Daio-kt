@@ -42,7 +42,14 @@ class SqlPensumRepository(
             .asFlow()
             .mapToList(Dispatchers.Default)
             .map { rows ->
-                rows.map { CurriculumSummary(id = it.id, name = it.name, programName = it.program) }
+                rows.map {
+                    CurriculumSummary(
+                        id = it.id,
+                        name = it.name,
+                        programName = it.program,
+                        institutionName = it.institution_name,
+                    )
+                }
             }
 
     override fun observeCurriculum(userId: String, curriculumId: String?): Flow<CurriculumOverview?> =
@@ -110,6 +117,7 @@ class SqlPensumRepository(
                             curriculumName = active.name,
                             programName = active.program,
                             semesters = domainSemesters,
+                            institutionName = active.institution_name,
                         )
                     }.flowOn(Dispatchers.Default)
                 }
@@ -119,28 +127,40 @@ class SqlPensumRepository(
         userId: String,
         programName: String,
         curriculumName: String,
+        institutionName: String,
     ): AppResult<String> = withContext(Dispatchers.Default) {
-        createCurriculumInternal(userId, programName, curriculumName)
+        createCurriculumInternal(userId, programName, curriculumName, institutionName)
     }
 
     private suspend fun createCurriculumInternal(
         userId: String,
         programName: String,
         curriculumName: String,
+        institutionName: String,
     ): AppResult<String> {
         val trimmedProgram = programName.trim()
         val trimmedName = curriculumName.trim()
+        val trimmedInstitution = institutionName.trim()
         if (trimmedProgram.isBlank() || trimmedName.isBlank()) {
             return AppResult.Failure(AppError.Validation(message = "Ingresa programa y nombre del pensum"))
         }
         val now = clock.nowMillis()
         val id = idGenerator.nextId()
+        val instId = idGenerator.nextId()
+        val progId = idGenerator.nextId()
+        val ipId = idGenerator.nextId()
+        val upId = idGenerator.nextId()
         database.transaction {
             database.curriculumQueries.upsertLocal(
                 id = id,
                 user_id = userId,
                 name = trimmedName,
                 program = trimmedProgram,
+                institution_name = trimmedInstitution,
+                institution_id = instId,
+                program_id = progId,
+                institution_program_id = ipId,
+                user_program_id = upId,
                 updated_at = now,
             )
             database.pensumQueries.upsertSemesterLocal(
@@ -246,13 +266,18 @@ class SqlPensumRepository(
         }
 
         val now = clock.nowMillis()
+        val existingCourse = input.courseId?.let {
+            database.pensumQueries.selectCourseById(it).executeAsOneOrNull()
+        }
         val courseId = input.courseId ?: idGenerator.nextId()
+        val catalogSubjectId = existingCourse?.subject_id?.takeIf(String::isNotBlank) ?: idGenerator.nextId()
         database.transaction {
             database.pensumQueries.upsertCourseLocal(
                 id = courseId,
                 user_id = userId,
                 curriculum_id = input.curriculumId,
                 semester_id = input.semesterId,
+                subject_id = catalogSubjectId,
                 code = trimmedCode,
                 name = trimmedName,
                 credits = input.credits.coerceIn(1, 20).toLong(),
@@ -280,10 +305,19 @@ class SqlPensumRepository(
                 ensureEnrolledInCurrentPeriod(
                     userId = userId,
                     activePeriodId = input.activePeriodId,
+                    catalogSubjectId = catalogSubjectId,
                     code = trimmedCode,
                     name = trimmedName,
                     credits = input.credits.coerceIn(1, 20),
                     teacherId = input.teacherId,
+                    now = now,
+                )
+            } else if (input.status == CurriculumCourseStatus.Approved) {
+                linkApprovedSubjectForSync(
+                    userId = userId,
+                    activePeriodId = input.activePeriodId,
+                    catalogSubjectId = catalogSubjectId,
+                    code = trimmedCode,
                     now = now,
                 )
             }
@@ -317,16 +351,29 @@ class SqlPensumRepository(
                 updated_at = now,
                 id = courseId,
             )
-            if (status == CurriculumCourseStatus.InProgress) {
-                val course = database.pensumQueries.selectCourseById(courseId).executeAsOneOrNull()
-                if (course != null) {
+            val course = database.pensumQueries.selectCourseById(courseId).executeAsOneOrNull()
+            if (course != null) {
+                val catalogSubjectId = course.subject_id?.takeIf(String::isNotBlank) ?: course.id
+                if (course.subject_id != catalogSubjectId) {
+                    database.pensumQueries.updateCourseSubjectId(catalogSubjectId, course.id)
+                }
+                if (status == CurriculumCourseStatus.InProgress) {
                     ensureEnrolledInCurrentPeriod(
                         userId = userId,
                         activePeriodId = activePeriodId,
+                        catalogSubjectId = catalogSubjectId,
                         code = course.code,
                         name = course.name,
                         credits = course.credits.toInt().coerceIn(1, 20),
                         teacherId = course.teacher_id,
+                        now = now,
+                    )
+                } else if (status == CurriculumCourseStatus.Approved) {
+                    linkApprovedSubjectForSync(
+                        userId = userId,
+                        activePeriodId = activePeriodId,
+                        catalogSubjectId = catalogSubjectId,
+                        code = course.code,
                         now = now,
                     )
                 }
@@ -336,9 +383,33 @@ class SqlPensumRepository(
         return AppResult.Success(Unit)
     }
 
+    private fun linkApprovedSubjectForSync(
+        userId: String,
+        activePeriodId: String?,
+        catalogSubjectId: String,
+        code: String,
+        now: Long,
+    ) {
+        val allUserSubjects = database.subjectQueries.selectAllActiveSubjectsByUser(userId).executeAsList()
+        val matched = allUserSubjects
+            .sortedByDescending { it.period_id == activePeriodId }
+            .firstOrNull {
+                it.catalog_subject_id == catalogSubjectId ||
+                    (code.isNotBlank() && it.code.equals(code, ignoreCase = true))
+            }
+        if (matched != null) {
+            database.subjectQueries.updateSubjectCatalogId(
+                catalog_subject_id = catalogSubjectId,
+                updated_at = now,
+                id = matched.id,
+            )
+        }
+    }
+
     private fun ensureEnrolledInCurrentPeriod(
         userId: String,
         activePeriodId: String?,
+        catalogSubjectId: String,
         code: String,
         name: String,
         credits: Int,
@@ -349,14 +420,26 @@ class SqlPensumRepository(
         val existingSubjects = database.subjectQueries
             .selectActiveSubjectsByPeriod(userId, activePeriodId)
             .executeAsList()
-        val alreadyExists = existingSubjects.any { it.code.equals(code, ignoreCase = true) }
-        if (alreadyExists) return
+        val matched = existingSubjects.firstOrNull {
+            it.catalog_subject_id == catalogSubjectId || it.code.equals(code, ignoreCase = true)
+        }
+        if (matched != null) {
+            if (matched.catalog_subject_id != catalogSubjectId) {
+                database.subjectQueries.updateSubjectCatalogId(
+                    catalog_subject_id = catalogSubjectId,
+                    updated_at = now,
+                    id = matched.id,
+                )
+            }
+            return
+        }
 
         database.subjectQueries.upsertSubjectLocal(
             id = idGenerator.nextId(),
             user_id = userId,
             period_id = activePeriodId,
             teacher_id = teacherId,
+            catalog_subject_id = catalogSubjectId,
             name = name,
             code = code,
             credits = credits.toLong(),
@@ -406,7 +489,11 @@ class SqlPensumRepository(
         snapshot: PensumSnapshot,
     ): AppResult<String> {
         val now = clock.nowMillis()
-        val newCurriculumId = idGenerator.nextId()
+        val newCurriculumId = snapshot.remoteCurriculumId?.takeIf(String::isNotBlank) ?: idGenerator.nextId()
+        val institutionId = snapshot.remoteInstitutionId?.takeIf(String::isNotBlank) ?: idGenerator.nextId()
+        val programId = snapshot.remoteProgramId?.takeIf(String::isNotBlank) ?: idGenerator.nextId()
+        val institutionProgramId = snapshot.remoteInstitutionProgramId?.takeIf(String::isNotBlank) ?: idGenerator.nextId()
+        val userProgramId = idGenerator.nextId()
         val existingTeachers = database.teacherQueries.selectActiveByUser(userId).executeAsList()
         val teacherIdMap = mutableMapOf<String, String>()
 
@@ -416,6 +503,11 @@ class SqlPensumRepository(
                 user_id = userId,
                 name = snapshot.curriculumName,
                 program = snapshot.programName,
+                institution_name = snapshot.institutionName.trim(),
+                institution_id = institutionId,
+                program_id = programId,
+                institution_program_id = institutionProgramId,
+                user_program_id = userProgramId,
                 updated_at = now,
             )
 
@@ -453,12 +545,16 @@ class SqlPensumRepository(
                 )
 
                 semSnap.courses.forEach { courseSnap ->
-                    val newCourseId = idGenerator.nextId()
+                    val newCourseId = courseSnap.remoteSubjectCurriculumId?.takeIf(String::isNotBlank)
+                        ?: idGenerator.nextId()
+                    val catalogSubjectId = courseSnap.remoteSubjectId?.takeIf(String::isNotBlank)
+                        ?: idGenerator.nextId()
                     database.pensumQueries.upsertCourseLocal(
                         id = newCourseId,
                         user_id = userId,
                         curriculum_id = newCurriculumId,
                         semester_id = newSemId,
+                        subject_id = catalogSubjectId,
                         code = courseSnap.code.uppercase(),
                         name = courseSnap.name,
                         credits = courseSnap.credits.toLong(),

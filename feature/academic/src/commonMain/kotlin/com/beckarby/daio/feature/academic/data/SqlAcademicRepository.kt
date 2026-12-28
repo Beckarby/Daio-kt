@@ -116,11 +116,29 @@ class SqlAcademicRepository(
                 now = now,
             )
 
+            val existingSubject = database.subjectQueries.selectSubjectById(subjectId).executeAsOneOrNull()
+            val activeCurriculum = if (input.linkToCurriculum) {
+                database.curriculumQueries.selectActiveByUser(userId).executeAsList().firstOrNull()
+            } else {
+                null
+            }
+            val matchedCurriculumCourse = if (activeCurriculum != null) {
+                database.pensumQueries.selectCoursesByCurriculum(activeCurriculum.id)
+                    .executeAsList()
+                    .firstOrNull { it.code.equals(trimmedCode, ignoreCase = true) }
+            } else {
+                null
+            }
+            val resolvedCatalogSubjectId = matchedCurriculumCourse?.let {
+                it.subject_id?.takeIf(String::isNotBlank) ?: it.id
+            } ?: existingSubject?.catalog_subject_id?.takeIf(String::isNotBlank) ?: subjectId
+
             database.subjectQueries.upsertSubjectLocal(
                 id = subjectId,
                 user_id = userId,
                 period_id = input.periodId,
                 teacher_id = resolvedTeacherId,
+                catalog_subject_id = resolvedCatalogSubjectId,
                 name = trimmedName,
                 code = trimmedCode,
                 credits = input.credits.toLong(),
@@ -154,58 +172,50 @@ class SqlAcademicRepository(
             }
 
             // Sync with active Pensum so "Créd. en curso" updates immediately
-            if (input.linkToCurriculum) {
-                val activeCurriculum = database.curriculumQueries
-                    .selectActiveByUser(userId)
-                    .executeAsList()
-                    .firstOrNull()
-                if (activeCurriculum != null) {
-                    val existingCourses = database.pensumQueries
-                        .selectCoursesByCurriculum(activeCurriculum.id)
-                        .executeAsList()
-                    val matched = existingCourses.firstOrNull {
-                        it.code.equals(trimmedCode, ignoreCase = true)
+            if (input.linkToCurriculum && activeCurriculum != null) {
+                if (matchedCurriculumCourse != null) {
+                    if (matchedCurriculumCourse.subject_id != resolvedCatalogSubjectId) {
+                        database.pensumQueries.updateCourseSubjectId(resolvedCatalogSubjectId, matchedCurriculumCourse.id)
                     }
-                    if (matched != null) {
-                        database.pensumQueries.updateCourseStatus(
-                            status = "InProgress",
-                            final_grade = matched.final_grade,
-                            updated_at = now,
-                            id = matched.id,
-                        )
-                    } else {
-                        val semesters = database.pensumQueries
-                            .selectSemestersByCurriculum(activeCurriculum.id)
-                            .executeAsList()
-                        val targetSemesterId = semesters.firstOrNull()?.id ?: run {
-                            val newSemId = idGenerator.nextId()
-                            database.pensumQueries.upsertSemesterLocal(
-                                id = newSemId,
-                                user_id = userId,
-                                curriculum_id = activeCurriculum.id,
-                                name = "Semestre 1",
-                                semester_number = 1L,
-                                is_projected = 0L,
-                                position = 0L,
-                                updated_at = now,
-                            )
-                            newSemId
-                        }
-                        database.pensumQueries.upsertCourseLocal(
-                            id = idGenerator.nextId(),
+                    database.pensumQueries.updateCourseStatus(
+                        status = "InProgress",
+                        final_grade = matchedCurriculumCourse.final_grade,
+                        updated_at = now,
+                        id = matchedCurriculumCourse.id,
+                    )
+                } else {
+                    val semesters = database.pensumQueries
+                        .selectSemestersByCurriculum(activeCurriculum.id)
+                        .executeAsList()
+                    val targetSemesterId = semesters.firstOrNull()?.id ?: run {
+                        val newSemId = idGenerator.nextId()
+                        database.pensumQueries.upsertSemesterLocal(
+                            id = newSemId,
                             user_id = userId,
                             curriculum_id = activeCurriculum.id,
-                            semester_id = targetSemesterId,
-                            code = trimmedCode,
-                            name = trimmedName,
-                            credits = input.credits.coerceIn(1, 20).toLong(),
-                            is_elective = 0L,
-                            status = "InProgress",
-                            final_grade = null,
-                            teacher_id = resolvedTeacherId,
+                            name = "Semestre 1",
+                            semester_number = 1L,
+                            is_projected = 0L,
+                            position = 0L,
                             updated_at = now,
                         )
+                        newSemId
                     }
+                    database.pensumQueries.upsertCourseLocal(
+                        id = idGenerator.nextId(),
+                        user_id = userId,
+                        curriculum_id = activeCurriculum.id,
+                        semester_id = targetSemesterId,
+                        subject_id = resolvedCatalogSubjectId,
+                        code = trimmedCode,
+                        name = trimmedName,
+                        credits = input.credits.coerceIn(1, 20).toLong(),
+                        is_elective = 0L,
+                        status = "InProgress",
+                        final_grade = null,
+                        teacher_id = resolvedTeacherId,
+                        updated_at = now,
+                    )
                 }
             }
         }

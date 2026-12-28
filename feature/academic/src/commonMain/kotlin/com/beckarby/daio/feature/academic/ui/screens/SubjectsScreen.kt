@@ -67,7 +67,7 @@ internal fun SubjectsScreen(
     onDeleteSubjectConfirm: (String) -> Unit,
     onPensumFilterSelected: (PensumFilter) -> Unit,
     onSelectCurriculum: (String) -> Unit,
-    onCreateCurriculum: (String, String) -> Unit,
+    onCreateCurriculum: (String, String, String) -> Unit,
     onToggleSemesterCollapsed: (String) -> Unit,
     onPensumCourseClick: (CurriculumCourse) -> Unit = {},
     onManagePensumClick: () -> Unit,

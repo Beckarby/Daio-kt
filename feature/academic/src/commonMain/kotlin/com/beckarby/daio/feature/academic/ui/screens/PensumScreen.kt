@@ -81,6 +81,9 @@ data class RemoteCatalogItemUi(
     val curriculumId: String,
     val institutionName: String,
     val programName: String,
+    val institutionId: String? = null,
+    val programId: String? = null,
+    val institutionProgramId: String? = null,
 )
 
 /**
@@ -94,7 +97,7 @@ internal fun PensumScreen(
     importDialog: ImportPensumDialogState?,
     onFilterSelected: (PensumFilter) -> Unit,
     onSelectCurriculum: (String) -> Unit,
-    onCreateCurriculum: (programName: String, curriculumName: String) -> Unit,
+    onCreateCurriculum: (programName: String, curriculumName: String, institutionName: String) -> Unit,
     onToggleSemesterCollapsed: (String) -> Unit,
     onCourseClick: (CurriculumCourse) -> Unit = {},
     onManagePensumClick: () -> Unit,
@@ -118,6 +121,7 @@ internal fun PensumScreen(
     val haptic = LocalHapticFeedback.current
     var showNewPensumDialog by remember { mutableStateOf(false) }
     var showCatalogDialog by remember { mutableStateOf(false) }
+    var newInstitutionName by remember { mutableStateOf("") }
     var newProgramName by remember { mutableStateOf("") }
     var newCurriculumName by remember { mutableStateOf("") }
     var newGradingScale by remember { mutableStateOf(GradingScale.Scale20) }
@@ -564,6 +568,12 @@ internal fun PensumScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
                     DaioTextField(
+                        value = newInstitutionName,
+                        onValueChange = { newInstitutionName = it },
+                        label = "Institución o universidad",
+                        placeholder = "Ej. URU, UCV, LUZ",
+                    )
+                    DaioTextField(
                         value = newProgramName,
                         onValueChange = { newProgramName = it },
                         label = "Carrera o programa",
@@ -586,8 +596,9 @@ internal fun PensumScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        if (newProgramName.isNotBlank() && newCurriculumName.isNotBlank()) {
-                            onCreateCurriculum(newProgramName, newCurriculumName)
+                        if (newInstitutionName.isNotBlank() && newProgramName.isNotBlank() && newCurriculumName.isNotBlank()) {
+                            onCreateCurriculum(newProgramName, newCurriculumName, newInstitutionName)
+                            newInstitutionName = ""
                             newProgramName = ""
                             newCurriculumName = ""
                             showNewPensumDialog = false

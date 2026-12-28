@@ -65,6 +65,7 @@ fun AcademicFlow(
     onExportSubjectPdf: (suspend (subjectId: String, subjectName: String) -> String?)? = null,
     onExportProgramPdf: (suspend (curriculumId: String, programName: String) -> String?)? = null,
     onShareSubject: (suspend (subjectId: String, toUsername: String) -> String?)? = null,
+    onShareDocument: (suspend (documentId: String, toUsername: String) -> String?)? = null,
     onLoadRemoteCatalog: (suspend () -> Pair<List<RemoteCatalogItemUi>, String?>)? = null,
     onImportRemoteCurriculum: (suspend (RemoteCatalogItemUi) -> Pair<String?, String?>)? = null,
     onSubScreenChanged: (Boolean) -> Unit = {},
@@ -297,6 +298,15 @@ fun AcademicFlow(
                 onBackClick = ::popBack,
                 onOpenFileClick = { document?.let { viewModel.openDocument(it) } },
                 onShareClick = { document?.let { viewModel.shareDocument(it) } },
+                onShareToDaioUserClick = if (document != null && onShareDocument != null) {
+                    { toEmail ->
+                        flowScope.launch {
+                            pdfExportFeedback = onShareDocument(document.id, toEmail)
+                        }
+                    }
+                } else {
+                    null
+                },
                 onRetryUploadClick = { document?.let { viewModel.retrySingleUpload(it.id) } },
                 onDeleteClick = {
                     document?.let {

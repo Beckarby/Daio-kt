@@ -31,6 +31,7 @@ interface PensumRepository {
         userId: String,
         programName: String,
         curriculumName: String,
+        institutionName: String = "",
     ): AppResult<String>
 
     suspend fun addSemester(
