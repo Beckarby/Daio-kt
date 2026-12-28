@@ -52,6 +52,7 @@ fun NotificationsScreen(
     onBackClick: () -> Unit,
     onMarkRead: (String) -> Unit,
     onMarkAllRead: () -> Unit,
+    onDeleteNotification: ((String) -> Unit)? = null,
     onSendTestNotification: (() -> Unit)? = null,
     incomingShares: List<ShareOfferUi> = emptyList(),
     isLoadingShares: Boolean = false,
@@ -304,7 +305,22 @@ fun NotificationsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { selectedNotification = null }) {
-                    Text("Cerrar")
+                    Text(strings.closeLabel)
+                }
+            },
+            dismissButton = onDeleteNotification?.let { deleteFn ->
+                {
+                    TextButton(
+                        onClick = {
+                            deleteFn(detail.id)
+                            selectedNotification = null
+                        },
+                    ) {
+                        Text(
+                            text = strings.tr("Eliminar", "Delete"),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             },
         )

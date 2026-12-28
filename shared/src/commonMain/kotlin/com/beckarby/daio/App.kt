@@ -485,7 +485,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                     }
 
                     RootScreenState.FirstUse -> FirstUseScreen(
-                        onComplete = { program, curriculum, period, totalWeeks, currentWeek ->
+                        onComplete = { institution, program, curriculum, period, totalWeeks, currentWeek ->
                             scope.launch {
                                 withContext(Dispatchers.Default) {
                                     onboardingStore.completeFirstUse(
@@ -495,6 +495,7 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                                         periodName = period,
                                         totalWeeks = totalWeeks,
                                         currentWeek = currentWeek,
+                                        institutionName = institution,
                                     )
                                     syncEngine.refreshPendingStatus(activeUserId)
                                 }
@@ -571,7 +572,12 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         },
                         onExportProgramPdf = if (isRemoteAccount) {
                             { curriculumId, programName ->
-                                val resolvedProgramId = resolveRemoteInstitutionProgramId(
+                                val resolvedProgramId = withContext(Dispatchers.Default) {
+                                    database.curriculumQueries.selectById(curriculumId)
+                                        .executeAsOneOrNull()
+                                        ?.institution_program_id
+                                        ?.takeIf(String::isNotBlank)
+                                } ?: resolveRemoteInstitutionProgramId(
                                     apiClient = apiClient,
                                     curriculumId = curriculumId,
                                     programName = programName,
@@ -604,6 +610,37 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                         } else {
                             null
                         },
+                        onShareDocument = if (isRemoteAccount) {
+                            { documentId, toUsername ->
+                                when (
+                                    apiClient.shareAcademic(
+                                        toUsername = toUsername,
+                                        resourceType = "document",
+                                        resourceId = documentId,
+                                    )
+                                ) {
+                                    is AppResult.Success -> "Documento enviado a $toUsername."
+                                    is AppResult.Failure -> "No se pudo enviar el documento. Verifica el correo y tu conexión."
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                        onShareTask = if (isRemoteAccount) {
+                            { taskId, toUsername ->
+                                when (
+                                    apiClient.sharePlanning(
+                                        toUsername = toUsername,
+                                        resourceId = taskId,
+                                    )
+                                ) {
+                                    is AppResult.Success -> "Tarea enviada a $toUsername."
+                                    is AppResult.Failure -> "No se pudo enviar la tarea. Verifica el correo y tu conexión."
+                                }
+                            }
+                        } else {
+                            null
+                        },
                         onLoadRemoteCatalog = if (isRemoteAccount) {
                             {
                                 val instRes = apiClient.listInstitutions()
@@ -626,6 +663,9 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                                             curriculumId = c.curriculum_id,
                                             institutionName = link?.fk_institution_id?.let { instMap[it] } ?: "Institución",
                                             programName = link?.fk_program_id?.let { progMap[it] } ?: "Pensum ${c.curriculum_id.take(6)}",
+                                            institutionId = link?.fk_institution_id,
+                                            programId = link?.fk_program_id,
+                                            institutionProgramId = c.fk_institution_degree_id,
                                         )
                                     } to null
                                 } else {
@@ -640,27 +680,53 @@ private fun AppContent(database: com.beckarby.daio.core.database.DaioDatabase) {
                             { item ->
                                 when (val subjectsRes = apiClient.listCurriculumSubjects(item.curriculumId)) {
                                     is AppResult.Success -> {
-                                        val courses = subjectsRes.value.mapIndexed { idx, s ->
-                                            com.beckarby.daio.feature.academic.domain.usecase.PensumCourseSnapshot(
-                                                code = "MAT-${(idx + 1).toString().padStart(2, '0')}",
-                                                name = s.subject_name,
-                                                credits = s.credits.coerceAtLeast(1),
-                                                isElective = false,
-                                            )
-                                        }
+                                        val remoteSubjects = subjectsRes.value
+                                        val prelations = (apiClient.listCurriculumPrelations(item.curriculumId) as? AppResult.Success)
+                                            ?.value
+                                            .orEmpty()
+                                        val codeBySubjectId = remoteSubjects.mapIndexed { idx, s ->
+                                            val code = s.subject_code?.trim()?.takeIf(String::isNotBlank)?.uppercase()
+                                                ?: "MAT-${(idx + 1).toString().padStart(2, '0')}"
+                                            s.fk_subject_id to code
+                                        }.toMap()
+                                        val prereqCodesBySubseqId = prelations
+                                            .groupBy { it.fk_subsequent_subject }
+                                            .mapValues { (_, rels) ->
+                                                rels.mapNotNull { codeBySubjectId[it.fk_prerequisite_subject] }.distinct()
+                                            }
+                                        val semesters = remoteSubjects
+                                            .groupBy { it.semester.coerceAtLeast(1) }
+                                            .toList()
+                                            .sortedBy { it.first }
+                                            .map { (semNum, semSubjects) ->
+                                                com.beckarby.daio.feature.academic.domain.usecase.PensumSemesterSnapshot(
+                                                    name = "Semestre $semNum",
+                                                    semesterNumber = semNum,
+                                                    isProjected = false,
+                                                    courses = semSubjects.map { s ->
+                                                        com.beckarby.daio.feature.academic.domain.usecase.PensumCourseSnapshot(
+                                                            code = codeBySubjectId[s.fk_subject_id] ?: "MAT-01",
+                                                            name = s.subject_name,
+                                                            credits = s.credits.coerceAtLeast(1),
+                                                            isElective = s.is_elective,
+                                                            prerequisiteCodes = prereqCodesBySubseqId[s.fk_subject_id].orEmpty(),
+                                                            remoteSubjectCurriculumId = s.subject_curriculum_id,
+                                                            remoteSubjectId = s.fk_subject_id,
+                                                        )
+                                                    },
+                                                )
+                                            }
                                         val snapshot = com.beckarby.daio.feature.academic.domain.usecase.PensumSnapshot(
                                             shareCode = item.curriculumId.take(8).uppercase(),
                                             programName = item.programName,
-                                            curriculumName = item.institutionName,
-                                            semesters = listOf(
-                                                com.beckarby.daio.feature.academic.domain.usecase.PensumSemesterSnapshot(
-                                                    name = "Materias importadas",
-                                                    semesterNumber = 1,
-                                                    isProjected = false,
-                                                    courses = courses,
-                                                ),
-                                            ),
+                                            curriculumName = "Pensum ${item.programName}",
+                                            semesters = semesters,
                                             teachers = emptyList(),
+                                            institutionName = item.institutionName,
+                                            remoteCurriculumId = item.curriculumId,
+                                            remoteInstitutionId = item.institutionId,
+                                            remoteProgramId = item.programId,
+                                            remoteInstitutionProgramId = item.institutionProgramId,
                                         )
                                         when (val imported = pensumRepository.importSnapshot(activeUserId, snapshot)) {
                                             is AppResult.Success -> imported.value to null

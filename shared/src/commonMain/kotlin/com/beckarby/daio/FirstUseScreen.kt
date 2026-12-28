@@ -34,6 +34,7 @@ import com.beckarby.daio.feature.academic.domain.model.GradingScale
 @Composable
 internal fun FirstUseScreen(
     onComplete: (
+        institutionName: String,
         programName: String,
         curriculumName: String,
         periodName: String,
@@ -42,6 +43,7 @@ internal fun FirstUseScreen(
     ) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var institutionName by remember { mutableStateOf("") }
     var programName by remember { mutableStateOf("") }
     var curriculumName by remember { mutableStateOf("") }
     var gradingScale by remember { mutableStateOf(GradingScale.Scale20) }
@@ -49,6 +51,7 @@ internal fun FirstUseScreen(
     var totalWeeksText by remember { mutableStateOf("13") }
     var currentWeekText by remember { mutableStateOf("1") }
 
+    var institutionError by remember { mutableStateOf<String?>(null) }
     var programError by remember { mutableStateOf<String?>(null) }
     var curriculumError by remember { mutableStateOf<String?>(null) }
     var periodError by remember { mutableStateOf<String?>(null) }
@@ -93,6 +96,17 @@ internal fun FirstUseScreen(
                     Text(
                         text = "1. Tu pensum inicial",
                         style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(DaioSpacing.md))
+                    DaioTextField(
+                        value = institutionName,
+                        onValueChange = {
+                            institutionName = it
+                            institutionError = null
+                        },
+                        label = "Institución o universidad",
+                        placeholder = "Ej. Universidad Rafael Urdaneta",
+                        errorText = institutionError,
                     )
                     Spacer(Modifier.height(DaioSpacing.md))
                     DaioTextField(
@@ -160,18 +174,21 @@ internal fun FirstUseScreen(
                 DaioButton(
                     text = "Comenzar en Daio",
                     onClick = {
+                        val validInstitution = institutionName.trim().length >= 2
                         val validProgram = programName.trim().length >= 2
                         val validCurriculum = curriculumName.trim().length >= 2
                         val validPeriod = periodName.trim().length >= 2
 
+                        institutionError = if (!validInstitution) "Ingresa tu institución o universidad" else null
                         programError = if (!validProgram) "Ingresa tu carrera o programa" else null
                         curriculumError = if (!validCurriculum) "Ingresa un nombre para el pensum" else null
                         periodError = if (!validPeriod) "Ingresa el período activo" else null
 
-                        if (validProgram && validCurriculum && validPeriod) {
+                        if (validInstitution && validProgram && validCurriculum && validPeriod) {
                             val totalWeeks = (totalWeeksText.toIntOrNull() ?: 18).coerceIn(1, 52)
                             val currentWeek = (currentWeekText.toIntOrNull() ?: 1).coerceIn(1, totalWeeks)
                             onComplete(
+                                institutionName.trim(),
                                 programName.trim(),
                                 curriculumName.trim(),
                                 periodName.trim(),

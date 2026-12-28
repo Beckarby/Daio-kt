@@ -102,4 +102,10 @@ class NotificationsViewModel(
             repository.markAllNotificationsRead(userId)
         }
     }
+
+    fun deleteNotification(id: String) {
+        viewModelScope.launch {
+            repository.deleteNotification(userId, id)
+        }
+    }
 }

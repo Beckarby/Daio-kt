@@ -90,12 +90,13 @@ class SqlIntegrationsRepository(
                     val now = clock.nowMillis()
                     database.transaction {
                         labelsResult.value.forEach { label ->
-                            database.integrationsQueries.upsertLabelLocal(
+                            database.integrationsQueries.upsertLabelFromServer(
                                 id = label.label_id,
                                 user_id = userId,
                                 label_name = label.label_name,
                                 label_color = label.label_color,
                                 updated_at = now,
+                                deleted_at = null,
                             )
                         }
                     }
@@ -195,25 +196,41 @@ class SqlIntegrationsRepository(
             return AppResult.Failure(AppError.Validation(message = "Ingresa un nombre de etiqueta"))
         }
         val remote = if (userId != "local-user") apiClient?.createLabel(trimmedName, trimmedColor) else null
-        val id = if (remote is AppResult.Success) remote.value.label_id else idGenerator.nextId()
-        database.integrationsQueries.upsertLabelLocal(
-            id = id,
-            user_id = userId,
-            label_name = trimmedName,
-            label_color = trimmedColor,
-            updated_at = clock.nowMillis(),
-        )
+        val now = clock.nowMillis()
+        val id = if (remote is AppResult.Success) {
+            val remoteId = remote.value.label_id
+            database.integrationsQueries.upsertLabelFromServer(
+                id = remoteId,
+                user_id = userId,
+                label_name = trimmedName,
+                label_color = trimmedColor,
+                updated_at = now,
+                deleted_at = null,
+            )
+            remoteId
+        } else {
+            val localId = idGenerator.nextId()
+            database.integrationsQueries.upsertLabelLocal(
+                id = localId,
+                user_id = userId,
+                label_name = trimmedName,
+                label_color = trimmedColor,
+                updated_at = now,
+            )
+            localId
+        }
         syncEngine?.refreshPendingStatus(userId)
         return AppResult.Success(id)
     }
 
     override suspend fun deleteLabel(userId: String, labelId: String): AppResult<Unit> =
         withContext(Dispatchers.Default) {
-            if (userId != "local-user") {
-                apiClient?.deleteLabel(labelId)
-            }
+            val remote = if (userId != "local-user") apiClient?.deleteLabel(labelId) else null
             val now = clock.nowMillis()
             database.integrationsQueries.softDeleteLabel(now, now, labelId)
+            if (remote is AppResult.Success) {
+                database.integrationsQueries.markLabelSynced(labelId, now)
+            }
             syncEngine?.refreshPendingStatus(userId)
             AppResult.Success(Unit)
         }
@@ -311,6 +328,16 @@ class SqlIntegrationsRepository(
     override suspend fun markAllNotificationsRead(userId: String): AppResult<Unit> =
         withContext(Dispatchers.Default) {
             database.integrationsQueries.markAllNotificationsRead(userId)
+            AppResult.Success(Unit)
+        }
+
+    override suspend fun deleteNotification(userId: String, notificationId: String): AppResult<Unit> =
+        withContext(Dispatchers.Default) {
+            notifier.cancelReminder(notificationId)
+            if (userId != "local-user") {
+                apiClient?.deleteReminder(notificationId)
+            }
+            database.integrationsQueries.deleteNotificationById(notificationId)
             AppResult.Success(Unit)
         }
 

@@ -28,6 +28,7 @@ interface IntegrationsRepository {
 
     suspend fun markNotificationRead(notificationId: String): AppResult<Unit>
     suspend fun markAllNotificationsRead(userId: String): AppResult<Unit>
+    suspend fun deleteNotification(userId: String, notificationId: String): AppResult<Unit>
 
     suspend fun connectGoogleCalendar(
         userId: String,

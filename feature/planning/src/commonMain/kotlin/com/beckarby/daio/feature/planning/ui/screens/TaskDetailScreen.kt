@@ -73,10 +73,13 @@ internal fun TaskDetailScreen(
     taskLogs: List<TaskLogEntry> = emptyList(),
     onAddTaskLogClick: (() -> Unit)? = null,
     onDeleteTaskLogClick: ((String) -> Unit)? = null,
+    onShareTaskClick: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val s = DaioTheme.strings
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showShareDialog by remember { mutableStateOf(false) }
+    var shareEmail by remember { mutableStateOf("") }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -86,6 +89,13 @@ internal fun TaskDetailScreen(
                 onBackClick = onBackClick,
                 backContentDescription = s.backLabel,
                 centered = false,
+                actions = {
+                    if (detail != null && onShareTaskClick != null) {
+                        IconButton(onClick = { showShareDialog = true }) {
+                            Icon(DaioIcons.Share, contentDescription = s.tr("Compartir tarea", "Share task"))
+                        }
+                    }
+                },
             )
         },
     ) { innerPadding ->
@@ -390,6 +400,49 @@ internal fun TaskDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = onGradeDismiss) { Text(s.cancelLabel) }
+            },
+        )
+    }
+
+    if (showShareDialog && onShareTaskClick != null) {
+        AlertDialog(
+            onDismissRequest = { showShareDialog = false },
+            title = { Text(s.tr("Compartir tarea", "Share task")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(DaioSpacing.sm)) {
+                    Text(
+                        text = s.tr(
+                            "Envía una invitación de esta tarea a otro estudiante de Daio.",
+                            "Send an invitation for this task to another Daio student.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    DaioTextField(
+                        value = shareEmail,
+                        onValueChange = { shareEmail = it },
+                        label = s.tr("Correo electrónico", "Email"),
+                        placeholder = s.tr("ej. correo@ejemplo.com", "e.g. student@example.com"),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = shareEmail.isNotBlank(),
+                    onClick = {
+                        val cleaned = shareEmail.trim()
+                        if (cleaned.isNotBlank()) {
+                            onShareTaskClick(cleaned)
+                            shareEmail = ""
+                            showShareDialog = false
+                        }
+                    },
+                ) {
+                    Text(s.tr("Enviar", "Send"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showShareDialog = false }) { Text(s.cancelLabel) }
             },
         )
     }

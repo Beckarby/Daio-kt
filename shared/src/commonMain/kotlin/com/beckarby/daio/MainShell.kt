@@ -146,6 +146,8 @@ internal fun MainShell(
     onExportSubjectPdf: (suspend (subjectId: String, subjectName: String) -> String?)? = null,
     onExportProgramPdf: (suspend (curriculumId: String, programName: String) -> String?)? = null,
     onShareSubject: (suspend (subjectId: String, toUsername: String) -> String?)? = null,
+    onShareDocument: (suspend (documentId: String, toUsername: String) -> String?)? = null,
+    onShareTask: (suspend (taskId: String, toUsername: String) -> String?)? = null,
     onLoadRemoteCatalog: (suspend () -> Pair<List<RemoteCatalogItemUi>, String?>)? = null,
     onImportRemoteCurriculum: (suspend (RemoteCatalogItemUi) -> Pair<String?, String?>)? = null,
     onLoadIncomingShares: (suspend () -> Pair<List<ShareOfferUi>, String?>)? = null,
@@ -328,6 +330,7 @@ internal fun MainShell(
                     onBackClick = { overlay = MainOverlay.None },
                     onMarkRead = notifVm::markRead,
                     onMarkAllRead = notifVm::markAllRead,
+                    onDeleteNotification = notifVm::deleteNotification,
                     onSendTestNotification = {
                         notifVm.scheduleQuickOfflineReminder(
                             title = "Recordatorio de prueba",
@@ -381,6 +384,7 @@ internal fun MainShell(
                     clock = clock,
                     openTaskDetailId = activeOverlay.taskId,
                     onBackFromInitialDetail = { overlay = MainOverlay.None },
+                    onShareTask = onShareTask,
                 )
             }
 
@@ -397,6 +401,7 @@ internal fun MainShell(
                     onExportSubjectPdf = onExportSubjectPdf,
                     onExportProgramPdf = onExportProgramPdf,
                     onShareSubject = onShareSubject,
+                    onShareDocument = onShareDocument,
                     onLoadRemoteCatalog = onLoadRemoteCatalog,
                     onImportRemoteCurriculum = onImportRemoteCurriculum,
                 )
@@ -570,6 +575,7 @@ internal fun MainShell(
                             onExportSubjectPdf = onExportSubjectPdf,
                             onExportProgramPdf = onExportProgramPdf,
                             onShareSubject = onShareSubject,
+                            onShareDocument = onShareDocument,
                             onLoadRemoteCatalog = onLoadRemoteCatalog,
                             onImportRemoteCurriculum = onImportRemoteCurriculum,
                             onSubScreenChanged = { if (selectedTab == tab) hideMainChrome = it },
@@ -580,6 +586,7 @@ internal fun MainShell(
                             repository = planningRepository,
                             activePeriodStore = activePeriodStore,
                             clock = clock,
+                            onShareTask = onShareTask,
                             onSubScreenChanged = { if (selectedTab == tab) hideMainChrome = it },
                         )
 

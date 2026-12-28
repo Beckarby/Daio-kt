@@ -1,6 +1,9 @@
 package com.beckarby.daio.feature.planning.navigation
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -47,6 +50,7 @@ fun PlanningFlow(
     onTaskDetailConsumed: () -> Unit = {},
     onBackFromInitialDetail: (() -> Unit)? = null,
     filePicker: FilePicker = remember { createPlatformFilePicker() },
+    onShareTask: (suspend (taskId: String, toEmail: String) -> String?)? = null,
     onSubScreenChanged: (Boolean) -> Unit = {},
 ) {
     val backStack = remember(userId, openTaskDetailId, onBackFromInitialDetail) {
@@ -57,6 +61,7 @@ fun PlanningFlow(
         }
     }
     var formNonce by remember(userId) { mutableStateOf(0) }
+    var shareFeedback by remember { mutableStateOf<String?>(null) }
     val current = backStack.lastOrNull() ?: PlanningDestination.List
     val scope = rememberCoroutineScope()
 
@@ -167,6 +172,13 @@ fun PlanningFlow(
                         repository.deleteTaskLog(userId, logId)
                     }
                 },
+                onShareTaskClick = onShareTask?.let { share ->
+                    { toEmail ->
+                        scope.launch {
+                            shareFeedback = share(dest.taskId, toEmail)
+                        }
+                    }
+                },
             )
         }
 
@@ -215,5 +227,17 @@ fun PlanningFlow(
             )
         }
     }
+    }
+
+    val feedback = shareFeedback
+    if (feedback != null) {
+        AlertDialog(
+            onDismissRequest = { shareFeedback = null },
+            title = { Text("Aviso") },
+            text = { Text(feedback) },
+            confirmButton = {
+                TextButton(onClick = { shareFeedback = null }) { Text("Cerrar") }
+            },
+        )
     }
 }
